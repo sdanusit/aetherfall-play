@@ -1,0 +1,2232 @@
+const G = Game,
+  V = View,
+  A = AudioScene,
+  $ = (id) => document.getElementById(id)
+const query = new URLSearchParams(location.search)
+const slot = /^[1-6]$/.test(query.get('play')) ? Number(query.get('play')) : 1
+const saveKey = journeyKey(slot)
+function goHome() {
+  location.href = 'index.html'
+}
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+function store(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}
+const training = new URLSearchParams(location.search).has('practice')
+let saved = training ? null : read(saveKey),
+  muted = !!read('skyMute'),
+  fast = !!read('skyFast'),
+  historyStack = saved?.history || []
+if (saved) for (const snapshot of [saved, ...historyStack]) G.migrateTerrain(snapshot.s)
+const m = {
+  auraLevel: Math.max(0, Math.min(15, parseInt(read('skyAuraLevel') ?? 15, 10) || 0)),
+  maxWeapons: training && read('skyMaxWeapons') === true,
+  draft: null,
+  pending: null,
+  s: training ? Practice.start() : saved?.s || G.deploy(G.start(slot - 1)),
+  id: saved?.id ?? 0,
+  action: 0,
+  legal: [],
+  busy: false,
+  first: null,
+}
+const active = () => m.s.units[m.id],
+  map = () => G.maps[m.s.level]
+const icons = (a) => 'background-position:' + ((a % 4) * 100) / 3 + '% ' + Math.floor(a / 4) * 50 + '%'
+function skillIcon(k) {
+  if (k === 37) return 'background:center/cover url(art/wings.svg)'
+  if (k < 14) return icons(k)
+  if (k === 44) return 'background:#093931 url(art/eden.png) center/contain no-repeat'
+  if (k === 49) return 'background:#17362c url(art/attack13.webp) center/cover'
+  const i = k >= 40 ? k - 17 : k - 14
+  return (
+    'background-image:url(art/arts.png);background-size:800% 400%;background-position:' +
+    ((i % 8) * 100) / 7 +
+    '% ' +
+    (Math.floor(i / 8) * 100) / 3 +
+    '%'
+  )
+}
+const skillSet = (u = active()) => [0, ...u.actions, 11, ...(u.k === 13 ? [] : u.k === 7 ? [36, 37] : [36])]
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const duration = (ms) => Math.round(ms * (fast ? 0.42 : 1))
+let timer,
+  hovered,
+  modal = '',
+  savedOK = true
+function save() {
+  if (training) return
+  savedOK = store(saveKey, { s: m.s, id: m.id, history: historyStack })
+  if (savedOK) store('aetherfall.last', slot)
+  if (!savedOK)
+    toast(() => L('Storage unavailable. Progress is held in this tab.', 'บันทึกไม่ได้ ความคืบหน้าจะอยู่ในแท็บนี้เท่านั้น'))
+}
+let toastText, bannerText
+function clearToast() {
+  clearTimeout(timer)
+  toastText = null
+  $('toast').textContent = ''
+  $('toast').style.opacity = 0
+}
+function toast(t) {
+  if (m.s?.result) return
+  toastText = t
+  clearTimeout(timer)
+  $('toast').textContent = t()
+  $('toast').style.opacity = 1
+  timer = setTimeout(() => {
+    toastText = null
+    $('toast').style.opacity = 0
+  }, 2350)
+}
+async function banner(t) {
+  bannerText = t
+  $('banner').textContent = t()
+  const a = $('banner').animate(
+    [{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+    { duration: duration(855) },
+  )
+  await a.finished
+  if (bannerText === t) bannerText = null
+}
+function phaseText() {
+  const scene = $('phaseScene')
+  scene.querySelector('small').textContent = '◆  ' + L('TURN ', 'เทิร์น ') + m.s.turn + '  ◆'
+  scene.querySelector('strong').textContent = m.enemy ? L('Enemy Phase', 'เทิร์นศัตรู') : L('Player Phase', 'เทิร์นของเรา')
+}
+async function phaseScene() {
+  const scene = $('phaseScene')
+  scene.classList.toggle('hostile', !!m.enemy)
+  phaseText()
+  scene.querySelector('.phaseCast').innerHTML = G.alive(m.s, !!m.enemy).slice(0, 3)
+    .map(u => '<img alt="" src="art/unit' + u.k + '.webp">').join('')
+  scene.hidden = false
+  A.play(m.enemy ? 'enemyPhase' : 'playerPhase')
+  const ms = duration(1360)
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!reduce) {
+    const side = m.enemy ? 1 : -1
+    for (const [selector, shift] of [['.phaseCast', side * 240], ['.phaseWords', -side * 120]]) {
+      scene.querySelector(selector).animate([
+        { transform: 'translateX(' + shift + 'px)' },
+        { transform: 'translateX(0)', offset: 0.3 },
+        { transform: 'translateX(' + (-shift * 0.08) + 'px)' },
+      ], { duration: ms, easing: 'ease-out', fill: 'none' })
+    }
+  }
+  await scene.animate([{opacity:0},{opacity:1,offset:0.15},{opacity:1,offset:0.78},{opacity:0}],
+    {duration: ms}).finished
+  scene.hidden = true
+}
+function tip(html, x, y, above = false) {
+  const el = $('tooltip')
+  el.innerHTML = html
+  el.style.display = 'block'
+  // Anchor unit cards to Quest in stage coordinates, independent of camera zoom.
+  if (el.querySelector('.heroCard')) {
+    const mission = $('mission')
+    el.style.left = 'calc(var(--hud-left, 0px) + 14px)'
+    el.style.top = `calc(var(--hud-top, 0px) + ${mission.offsetHeight + 6}px)`
+    return
+  }
+  el.style.left = Math.max(14, Math.min(1586 - el.offsetWidth, x - el.offsetWidth / 2)) + 'px'
+  el.style.top = Math.max(8, Math.min(893 - el.offsetHeight, y - (above ? el.offsetHeight : 0))) + 'px'
+}
+function clear() {
+  $('tooltip').style.display = 'none'
+  if (m.pending != null) return
+  $('tactics').hidden = true
+  m.angles = null
+  m.fallArrows = null
+  m.chainHelper = m.forecast = m.preview = m.route = m.threat = m.focus = null
+  V.hover(null)
+  hovered = null
+  if (m.draft != null && m.action === 0) showMove()
+}
+function buttonTip(el, html, above = false) {
+  const r = el.getBoundingClientRect()
+  const [x, y] = V.point({ clientX: r.x + r.width / 2, clientY: above ? r.top - 13 : r.bottom + 13 })
+  const hint = $('hint')
+  const ceiling = above && hint.offsetHeight ? hint.offsetTop - 12 : y
+  tip(html, x, Math.min(y, ceiling), above)
+}
+const glyphs = {
+  clock: 'M12 2A10 10 0 1 0 12.01 2M12 6V12L17 15',
+  hp: 'M12 21 3 12C-3 4 7 0 12 6 17 0 27 4 21 12Z',
+  mp: 'M12 2Q1 14 7 20Q12 24 17 20Q23 14 12 2ZM9 15Q9 18 12 18',
+  aim: 'M20 12A8 8 0 1 1 4 12A8 8 0 1 1 20 12M12 1V7M12 17V23M1 12H7M17 12H23M11 12H13',
+  hit: 'M4 20 9 15M4 12 12 20M8 14 17 3 22 2 21 7 10 16Z',
+  move: 'M2 17 8 11 12 15 21 5M13 5H21V13',
+  high: 'M2 19 11 4 21 19ZM7 11 11 13 14 10',
+  counter: 'M8 3 2 9 8 15M3 9H14A7 6 0 0 1 14 21H11',
+  star: 'M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z',
+  group: 'M7 12A4 4 0 1 1 7.1 12M1 21Q7 7 14 21M16 5Q23 8 16 12M16 15Q21 15 23 21',
+}
+function icon(id) {
+  return (
+    '<svg class="rune ' + id + '" aria-hidden="true" viewBox="0 0 24 24"><path d="' + glyphs[id] + '"/></svg>'
+  )
+}
+function badge(id, label, value = '') {
+  return '<span class="badge">' + icon(id) + label + ' <b>' + value + '</b></span>'
+}
+function unitInfo(u) {
+  const bar = (id, n, max) =>
+    '<div class="vital">' +
+    icon(id) +
+    '<span><i style="width:' +
+    (100 * n) / max +
+    '%"></i></span><b>' +
+    n +
+    ' / ' +
+    max +
+    '</b></div>'
+  const details = u.enemy
+    ? (u.poison ? badge('hit', L('Poison', 'พิษ'), '6 × ' + u.poison) : '') +
+      badge('hit', L('Power', 'พลัง'), G.power(m.s, u)) +
+      badge('aim', L('Range', 'ระยะ'), G.reach(u, m.s)) +
+      (u.k === 3 || G.raiders[u.job] || ['sniper','siphon'].includes(u.job) ? '' : badge('star', L('Seal', 'ตราเวท'))) +
+      badge('hit', L('Break', 'เสียหลัก'), u.strain + '/' + u.limit)
+    : badge('move', L('Move', 'เดิน'), u.moved ? '–' : u.steps + Number(m.s.perks.includes(0))) +
+      badge('hit', L('Act', 'สกิล'), u.acted ? '–' : '✓') +
+      badge('mp', L('Regen', 'ฟื้น'), '+' + u.regen) +
+      (u.power ? badge('hit', L('Direct', 'โจมตีตรง'), '+' + u.power) : '')
+  const effects = [
+    Heroes.equipment(u, m.s.practice?.sword),
+    u.broken && L('Break · Skip action · Damage +25%', 'เสียหลัก · งดออกท่า · รับเพิ่ม 25%'),
+    Story.trait(u.job),
+    u.job === 'reaver' && L('At half HP or less · Power +14', 'เลือดไม่เกินครึ่ง · พลัง +14'),
+    u.job === 'sniper' && L('Keeps distance · No seals', 'รักษาระยะ · ไม่วางตรา'),
+    u.k === 5 && [null, L('I · Single seal', 'I · ตราเดี่ยว'), L('II · Second seal on distant hero', 'II · ตราที่สองใส่คนไกล'), L('III · Twin seals · Range 4', 'III · ตราคู่ · ระยะ 4')][G.phase(u)],
+    u.briar && L('Briar · No cover', 'หนามพันธนาการ · ไม่พรางตัว'),
+    !u.briar &&
+      (m.plan || m.s).board[u.p].mist &&
+      L('Steam · Ranged damage −50%', 'หมอกไอน้ำ · ดาเมจระยะไกล −50%'),
+    !u.briar &&
+      (m.plan || m.s).board[u.p].ground === 'brush' &&
+      L('Cover · Ranged damage −50%', 'พรางตัว · ดาเมจระยะไกล −50%'),
+    u.wings && tr('Wings') + ' ' + u.wings,
+    u.guard && tr('Guard'),
+    u.bound && tr('Bound'),
+    u.frost === 'freeze' ? L('Frozen', 'แช่แข็ง') : u.stopped && tr('STOP'),
+    u.silent && tr('SILENCE'),
+    u.exposed && tr('EXPOSED'),
+    u.hidden && L('Hidden', 'ซ่อนตัว'),
+  ].filter(Boolean)
+  return (
+    '<div class="heroCard"><img alt="" src="art/unit' +
+    u.k +
+    '.webp"><div><b>' +
+    tr(u.name) +
+    '</b> · ' +
+    tr(u.role) +
+    bar('hp', u.hp, u.max) +
+    (u.maxMp ? bar('mp', u.mp, u.maxMp) : '') +
+    (u.gauge != null && !training ? bar('star', u.gauge, 100) : '') +
+    '</div></div><div class="badges">' +
+    details +
+    badge('group', L('Chain', 'ประสาน'), u.chainTurn === m.s.turn ? '0/1' : '1/1') +
+    '</div>' +
+    Heroes.statGrid(u, m.s) +
+    (effects.length ? '<em>' + effects.join(' · ') + '</em>' : '') + intentInfo(u)
+  )
+}
+function skillInfo(a) {
+  const k = G.skills[a],
+    u = active(),
+    v = m.plan.units[m.id],
+    bonus = G.bonus(m.plan, v, a)
+  const stats =
+    (!training && k.cooldown ? badge('clock', L('Rest', 'พัก'), k.cooldown + L(' turns', ' เทิร์น')) : '') +
+    (!training && k.ultimate ? badge('star', L('Gauge', 'เกจ'), u.gauge + '/100') : '') +
+    (!training && k.cost ? badge('mp', L('MP', 'มานา'), k.cost) : '') +
+    (k.range ? badge('aim', L('Range', 'ระยะ'), G.range(m.plan, v, a)) : '') +
+    (bonus ? badge('high', '', '+' + bonus) : '') +
+    (!a ? badge('move', L('Move', 'เดิน'), u.steps + Number(m.s.perks.includes(0))) : '')
+  const warning = G.cooldown(m.s, u, a)
+    ? L('Ready on turn ', 'พร้อมเทิร์น ') + u.readyOn[a]
+    : (a ? u.acted : u.moved)
+      ? L('Already used', 'ใช้แล้ว')
+      : k.ultimate && !training && u.gauge < 100
+        ? L('Need 100 energy', 'ต้องสะสมเกจครบ 100')
+      : k.cost > u.mp
+        ? L('Not enough MP', 'มานาไม่พอ')
+        : ''
+  return (
+    '<div class="skillCard"><i class="icon" style="' +
+    skillIcon(a) +
+    '"></i><div><b>' +
+    tr(k.name) +
+    '</b><div class="badges">' +
+    stats +
+    '</div></div></div>' +
+    Locale.skillTip(a) +
+    (warning ? '<div class="warning">' + warning + '</div>' : '')
+  )
+}
+function inspect(u) {
+  m.focus = u.id
+  if (!u.enemy || training || u.stopped) return
+  const set = new Set()
+  for (const p of [u.p, ...Object.keys(G.paths(m.s, u)).map(Number)])
+    for (const q of G.area(p, G.reach(u, m.s, p))) set.add(q)
+  m.threat = [...set]
+  const plan = m.intents?.find(v => v.id === u.id)
+  if (plan?.gap != null) m.fallArrows = [{ from: plan.aim, gap: plan.gap }]
+}
+function availability(u, a) {
+  if (training) return true
+  if (!training && a === 36 && (u.potion || u.mp === u.maxMp)) return false
+  if (G.skills[a].ultimate && u.gauge < 100) return false
+  return a === 0 ? !u.moved : !G.cooldown(m.s, u, a) && !u.acted && u.mp >= G.skills[a].cost
+}
+function defaultMode(u) {
+  if (!u.moved) return 0
+  if (!u.acted) return u.actions[0]
+  return -1
+}
+// Capture on the portrait so a release over the battlefield never also clicks the tile.
+function enablePlacementDrag(button, id) {
+  button.querySelector('img').draggable = false
+  button.onpointerdown = (e) => {
+    if (e.button !== 0 || !e.isPrimary || !free()) return
+    button.setPointerCapture(e.pointerId)
+    let ghost
+    button.onpointermove = (move) => {
+      if (move.pointerId !== e.pointerId) return
+      if (!ghost) {
+        if (Math.hypot(move.clientX - e.clientX, move.clientY - e.clientY) < 7) return
+        ghost = button.querySelector('img').cloneNode()
+        ghost.className = 'placementGhost'
+        document.body.append(ghost)
+      }
+      ghost.style.left = move.clientX + 'px'
+      ghost.style.top = move.clientY + 'px'
+      const tile = V.pick(move)
+      V.hover(m.legal.includes(tile) ? tile : null)
+    }
+    const cancel = () => {
+      ghost?.remove()
+      V.hover(null)
+      button.onpointermove = button.onpointerup = button.onlostpointercapture = null
+      window.removeEventListener('keydown', cancel, true)
+      window.removeEventListener('blur', cancel)
+    }
+    window.addEventListener('keydown', cancel, true)
+    window.addEventListener('blur', cancel)
+    button.onlostpointercapture = cancel
+    button.onpointerup = (up) => {
+      cancel()
+      if (ghost && free() && m.s.deploying && button.isConnected) {
+        const tile = V.pick(up)
+        if (m.legal.includes(tile)) {
+          m.id = id
+          placeHero(tile)
+        }
+      }
+    }
+  }
+}
+function renderFormation() {
+  const s = m.s
+  m.legal = G.deploymentTiles(s.level)
+  $('turn').textContent = L('Deployment', 'จัดตำแหน่ง')
+  $('squad').replaceChildren()
+  s.party.forEach((k, i) => {
+    const b = document.createElement('button')
+    const u = s.units[i],
+      slot = m.legal.indexOf(u.p) + 1
+    b.setAttribute('aria-pressed', m.id === i)
+    b.setAttribute('aria-label', tr(u.name) + L(' · Slot ', ' · ช่อง ') + slot)
+    b.innerHTML = '<img alt="" src="art/unit' + k + '.webp"><b>' + slot + '</b>' + tr(u.name)
+    enablePlacementDrag(b, i)
+    b.onclick = () => pickHero(i)
+    $('squad').append(b)
+  })
+  $('resetPositions').textContent = L('Reset', 'คืนค่าเดิม')
+  $('resetPositions').disabled = s.party.every((k, i) => s.units[i].p === m.legal[i])
+  $('beginBattle').textContent = L('Start battle', 'เริ่มต่อสู้')
+  $('hint').textContent = L(
+    'Drag a hero or portrait to slots 1–6 · Drop on an ally to swap',
+    'ลากตัวละครหรือรูปฮีโร่ไปช่อง 1–6 · วางทับเพื่อนเพื่อสลับที่',
+  )
+  $('hint').style.display = 'block'
+}
+function pickHero(i) {
+  if (!free() || !m.s.deploying || i >= m.s.party.length) return
+  m.id = i
+  A.play('tap')
+  refresh()
+  save()
+}
+function setFormation(positions) {
+  if (!free() || !m.s.deploying) return
+  G.arrange(m.s, positions)
+  A.play('tap')
+  refresh()
+  save()
+}
+function placeHero(p) {
+  if (!m.legal.includes(p))
+    return toast(() => L('Choose one of the six blue tiles', 'เลือกจุดเกิดสีฟ้า 1 ใน 6 ช่อง'))
+  const positions = m.s.party.map((_, i) => m.s.units[i].p)
+  const other = positions.indexOf(p)
+  if (other >= 0) positions[other] = positions[m.id]
+  positions[m.id] = p
+  setFormation(positions)
+}
+function beginBattle() {
+  if (!free() || !m.s.deploying) return
+  delete m.s.deploying
+  refresh()
+  save()
+  A.play('tap')
+  banner(() => tr(map().name)).then(() => !m.overview && toast(() => Locale.route(m.s.level)))
+}
+// Keep the last hero ID for turn history and Tab, but detach all targeting.
+const OVERVIEW = -2
+function deselect() {
+  discard()
+  clearToast()
+  m.action = OVERVIEW
+  refresh()
+}
+function refresh() {
+  m.overview = m.action === OVERVIEW
+  document.querySelector('footer').classList.toggle('overview', m.overview)
+  if (training) {
+    Heroes.labSword(m.s, swordId)
+    m.s.practice.sword = swordId
+  }
+  m.plan = m.s
+  if (m.draft != null && m.action !== 0) {
+    m.plan = structuredClone(m.s)
+    G.move(m.plan, m.plan.units[m.id], m.draft)
+  }
+  let projection = m.plan
+  if (!m.busy && m.draft != null && m.action === 0) {
+    projection = structuredClone(m.s)
+    G.move(projection, projection.units[m.id], m.draft)
+  }
+  m.intents = m.busy ? [] : G.intents(projection)
+  clear()
+  const s = m.plan,
+    u = s.units[m.id],
+    a = m.action
+  m.legal = m.busy || s.result || a < 0 ? [] : G.targets(s, u, a, m.first)
+  if (G.multi(a)) m.legal = m.legal.filter((p) => !m.first?.includes(p))
+  $('party').disabled = m.busy
+  $('chapter').textContent =
+    L('Battle ', 'ด่าน ') +
+    (s.level + 1) + ' / ' + G.maps.length +
+    (s.hard ? L('  •  Eclipse', '  •  คราส') : '')
+  $('place').textContent = tr(map().name)
+  $('objective').textContent = tr(map().goal) + (G.maps[s.level].objective === 'crystals' ? '  ·  ' + (2 - G.rifts(s)) + '/2' : '')
+  $('turn').textContent = L('Turn ', 'เทิร์น ') + s.turn
+  if (training) {
+    $('chapter').textContent = L('Practice · ∞ MP', 'สนามทดลอง · ∞ มานา')
+    $('place').textContent = tr(G.raiders[s.practice.foe]?.name || G.cast[s.practice.foe][0]) + '  × ' + s.practice.kills
+    $('objective').textContent = L('Change hero / enemy  ·  T', 'เปลี่ยนฮีโร่ / ศัตรู  ·  T')
+  }
+  $('faces').classList.toggle('labFaces', training)
+  $('faces').innerHTML = ''
+  for (const t of s.units.filter((t) => t.hp)) {
+    if (t === G.alive(s, true)[0]) $('faces').insertAdjacentHTML('beforeend', '<span class="divide">»</span>')
+    const b = document.createElement('button')
+    b.className =
+      'face' +
+      (t.enemy ? ' enemy' : '') +
+      (!m.overview && m.id === t.id ? ' active' : '') +
+      (t.acted && t.moved ? ' spent' : '')
+    b.style.setProperty('--hp', t.hp / t.max)
+    b.innerHTML =
+      '<i style="background-position:' + (t.k % 3) * 50 + '% ' + Math.floor(t.k / 3) * 100 + '%"></i>'
+    if (G.raiders[t.job]) b.innerHTML = Story.portrait(t.k,t.job)
+    else if (t.job) b.firstChild.classList.add(t.job)
+    if (t.k >= 6)
+      b.firstChild.style.cssText = 'background:#12253d url(art/unit' + t.k + '.webp) 55% 10%/140% auto'
+    const threat = m.intents.find(v => v.danger && v.id === t.id)
+    if (threat) b.insertAdjacentHTML('beforeend', '<strong class="intentAlert">!</strong>')
+    const cover = !t.briar && s.board[t.p].ground === 'brush'
+    if (cover)
+      b.insertAdjacentHTML(
+        'beforeend',
+        '<svg class="cover-leaf" aria-hidden="true" viewBox="0 0 24 24"><path fill="#bcff8d" d="M5 18Q0 4 20 3Q21 21 7 19L16 8Z"/></svg>',
+      )
+    b.setAttribute(
+      'aria-label',
+      tr(t.name) + ' ' + t.hp + L(' HP', ' ชีวิต') + (threat ? L(' · Danger', ' · อันตราย') : '') + (cover ? L(' · Cover', ' · พรางตัว') : ''),
+    )
+    b.onclick = () => {
+      if (s.deploying) return t.enemy ? showEnemy(t) : pickHero(t.id)
+      if (!free()) return
+      if (m.action > 0) {
+        if (m.legal.includes(t.p)) return stage(t.p)
+        // An offensive skill still allows changing heroes from the portrait strip.
+        if (t.enemy || [5, 6, 18, 19, 31, 37, 44].includes(m.action)) return targetWarning(t.p)
+      }
+      if (t.enemy) showEnemy(t)
+      else select(m.s.units[t.id])
+    }
+    b.onpointerenter = () => {
+      if (!m.busy) {
+        if (m.pending != null) return
+        if (m.action > 0 && (t.enemy || m.legal.includes(t.p))) return display(t.p)
+        inspect(t)
+        buttonTip(
+          b,
+          unitInfo(t) +
+            (t.enemy ? L('<br>Red tiles show potential reach.', '<br>ช่องแดงแสดงระยะที่ศัตรูอาจโจมตีถึง') : ''),
+        )
+      }
+    }
+    b.onpointerleave = clear
+    $('faces').append(b)
+  }
+  const hero = u.enemy ? s.units[m.lastHero ?? 0] : u
+  $('profile').innerHTML =
+    '<img id="bust" src="art/' +
+    (hero.k >= 6 ? 'unit' : 'bust') +
+    hero.k +
+    '.webp" alt=""><div class="stats"><strong>' +
+    tr(hero.name) +
+    '</strong><small>' +
+    tr(hero.role) +
+    '</small><div class="stat"><b>' +
+    L('HP', 'ชีวิต') +
+    '</b><div class="track"><i style="width:' +
+    (100 * hero.hp) / hero.max +
+    '%"></i></div>' +
+    hero.hp +
+    ' / ' +
+    hero.max +
+    '</div><div class="stat"><b>' +
+    L('MP', 'มานา') +
+    '</b><div class="track">' +
+    '<i style="flex:none;width:' +
+    (100 * hero.mp) / (hero.maxMp || 1) +
+    '%"></i></div>' +
+    (training ? '∞' : hero.mp + ' / ' + hero.maxMp) +
+    '</div>' +
+    (hero.gauge != null && !training
+      ? '<div class="stat charge"><b>✦</b><div class="track"><i style="width:' + hero.gauge +
+        '%"></i></div>' + hero.gauge + ' / 100</div>'
+      : '') + '</div>'
+  $('bar').innerHTML = ''
+  $('formation').hidden = !s.deploying
+  document.querySelector('footer').classList.toggle('deploying', !!s.deploying)
+  if (s.deploying) return renderFormation()
+  $('squad').replaceChildren()
+  skillSet(hero).forEach((k, i) => {
+    const wrap = document.createElement('div'),
+      b = document.createElement('button')
+    b.className = 'skill' + (k >= 40 ? ' ultimate' : '') + (a === k ? ' chosen' : '')
+    const remaining = G.cooldown(m.s, hero, k)
+    if (k >= 40 && !training && hero.gauge === 100 && !remaining) b.classList.add('charged')
+    if (remaining) b.classList.add('cooling')
+    const redo = k === 0 && canReposition()
+    b.disabled = m.busy || (!redo && !availability(m.s.units[hero.id], k))
+    b.innerHTML =
+      '<i class="icon" style="' +
+      skillIcon(k) +
+      '"><span class="key">' +
+      (i + 1) +
+      '</span>' +
+      (remaining
+        ? '<span class="cooldown">' + icon('clock') + L('T', 'เทิร์น ') + hero.readyOn[k] + '</span>'
+        : '') +
+      (!training && k >= 40 && !remaining ? '<span class="cost energy">✦ ' + hero.gauge + '%</span>' : '') +
+      (!training && G.skills[k].cost
+        ? '<span class="cost">' + G.skills[k].cost + L(' MP</span>', ' มานา</span>')
+        : '') +
+      '</i><span class="label">' +
+      (redo ? L('Reposition', 'เลือกจุดใหม่') : k >= 40 ? L('✦ Ultimate', '✦ ท่าไม้ตาย') : tr(G.skills[k].name)) +
+      '</span>'
+    wrap.style.pointerEvents = 'auto'
+    const describe = () => {
+      if (!m.busy && m.pending == null)
+        buttonTip(
+          wrap,
+          redo ? L('Reposition from the original tile', 'เลือกจุดเดินใหม่จากตำแหน่งเดิม') : skillInfo(k),
+          true,
+        )
+    }
+    // A touch hold inspects even a disabled skill. Consume only its follow-up click.
+    let holdTimer,
+      inspecting = false
+    wrap.oncontextmenu = (e) => e.preventDefault()
+    wrap.onpointerenter = (e) => {
+      if (e.pointerType === 'mouse') describe()
+    }
+    wrap.onpointerdown = (e) => {
+      if (!e.isPrimary) return
+      inspecting = false
+      if (e.pointerType === 'mouse') return
+      holdTimer = setTimeout(() => {
+        if (!wrap.isConnected) return
+        inspecting = true
+        describe()
+      }, 380)
+    }
+    wrap.onpointerup = wrap.onpointercancel = (e) => {
+      if (!e.isPrimary) return
+      clearTimeout(holdTimer)
+      if (inspecting) $('tooltip').style.display = 'none'
+    }
+    wrap.onpointerleave = (e) => {
+      if (e.pointerType === 'mouse') clear()
+    }
+    b.onclick = (e) => {
+      if (!inspecting || e.detail === 0) choose(k)
+    }
+    wrap.append(b)
+    $('bar').append(wrap)
+  })
+  $('phase').textContent = m.enemy ? L('Enemy Phase', 'เทิร์นศัตรู') : L('Player Phase', 'เทิร์นของเรา')
+  $('phase').style.color = m.enemy ? '#ff9887' : ''
+  $('waitHero').hidden = !!(training || m.overview || s.deploying || m.enemy || s.result)
+  $('waitHero').disabled = m.busy || hasPlan() || !u.hp || u.enemy || (u.acted && u.moved)
+  $('waitHero').textContent = L('End unit', 'จบเทิร์นตัวนี้') + ' ↵'
+  $('end').disabled = m.busy || hasPlan()
+  $('undo').disabled = m.busy || (!hasPlan() && !historyStack.length)
+  const hint = $('hint')
+  hint.textContent =
+    m.busy || s.result || m.overview
+      ? ''
+      : a === 37
+        ? L('Sky Wings · Choose another ally within 4 tiles', 'ปีกสวรรค์ · เลือกเพื่อนคนอื่นในระยะ 4 ช่อง')
+        : m.draft != null && a > 0
+          ? L('Aim from the ghost · Press 1 to reposition', 'เล็งจากเงา · กด 1 เพื่อเปลี่ยนจุดเดิน')
+          : a < 0
+            ? L('Select another hero or end your turn', 'เลือกฮีโร่คนอื่นหรือจบเทิร์น')
+            : a === 0
+              ? m.draft == null
+                ? L(
+                    'Inside outline to move · Tap empty ground outside to deselect',
+                    'แตะในกรอบเพื่อเดิน · แตะที่ว่างนอกกรอบเพื่อเลิกเลือก',
+                  )
+                : u.acted
+                  ? L('Click to reposition · Space to move', 'คลิกเปลี่ยนจุด · Space ยืนยันเดิน')
+                  : L(
+                      'Choose a skill to preview from here · Space to move',
+                      'เลือกสกิลเพื่อดูผลจากจุดนี้ · Space ยืนยันเดิน',
+                    )
+              : a === 6
+                ? m.first == null
+                  ? L('Choose a unit or the center of a seal', 'เลือกตัวละครหรือจุดกลางตราเวท')
+                  : G.mark(s, m.first)
+                    ? L('Choose a new center for the seal', 'เลือกจุดกลางตราเวทใหม่')
+                    : L('Choose the second unit to exchange', 'เลือกตัวละครอีกตัวเพื่อสลับที่')
+                : a === 11
+                  ? L('Select ', 'เลือก ') + tr(u.name) + L(' to guard', ' เพื่อตั้งรับ')
+                  : !m.legal.length
+                    ? a === 2
+                      ? L('Point at a foe · R to compare angles', 'ชี้ศัตรู · กด R เพื่อหามุมผลัก')
+                      : L('No targets in range · Choose another action', 'ไม่มีเป้าหมายในระยะ · เลือกคำสั่งอื่น')
+                    : tr(G.skills[a].name) +
+                      '  ·  ' +
+                      (a === 3
+                        ? L('Choose a landing tile', 'เลือกช่องลงพื้น')
+                        : a === 2
+                          ? L('Choose a target in a straight line', 'เลือกเป้าหมายในแนวตรง')
+                          : L('Choose a target', 'เลือกเป้าหมาย'))
+  if (G.multi(a) && !m.busy && !s.result)
+    hint.textContent =
+      tr(G.skills[a].name) + L(' · Pick tile ', ' · เลือกช่อง ') + ((m.first?.length || 0) + 1) + ' / 3'
+  hint.style.display = hint.textContent ? 'block' : 'none'
+}
+function free() {
+  return !m.busy && !modal && !m.s.result
+}
+function hasPlan() {
+  return m.pending != null || m.draft != null || m.first != null
+}
+function discard() {
+  m.pending = m.draft = m.first = null
+  m.routePlan = null
+}
+function canReposition() {
+  const last = historyStack.at(-1)
+  return !m.busy && active().moved && !active().acted && last?.id === m.id && !last.s.units[m.id].moved
+}
+function select(u) {
+  if (!free() || !u.hp || u.enemy) return
+  A.play('tap')
+  discard()
+  m.id = u.id
+  m.action = defaultMode(u)
+  m.first = null
+  refresh()
+  tip(unitInfo(u))
+}
+function cycle() {
+  const pool = G.alive(m.s, false)
+  const ready = pool.filter((t) => !t.acted || !t.moved)
+  const list = ready.length ? ready : pool
+  select(list.find((t) => t.id > m.id) || list[0])
+}
+function choose(a) {
+  if (!free()) return
+  if (a === 0 && canReposition()) {
+    discard()
+    return undo()
+  }
+  if (G.cooldown(m.s, active(), a)) {
+    const ready = active().readyOn[a]
+    return toast(() => L('Ready on turn ', 'พร้อมเทิร์น ') + ready)
+  }
+  if (!availability(active(), a)) return
+  m.pending = null
+  A.play('tap')
+  m.first = null
+  m.action = a
+  refresh()
+}
+function intentInfo(t) {
+  if (!t.enemy || m.busy || m.s.deploying) return ''
+  if (training) return badge('star', L('Stationary · Respawns', 'เป้านิ่ง · เกิดใหม่'))
+  const v = m.intents?.find(x => x.id === t.id)
+  if (!v) return '<small>' + L('No action expected', 'คาดว่าจะไม่ได้ออกท่า') + '</small>'
+  const parts = []
+  if (v.recovering) parts.push(v.resource === 'mana' ? L('MP rune', 'รูนมานา') : L('HP rune', 'รูนชีวิต'))
+  if (v.stopped) parts.push(L('Skip action', 'ข้ามการกระทำ'))
+  else if (v.target != null) {
+    parts.push((v.ultimate ? L('Ultimate', 'ท่าไม้ตาย') : L('Attack', 'โจมตี')) +
+      ' → ' + tr(m.s.units[v.target].name) + ' −' + v.damage)
+    parts.push(L('Hit ', 'แม่น ') + v.accuracy + '% · ' + L('Crit ', 'คริ ') + v.crit + '% (−' + v.critDamage + ')')
+    if (v.isolated) parts.push(L('Isolated +18','แยกเดี่ยว +18'))
+    if (v.bind) parts.push(L('Bound for 1 turn','ตรึง 1 เทิร์น'))
+    for (const victim of v.splash || []) parts.push('✹ ' + tr(m.s.units[victim.id].name) + ' −' + victim.damage)
+    if (v.gain) parts.push('✦ +' + v.gain)
+    if (v.chain) parts.push(L('Chain ', 'ประสาน ') + tr(m.s.units[v.chain.id].name) + ' −' + v.chain.damage)
+    if (v.gap != null) parts.push(L('Lethal shove', 'ผลักตกเหว'))
+    else if (v.lethal) parts.push(L('Lethal', 'ถึงตาย'))
+    if (v.seals.length) parts.push(L('Delayed seals ', 'ตราระเบิดภายหลัง ') + v.seals.map(x => x.n).join(' / '))
+  } else if (!parts.length) parts.push(v.path.length ? L('Advance', 'เคลื่อนที่') : L('Wait', 'รอ'))
+  return '<div class="intentInfo' + (v.danger ? ' danger' : '') + '">' +
+    L('If you end now', 'ถ้าจบเทิร์นตอนนี้') + ' · ' + parts.join(' · ') + '</div>'
+}
+function showEnemy(t) {
+  if (!free()) return
+  clear()
+  inspect(t)
+  hovered = t.p
+  const [x, y] = V.coord(t.p)
+  tip(
+    unitInfo(t),
+    x + (x < 800 ? 230 : -230),
+    Math.min(y - 100, 520),
+  )
+}
+function terrain(p) {
+  const s = m.s,
+    t = s.board[p],
+    o = t.obj,
+    seal = G.mark(s, p)
+  const boundByThorns = G.at(s, p)?.briar
+  return (
+    (t.rune === 'mana'
+      ? L(
+          '<b>◆ Mana rune</b> · Either side gains up to 20 MP at turn start.<br>',
+          '<b>◆ รูนมานา</b> · ทั้งสองฝ่ายฟื้นมานาสูงสุด 20 เมื่อเริ่มเทิร์น<br>',
+        )
+      : t.rune
+        ? '<b>✚ ' + tr(G.props[1][0]) + '</b> · ' + tr(G.props[1][2]) + '<br>'
+        : '') +
+    (o
+      ? '<b>' +
+        tr(G.props[o.kind][0]) +
+        ' · ' +
+        o.hp +
+        L(' HP</b><br>', ' ชีวิต</b><br>') +
+        (o.kind === 4 && G.maps[s.level].objective === 'crystals'
+          ? L('Break both rift crystals to win.', 'ทำลายคริสตัลทั้ง 2 ก้อนเพื่อชนะด่าน')
+          : tr(G.props[o.kind][2]))
+      : '<em>' +
+        {
+          water: L('Water · Conducts Arc Bolt', 'น้ำ · นำไฟฟ้าจากสายฟ้า'),
+          brush: boundByThorns
+            ? L('Brush', 'พุ่มไม้')
+            : L('Camouflage · Ranged damage −50%', 'พรางตัว · ดาเมจระยะไกล −50%'),
+          stone: t.h ? '' : L('Stone', 'พื้นหิน'),
+          ice: L('Ice · Slide up to 4 tiles', 'น้ำแข็ง · ผลักไกล 4 ช่อง'),
+          gap: L('Ravine · Impassable', 'เหวลึก · เดินข้ามไม่ได้'),
+          bridge: L('Stone bridge', 'สะพานหิน'),
+        }[t.ground] +
+        (t.h ? (t.ground === 'stone' ? '' : '<br>') + icon('high') + Locale.elevation(t.h) : '') +
+        '</em>') +
+    (t.thornsUntil ? L('<br>Thorns · Flammable', '<br>กิ่งหนาม · ติดไฟได้') : '') +
+    (!boundByThorns && t.mist
+      ? L('<br>Steam · Ranged damage −50%', '<br>หมอกไอน้ำ · ดาเมจระยะไกล −50%')
+      : '') +
+    (seal
+      ? L('<br>Seal · ', '<br>ตราเวท · ') +
+        s.marks
+          .filter((k) => k.p === p)
+          .map((k) => k.n)
+          .join(' + ') +
+        L(' at turn end · Time Fold can move it', ' เมื่อจบเทิร์น · ใช้พับมิติย้ายได้')
+      : '')
+  )
+}
+function forecast(fx) {
+  m.forecast = {}
+  for (const f of fx)
+    if (f.num && /^[+−]/.test(f.num))
+      m.forecast[f.p] = (m.forecast[f.p] || 0) + Number(f.num.replace('−', '-'))
+}
+function fitPanel() {
+  const box = $('tactics')
+  $('reading').classList.toggle('compact', false)
+  if (box.offsetHeight > 500) $('reading').classList.add('compact')
+  box.style.transform = 'scale(' + Math.min(1, 571 / box.offsetHeight) + ')'
+}
+function panel(p, html, confirm = '') {
+  const box = $('tactics')
+  box.classList.toggle('right', V.coord(p)[0] < 800)
+  box.hidden = false
+  $('reading').innerHTML = html
+  for (const el of $('reading').querySelectorAll('details')) el.ontoggle = fitPanel
+  $('compare').hidden = true
+  $('decision').hidden = !confirm
+  $('confirm').textContent = confirm
+  fitPanel()
+}
+function showMove() {
+  const risk = G.fallRisk(m.s, active(), m.draft)
+  m.fallArrows = risk ? [{ from: m.draft, gap: risk.gap }] : null
+  const incoming = m.intents.flatMap(v => {
+    const splash = v.splash?.find(x=>x.id===m.id)
+    if (splash) return [tr(m.s.units[v.id].name) + ' ✹ −' + splash.damage]
+    if (v.target !== m.id) return []
+    return [
+    tr(m.s.units[v.id].name) + ' −' + (v.damage + (v.chain?.damage || 0)) +
+    (v.bind ? L(' · Bind',' · ตรึง') : '') +
+    (v.isolated ? L(' · Isolated',' · แยกเดี่ยว') : '') +
+    (v.lethal ? L(' · Lethal', ' · ถึงตาย') : '')]
+  }).join(' · ')
+  const warning = incoming ? '<div class="warning">' + L('Incoming if you end here · ', 'ถ้าจบเทิร์นที่นี่ · ') + incoming + '</div>' : ''
+  panel(m.draft, Tactics.move(m.s, active(), m.draft, m.routePlan) + warning, L('Move ␣', 'ยืนยันเดิน ␣'))
+}
+function preview(e) {
+  if (!free() || m.pending != null) return
+  if (m.overview) {
+    clear()
+    return
+  }
+  if (m.s.deploying) {
+    const p = V.pick(e)
+    clear()
+    V.hover(p)
+    if (p != null) {
+      const u = G.at(m.s, p)
+      const [x, y] = V.coord(p)
+      const slot = m.legal.indexOf(p) + 1
+      const action = slot
+        ? '<b>' +
+          L('Slot ', 'ช่อง ') +
+          slot +
+          ' · ' +
+          (u === active()
+            ? L('Current position', 'ตำแหน่งปัจจุบัน')
+            : u
+              ? L('Swap with ', 'สลับที่กับ ') + tr(u.name)
+              : L('Place ', 'วาง ') + tr(active().name)) +
+          '</b><br>'
+        : ''
+      tip(action + (u ? unitInfo(u) + '<br>' : '') + terrain(p), x + 230, y - 100)
+    }
+    return
+  }
+  display(V.pick(e))
+}
+// Cycle alternative legal starting tiles in a stable order. Never commit a move here.
+function angles(p) {
+  const u = active(),
+    a = m.action
+  if (u.moved || u.acted || ![1, 2, 4, 8].includes(a) || !G.at(m.s, p)?.enemy) return []
+  const routes = G.paths(m.s, u)
+  const options = [u.p, ...Object.keys(routes).map(Number)].filter(
+    (q) =>
+      G.dist(q, p) <= G.range(m.s, { ...u, p: q }, a) && (a !== 2 || G.X(q) === G.X(p) || G.Y(q) === G.Y(p)),
+  )
+  // Compare different approach directions before cycling through similar tiles.
+  const cost = (q) => routes[q]?.cost ?? 0
+  const groups = new Map()
+  for (const q of options.sort((l, r) => cost(l) - cost(r))) {
+    const sector = Math.round((Math.atan2(G.Y(q) - G.Y(p), G.X(q) - G.X(p)) * 4) / Math.PI)
+    if (!groups.has(sector)) groups.set(sector, [])
+    groups.get(sector).push(q)
+  }
+  const ordered = []
+  while (ordered.length < options.length)
+    for (const group of groups.values()) if (group.length) ordered.push(group.shift())
+  return ordered
+}
+function compare() {
+  if (!free() || !m.angles?.length) return
+  const p = hovered,
+    choices = m.angles
+  const q = choices[(choices.indexOf(m.plan.units[m.id].p) + 1) % choices.length]
+  m.pending = null
+  m.draft = q === active().p ? null : q
+  m.routePlan = m.draft == null ? null : G.paths(m.s, active())[q]
+  refresh()
+  stage(p)
+}
+function display(p) {
+  if (hovered === p) return
+  clear()
+  hovered = p
+  V.hover(p)
+  if (p == null) return
+  const s = m.plan,
+    a = m.action,
+    u = G.at(s, p),
+    t = s.board[p],
+    legal = m.legal.includes(p)
+  m.angles = angles(p)
+  let info = ''
+  if (legal && a === 0) {
+    m.route = G.paths(s, active())[p].path
+    if (t.thornsUntil || t.rune || t.h || t.ground !== 'stone' || G.mark(s, p)) info = terrain(p)
+    const danger = G.fallRisk(s, active(), p)
+    if (danger) {
+      m.fallArrows = [{ from: p, gap: danger.gap }]
+      info +=
+        '<div class="warning">' +
+        tr(danger.enemy) +
+        L(' can shove you off this edge', ' อาจผลักตกเหว') +
+        '</div>'
+    }
+  } else if (legal) {
+    m.preview = G.affected(s, a, p)
+    if (G.multi(a)) {
+      m.preview = [...(m.first || []), p]
+      if ((m.first?.length || 0) < 2)
+        return panel(p, Tactics.title(s, a, p) + '<small>' + Locale.skillTip(a) + '</small>')
+    }
+    if (a === 6 && m.first !== null && G.mark(s, m.first)) m.preview = G.area(p)
+    if (a !== 6 || m.first !== null) {
+      const r = G.predict(s, s.units[m.id], a, p, m.first)
+      m.chainHelper = r.chain?.id
+      for (const e of r.fx) {
+        if (e.element === 'combust') m.preview = [...new Set([...m.preview, ...G.area(e.p)])]
+      }
+      m.fallArrows = r.fx.filter((e) => e.fall).map((e) => ({ from: e.from, gap: e.p }))
+      forecast(r.fx.map((e) => (e.id == null ? e : { ...e, p: s.units[e.id].p })))
+      const choices = m.angles
+      const extra =
+        choices.length > 1
+          ? L('<div class="angle-tip">Angle ', '<div class="angle-tip">มุม ') +
+            (choices.indexOf(s.units[m.id].p) + 1) +
+            ' / ' +
+            choices.length +
+            '</div>'
+          : ''
+      return panel(p, Tactics.action(s, s.units[m.id], a, p, m.first, r) + extra)
+    } else
+      return panel(
+        p,
+        Tactics.title(s, a, p) +
+          '<small>' +
+          (G.mark(s, p)
+            ? L('Choose this seal, then pick a new center', 'คลิกเลือกตรา แล้วเลือกจุดระเบิดใหม่')
+            : L('Select this unit, then another to swap with', 'คลิกเลือกตัวแรก แล้วเลือกตัวที่จะสลับด้วย')) +
+          L(' · 100% success · No counter</small>', ' · สำเร็จ 100% · ไม่สวนกลับ</small>'),
+      )
+  } else if (u?.enemy && a > 0) {
+    const d = G.dist(s.units[m.id].p, p)
+    const why =
+      a === 16 && d <= G.range(s, s.units[m.id], a)
+        ? L('Aim beside the enemy on an empty tile', 'เลือกช่องว่างข้างศัตรู')
+        : a === 3
+          ? L('Preview a leap on an empty adjacent tile', 'เลือกช่องว่างข้างศัตรูเพื่อดูผลกระโดด')
+          : a === 11
+            ? L('Select yourself to guard', 'เลือกตัวเองเพื่อตั้งรับ')
+            : a === 2 && d <= 2
+              ? L('Target must be in a straight line', 'ต้องอยู่ในแนวตรง')
+              : a === 6 && m.first != null
+                ? L('Choose another target within 6 tiles', 'เลือกเป้าหมายอื่นภายใน 6 ช่อง')
+                : L('Out of range · Distance ', 'อยู่นอกระยะ · ห่าง ') +
+                  d +
+                  L(' / Reach ', ' / ยิงถึง ') +
+                  G.range(s, s.units[m.id], a)
+    if (m.angles.length) {
+      const q = m.angles[0],
+        trial = structuredClone(m.s),
+        hero = trial.units[m.id]
+      if (hero.p !== q) G.move(trial, hero, q)
+      const r = G.predict(trial, hero, a, p)
+      return panel(
+        p,
+        '<div class="warning">' +
+          why +
+          L('</div><div class="angle-tip">After moving', '</div><div class="angle-tip">หลังเดินเข้าระยะ') +
+          L(' · Click or press R to try</div>', ' · คลิกหรือกด R เพื่อลอง</div>') +
+          Tactics.action(trial, hero, a, p, m.first, r),
+      )
+    }
+    return panel(
+      p,
+      Tactics.title(s, a, p) +
+        '<div class="warning">' +
+        why +
+        L(
+          '</div><small>Invalid tile for this skill · No effect</small>',
+          '</div><small>ใช้สกิลที่ช่องนี้ไม่ได้ · ไม่มีผล</small>',
+        ),
+    )
+  } else if (u) {
+    if (u.enemy) inspect(u)
+    info =
+      unitInfo(u) +
+      (t.thornsUntil || t.rune || t.h || t.ground !== 'stone' || G.mark(s, p) ? '<br>' + terrain(p) : '')
+  } else if (t.obj || G.mark(s, p) || t.thornsUntil || t.rune || t.h || t.ground !== 'stone')
+    info = terrain(p)
+  if (info) {
+    const [x, y] = V.coord(p)
+    tip(info, x + (x < 800 ? 228 : -228), Math.min(y - 90, 548))
+  }
+}
+function remember() {
+  if (training && historyStack.length >= 20) historyStack.shift()
+  historyStack.push({ s: structuredClone(m.s), id: m.id })
+}
+function undo() {
+  if (free() && hasPlan()) {
+    discard()
+    m.action = defaultMode(active())
+    return refresh()
+  }
+  if (!free() || !historyStack.length) return
+  A.play('tap')
+  Object.assign(m, historyStack.pop())
+  m.first = null
+  m.action = defaultMode(active())
+  V.reset()
+  refresh()
+  save()
+}
+async function travel(u, path) {
+  await V.play(Motion.move(u, path, fast))
+}
+const kinds = ['', 'gold', 'gold', 'gold', 'arc', 'heal', 'arc', 'heal', 'fire', 'leaf', 'fire', 'guard']
+async function playChain(s, chain) {
+  const helper = s.units[chain.id],
+    target = s.units[chain.target]
+  const a = chain.action
+  const kind = G.skills[a]?.kind || kinds[a] || (a === 12 ? 'arc' : 'fire')
+  toast(() => '✦ ' + L('Chain Attack', 'โจมตีประสาน') + ' · ' + tr(helper.name))
+  await V.play(Motion.attack(helper, a, target.p, kind, fast), () => G.assist(s, chain))
+}
+function stage(p, silent = false) {
+  if (!free() || !m.legal.includes(p)) return
+  if (training && m.s.practice.elements && !m.s.log.length) clearToast()
+  if (!silent) A.play('tap')
+  m.pending = null
+  if (!m.action) {
+    m.draft = p
+    m.routePlan = G.paths(m.s, active())[p]
+    refresh()
+    return
+  }
+  if (G.multi(m.action) && (m.first?.length || 0) < 2) {
+    m.first = [...(m.first || []), p]
+    return refresh()
+  }
+  if (m.action === 6 && m.first === null) {
+    m.first = p
+    refresh()
+    return
+  }
+  hovered = null
+  display(p)
+  m.pending = p
+  $('compare').hidden = m.angles.length < 2
+  $('decision').hidden = false
+  $('confirm').textContent =
+    (m.draft != null ? L('Move + ', 'เดิน + ') : L('Confirm ', 'ยืนยัน ')) + tr(G.skills[m.action].name) + ' ␣'
+  $('hint').textContent = L('Space · Confirm    /    Esc · Cancel', 'Space ยืนยัน   /   Esc ยกเลิก')
+  $('hint').style.display = 'block'
+  $('waitHero').disabled = true
+  $('end').disabled = true
+  $('undo').disabled = false
+  fitPanel()
+}
+function confirmPlan() {
+  if (!free()) return
+  const p = m.action === 0 ? m.draft : m.pending
+  if (p != null) return perform(p)
+}
+async function perform(p) {
+  if (!free() || !m.legal.includes(p)) return
+  const s = m.s,
+    u = active(),
+    a = m.action,
+    first = m.first,
+    from = u.p
+  const dest = m.draft
+  remember()
+  discard()
+  m.busy = true
+  refresh()
+  if (dest != null) {
+    const path = G.move(s, u, dest)
+    await travel(u, [from, ...path])
+  }
+  if (a) {
+    const report = {}
+    await V.play(Motion.attack(u, a, p, G.skills[a].kind || kinds[a], fast, first), () =>
+      G.act(s, u, a, p, first, { report, defer: true, animateChain: true }),
+    )
+    if (report.chain?.id != null) {
+      await playChain(s, report.chain)
+      report.reply = G.reaction(s, u, s.units[report.chain.target], report.info)
+    }
+    if (report.reply?.id != null) {
+      const foe = s.units[report.reply.id],
+        spell = foe.k === 4
+      toast(() => tr(foe.name) + L(' · Counter', ' · สวนกลับ'))
+      A.play('enemy')
+      await V.play(Motion.attack(foe, spell ? 12 : 13, u.p, spell ? 'arc' : 'fire', fast), () =>
+        G.respond(s, report.reply),
+      )
+    }
+  }
+  if (training) {
+    V.fx(Practice.restore(s))
+    m.busy = false
+    m.action = 0
+    refresh()
+    return
+  }
+  m.busy = false
+  if (s.result) {
+    refresh()
+    save()
+    return finish()
+  }
+  return advanceHero(u)
+}
+function waitHero() {
+  if (!free() || training || m.s.deploying || m.overview || hasPlan()) return
+  const u = active()
+  if (!u?.hp || u.enemy || (u.acted && u.moved)) return
+  remember()
+  u.acted = u.moved = true
+  A.play('tap')
+  $('waitHero').blur()
+  return advanceHero(u)
+}
+function advanceHero(u) {
+  const s = m.s
+  // Recompute after counters, summons and terrain changes. A trapped hero
+  // with no action left cannot spend their remaining move.
+  const pool = G.alive(s, false).filter((t) => !t.acted || (!t.moved && G.targets(s, t, 0).length))
+  if (!pool.length) return enemyTurn()
+  if (!pool.includes(u)) {
+    const candidates = pool.filter((t) => !t.acted)
+    m.id = (candidates.find((t) => t.id > u.id) || candidates[0] || pool.find((t) => !t.moved) || pool[0]).id
+  }
+  m.action = defaultMode(active())
+  refresh()
+  save()
+}
+function targetWarning(p) {
+  const u = m.plan.units[m.id]
+  const origin = m.action === 6 && m.first != null ? m.first : u.p
+  const reach = origin !== u.p ? 6 : G.range(m.plan, u, m.action)
+  if (G.dist(origin, p) > reach) return toast(() => L('Outside this skill’s range', 'นอกระยะสกิล'))
+  if (m.action === 37) return toast(() => L('Choose a different ally', 'เลือกเพื่อนร่วมทีมคนอื่น'))
+  if (m.action === 16)
+    return toast(() => L('Choose an empty tile up to one level higher', 'เลือกช่องว่างที่สูงขึ้นไม่เกิน 1 ระดับ'))
+  toast(() => L('Invalid target for this skill', 'ใช้สกิลนี้กับเป้าหมายนี้ไม่ได้'))
+}
+function clicked(e) {
+  if (!free()) return
+  const p = V.pick(e),
+    u = G.at(m.plan, p)
+  if (m.s.deploying) return u?.enemy ? showEnemy(u) : placeHero(p)
+  if (m.legal.includes(p)) return stage(p)
+  if (m.action === 37 && u) return targetWarning(p)
+  if (!u && !G.obj(m.plan, p)) return deselect()
+  if (m.overview) return u ? (u.enemy ? showEnemy(u) : select(u)) : clear()
+  // A direct enemy tap previews the basic attack, including a drafted move.
+  if (u?.enemy && m.action <= 0 && !active().acted) {
+    const basic = active().actions[0]
+    const plan = structuredClone(m.s)
+    const hero = plan.units[m.id]
+    if (m.draft != null) G.move(plan, hero, m.draft)
+    if (G.targets(plan, hero, basic).includes(p)) {
+      choose(basic)
+      return stage(p)
+    }
+  }
+  if (angles(p).length) {
+    m.pending = null
+    hovered = null
+    display(p)
+    return compare()
+  }
+  if (u) {
+    if (!u.enemy) return select(m.s.units[u.id])
+    if (m.action > 0) return targetWarning(p)
+    showEnemy(u)
+  } else if (p != null) {
+    if (m.action === 16) return targetWarning(p)
+    if (m.action === 0) toast(() => L('Choose a blue tile within reach', 'เลือกช่องสีฟ้าในระยะเดิน'))
+    else if (m.action < 0) deselect()
+    else
+      toast(() =>
+        L('Choose a highlighted target or press Esc to cancel', 'เลือกเป้าหมายที่เรืองแสง หรือกด Esc เพื่อยกเลิก'),
+      )
+  }
+}
+async function enemyTurn() {
+  closeDialog()
+  if (!free()) return
+  const s = m.s
+  historyStack = []
+  m.busy = m.enemy = true
+  m.lastHero = m.id
+  m.action = -1
+  m.first = null
+  refresh()
+  // Expiring immobilization also needs resolution on otherwise quiet turns.
+  const events = G.resolve(s)
+  if (events.length) {
+    V.fx(events)
+    V.dirty()
+    await wait(duration(830))
+  }
+  if (!s.result) await phaseScene()
+  for (const u of G.alive(s, true)) {
+    if (s.result) break
+    m.id = u.id
+    refresh()
+    const plan = G.plan(s, u),
+      from = u.p
+    if (plan.path.length) {
+      await travel(u, [from, ...plan.path])
+      u.p = plan.p
+    }
+    if (plan.target != null) {
+      const report = {}
+      const t = s.units[plan.target],
+        spell = u.k === 4
+      await V.play(
+        Motion.attack(u, G.eclipseReady(s, u) ? 50 : spell ? 12 : 13, t.p, u.job === 'winter' ? 'guard' : spell && u.job !== 'bomber' ? 'arc' : 'fire', fast),
+        () => G.attack(s, u, plan.target, report),
+      )
+      if (report.chain) await playChain(s, report.chain)
+    } else {
+      G.attack(s, u, null)
+      await wait(duration(100))
+    }
+  }
+  m.enemy = false
+  m.id = G.alive(s, false)[0]?.id ?? 0
+  if (!s.result) {
+    const gains = G.next(s)
+    if (!gains.length) A.play('heal')
+    refresh()
+    await phaseScene()
+    V.fx(gains)
+  }
+  m.busy = false
+  m.action = 0
+  refresh()
+  save()
+  if (s.result) finish()
+  else if (s.marks.length)
+    toast(() =>
+      L(
+        'Seals burst at turn end. Move away or redirect with Time Fold.',
+        'ตราเวทระเบิดเมื่อจบเทิร์น เดินออกหรือใช้พับมิติย้ายตรา',
+      ),
+    )
+}
+function end() {
+  if (!free()) return
+  if (hasPlan())
+    return toast(() =>
+      L(
+        'Confirm your plan or press Esc to cancel before ending the turn',
+        'ยืนยันแผนหรือกด Esc เพื่อยกเลิกก่อนจบเทิร์น',
+      ),
+    )
+  if (training) {
+    remember()
+    const s = m.s
+    V.fx(G.resolve(s))
+    V.fx(Practice.restore(s))
+    V.fx(G.next(s))
+    if (!active().hp) m.id = 0
+    m.action = 0
+    V.dirty()
+    return refresh()
+  }
+  const count = G.alive(m.s, false).filter((t) => !t.acted).length
+  const risk =
+    m.s.marks.length &&
+    !m.s.perks.includes(1) &&
+    G.alive(m.s, false).some((t) => m.s.marks.some((k) => G.dist(t.p, k.p) <= 1))
+  const cliff = G.alive(m.s, false)
+    .filter((v) => G.fallRisk(m.s, v, v.p))
+    .map((v) => tr(v.name))
+  if (count || risk || cliff.length)
+    dialog(
+      'end',
+      L('Pass to the enemy?', 'จบเทิร์นแล้วให้ศัตรูเดินหรือไม่'),
+      (count
+        ? L(
+            count + ' hero' + (count > 1 ? 'es have' : ' has') + ' an unused action. ',
+            'ยังมีฮีโร่ที่ไม่ได้ออกคำสั่ง ' + count + ' คน ',
+          )
+        : '') +
+        (cliff.length
+          ? L('At risk of a lethal shove · ', 'เสี่ยงถูกผลักตกเหว · ') + cliff.join(', ') + ' '
+          : '') +
+        (risk ? L('A hero is inside a seal that will erupt.', 'มีฮีโร่อยู่ในระยะระเบิดของตราเวท') : ''),
+      [
+        [L('Keep playing', 'เล่นต่อ'), closeDialog],
+        [L('End turn', 'จบเทิร์น'), enemyTurn],
+      ],
+      true,
+    )
+  else enemyTurn()
+}
+function closeDialog() {
+  if (m.s.result && modal === 'result') return
+  modal = ''
+  $('overlay').hidden = true
+  for (const el of document.querySelectorAll('header,footer')) el.inert = false
+  clear()
+}
+function dialog(type, title, copy, choices, row = false, locked = false) {
+  clear()
+  modal = type
+  $('overlay').hidden = false
+  for (const el of document.querySelectorAll('header,footer')) el.inert = true
+  const d = $('dialog')
+  d.innerHTML =
+    (locked ? '' : '<button class="close" aria-label="' + L('Close', 'ปิด') + '">×</button>') +
+    '<div class="trim">' +
+    tr('Aetherfall') +
+    '</div><h1>' +
+    title +
+    '</h1>' +
+    (copy.startsWith('<') ? copy : '<p>' + copy + '</p>') +
+    '<div id="choices" class="' +
+    (row ? 'row' : '') +
+    '"></div>'
+  if (!locked) d.querySelector('.close').onclick = closeDialog
+  for (const [txt, fn, css = ''] of choices) {
+    const b = document.createElement('button')
+    b.className = 'choice ' + css
+    b.innerHTML = txt
+    b.onclick = () => {
+      A.play('tap')
+      fn()
+    }
+    $('choices').append(b)
+  }
+  d.scrollTop = 0
+}
+function newBattle(level, perks, hard, party = m.s.party) {
+  discard()
+  const previous = m.s
+  m.s = G.deploy(G.start(level, perks, hard, party))
+  Heroes.apply(m.s)
+  equipSeren()
+  if (previous.deploying && previous.level === level && previous.party !== party) {
+    const retained = party.map((k) => previous.units[previous.party.indexOf(k)]?.p)
+    const unused = G.deploymentTiles(level).filter((p) => !retained.includes(p))
+    G.arrange(
+      m.s,
+      retained.map((p) => p ?? unused.shift()),
+    )
+  }
+  m.id = 0
+  m.action = 0
+  m.first = null
+  m.enemy = false
+  historyStack = []
+  closeDialog()
+  V.reset()
+  refresh()
+  save()
+}
+function retry() {
+  newBattle(m.s.level, m.s.perks, m.s.hard)
+}
+let resetArgs
+function confirmReset(label, fn) {
+  resetArgs = [label, fn]
+  dialog(
+    'reset',
+    L(label, label === 'Restart battle' ? 'เริ่มด่านนี้ใหม่' : 'เริ่มแคมเปญใหม่') + '?',
+    L('This replaces your current battle and its undo history.', 'สนามปัจจุบันและประวัติการย้อนคำสั่งจะถูกแทนที่'),
+    [
+      [L('Cancel', 'ยกเลิก'), closeDialog],
+      [L('Confirm', 'ยืนยัน'), fn, 'primary'],
+    ],
+    true,
+  )
+}
+function guide() {
+  if (m.busy) return
+  const sections = [
+    [
+      L('Deployment', 'จุดเกิด'),
+      L(
+        'Drag a hero on the field, or pick a portrait or press Tab. Click a numbered tile or press 1–6 to move or swap. Reset restores the default positions. Start battle locks the formation.',
+        'ลากตัวละครบนสนาม หรือเลือกรูปฮีโร่หรือกด Tab แล้วคลิกช่องหรือกด 1–6 เพื่อวางหรือสลับที่ กดคืนค่าเดิมเพื่อจัดตามตำแหน่งแรก กดเริ่มต่อสู้เพื่อล็อกตำแหน่ง',
+      ),
+    ],
+    [
+      L('Camouflage', 'พรางตัว'),
+      L(
+        'Stand in brush to halve direct damage from more than one tile away. You can still be targeted. Fire burns brush away.',
+        'ยืนในพุ่มไม้ ลดดาเมจโจมตีตรงจากระยะเกิน 1 ช่องลงครึ่งหนึ่ง ศัตรูยังเล็งได้ ไฟเผาพุ่มไม้ได้',
+      ),
+    ],
+    [
+      L('Sky Wings', 'ปีกสวรรค์'),
+      L(
+        'Aurelia grants an ally flight for 25 MP. Two turns including this one, starting next turn if the ally already moved. Fly over gaps, enemies and obstacles. Land on a free tile.',
+        'ออเรเลียใช้มานา 25 ติดปีกให้เพื่อน 2 เทิร์น นับเทิร์นนี้ด้วย หากเดินไปแล้วจะเริ่มนับเทิร์นหน้า บินข้ามเหว ศัตรู และสิ่งกีดขวางได้ ต้องลงช่องว่างที่ยืนได้',
+      ),
+    ],
+    [L('Objective', 'เป้าหมาย'), tr(map().goal) + ' · ' + Locale.route(m.s.level)],
+    [
+      L('Party', 'จัดทีม'),
+      L(
+        'T opens the party screen. Pick 3–5 heroes in deployment order. Deploying restarts the battle. Each hero can move and act once per turn, in either order.',
+        'กด T เลือกฮีโร่ 3–5 คนตามลำดับลงสนาม ยืนยันแล้วเริ่มด่านนี้ใหม่ ฮีโร่แต่ละคนเดินและใช้สกิลได้อย่างละครั้งต่อเทิร์น จะทำอะไรก่อนก็ได้',
+      ),
+    ],
+    [
+      L('Ultimate gauge ✦', 'เกจท่าไม้ตาย ✦'),
+      L('At 100, cast without MP. Gain 20 for a successful action and 5 each new turn. Kills, Break, chains and reactions grant bonuses. Enemy hits grant 5 plus half the percentage of HP lost, rounded up. Maximum 30 from damage each round.',
+        'ครบ 100 ใช้ท่าไม้ตายได้โดยไม่เสียมานา ออกท่าสำเร็จ +20 ขึ้นรอบใหม่ +5 มีโบนัสจากการสังหาร ทำให้เสียหลัก ประสานและปฏิกิริยาธาตุ เมื่อถูกโจมตีได้ 5 บวกครึ่งหนึ่งของเปอร์เซ็นต์ชีวิตที่เสีย ปัดขึ้น รวมจากการรับดาเมจไม่เกิน 30 ต่อรอบ'),
+    ],
+    [
+      L('Mana', 'มานา'),
+      L(
+        'Start at 60% MP and regenerate by class. Press 5 for your ultimate. Guard (6) halves incoming damage and restores 15% MP. Potion (7) grants 30% MP once per battle. Target yourself for either.',
+        'เริ่มด้วยมานา 60% ฟื้นทุกเทิร์นตามอาชีพ กด 5 ใช้ท่าไม้ตาย กด 6 ตั้งรับเพื่อลดดาเมจครึ่งหนึ่งและฟื้นมานา 15% กด 7 ใช้ยาฟื้นมานา 30% ได้คนละครั้งต่อด่าน เลือกตัวเองเมื่อตั้งรับหรือใช้ยา',
+      ),
+    ],
+    [
+      L('Plan', 'วางแผน'),
+      L(
+        'Click a blue tile to place a ghost. Preview a skill from there. Hover a direct target and press R to compare angles. Click to lock, Space to confirm, Esc to step back. After a move alone, press 1 to reposition before another command.',
+        'คลิกช่องฟ้าเพื่อวางเงาแล้วลองเล็งสกิลจากจุดนั้น ชี้เป้าหมายโจมตีตรงแล้วกด R เพื่อเทียบมุม คลิกล็อกเป้า กด Space ยืนยัน หรือ Esc ย้อนทีละขั้น หากยืนยันเดินอย่างเดียว กด 1 เพื่อเลือกจุดใหม่ก่อนสั่งอย่างอื่น',
+      ),
+    ],
+    [
+      L('Enemy plans', 'อ่านแผนศัตรู'),
+      L('Tap an enemy to see its route and target if you end now. ! warns of an ultimate, a lethal hit, a shove into a chasm, or damage of 35+ or at least half the remaining HP including chains. Plans change as you act.', 'แตะศัตรูเพื่อดูเส้นทางและเป้าหมายหากจบเทิร์นตอนนี้ ! เตือนท่าไม้ตาย การโจมตีถึงตาย การผลักตกเหว หรือดาเมจรวมประสานตั้งแต่ 35 หรือครึ่งหนึ่งของชีวิตที่เหลือ แผนเปลี่ยนตามการกระทำของเรา'),
+    ],
+    [
+      L('Break', 'เสียหลัก'),
+      L('Damage fills the gold bar across rounds. A full bar cancels counters and the next action. Further hits deal +25% until that action is skipped. Bosses change phase at ⅔ and ⅓ HP.', 'ดาเมจสะสมในเกจทองข้ามรอบ เมื่อเต็มจะงดสวนและข้ามการกระทำครั้งถัดไป ระหว่างนี้รับดาเมจเพิ่ม 25% บอสเปลี่ยนเฟสเมื่อเลือดเหลือ ⅔ และ ⅓'),
+    ],
+    [
+      L('Combat stats', 'ค่าสู้รบ'),
+      L('Physical hits subtract Defense and Armor. Magic subtracts Magic Defense. Hit chance uses Accuracy minus Evasion. Crit rolls separately on each hit after confirmation. Forecasts assume normal hits. Chains and counters always hit. Terrain damage cannot crit.',
+        'กายภาพหักป้องกันกายภาพและเกราะ เวทหักป้องกันเวท โอกาสโดนใช้ความแม่นยำลบหลบหลีก สุ่มคริแยกทุกครั้งที่โจมตีโดนหลังยืนยัน พรีวิวคำนวณจากการโจมตีปกติ การประสานและสวนกลับโดนแน่นอน ดาเมจพื้นไม่ติดคริ'),
+    ],
+    [
+      L('Facing', 'ทิศทาง'),
+      L(
+        'Red arrows show facing. Direct hits gain +5 from the flank or +12 from behind. A surviving foe in range can counter once per round at half power. Rear hits, binding and indirect attacks prevent counters.',
+        'ลูกศรแดงชี้หน้าศัตรู โจมตีตรงจากข้าง +5 จากหลัง +12 ศัตรูที่รอดและอยู่ในระยะสวนครึ่งพลังได้ครั้งเดียวต่อรอบ ตีหลัง ตรึง หรือโจมตีทางอ้อมเพื่อหลบการสวน',
+      ),
+    ],
+    [
+      L('Terrain', 'ภูมิประเทศ'),
+      L(
+        'At turn start, either side can recover 18 HP on green runes or 20 MP on blue runes. Water costs 1 extra step. Hills and summits cost 1 extra step per level climbed. Downhill Firebow gains 10 accuracy per firing level. Strike downhill for +10. Ranged shots gain 1 range per level. Brush halves ranged damage. Firebow loses 15 accuracy at maximum range and 20 in cover. Rear shots add 10 accuracy. Bound targets cannot evade.',
+        'เมื่อเริ่มเทิร์น รูนเขียวฟื้นชีวิต 18 รูนฟ้าฟื้นมานา 20 ใช้ได้ทั้งสองฝ่าย ลุยน้ำเสียค่าเดินเพิ่ม 1 ขึ้นเนินหรือยอดเขาเสียเพิ่มระดับละ 1 ธนูไฟยิงลงต่ำแม่นขึ้นตามระดับที่ยืน ระดับละ 10 จุด โจมตีจากที่สูง +10 ยิงไกลขึ้นระดับละ 1 ช่อง พุ่มไม้ลดดาเมจระยะไกลครึ่งหนึ่ง ธนูไฟที่ระยะสุดลดความแม่น 15 จุด พุ่มไม้ลด 20 จุด ยิงด้านหลังเพิ่ม 10 จุด ยิงศัตรูที่ถูกตรึงโดนเสมอ',
+      ),
+    ],
+    [
+      L('Cliff combat', 'ต่อสู้ริมเหว'),
+      L(
+        'Repulse, tidal waves and Seren’s ultimate can knock enemies into a chasm for an instant defeat. Melee guards and bosses can shove adjacent heroes over an edge. Guard or Wings prevent falls.',
+        'ผลัก คลื่นน้ำ และท่าไม้ตายของเซเรนทำให้ศัตรูตกเหวได้ ตกแล้วล้มทันที ทหารระยะประชิดและบอสผลักฮีโร่ที่ยืนติดกันตกเหวได้ ตั้งรับหรือติดปีกเพื่อกันตก',
+      ),
+    ],
+    [
+      L('Chain Attack', 'โจมตีประสาน'),
+      L(
+        'Use your first attack skill in a straight line. The nearest unit beyond the target must be a free ally (melee 1 tile, ranged 1–3). Units and objects block assistance. Both sides can assist once per helper each turn, even after acting. No MP. A surviving target takes a half-base hit before countering.',
+        'ใช้สกิลโจมตีแรกหนีบเป้าแนวตรง เพื่อนต้องอยู่ฝั่งตรงข้าม ระยะประชิด 1 ช่อง ระยะไกล 1–3 ช่อง ห้ามมีตัวอื่นหรือวัตถุคั่น ห้ามถูกตรึงหรือหยุดเวลา ทั้งสองฝ่ายช่วยได้คนละครั้งต่อเทิร์น แม้ใช้แอ็กชันแล้ว ไม่เสียมานา ถ้าตีโดนและเป้ายังอยู่ เพื่อนจะตีด้วยพลังพื้นฐานครึ่งหนึ่งก่อนการสวนกลับ',
+      ),
+    ],
+    [
+      L('Elemental reactions', 'ปฏิกิริยาธาตุ'),
+      L(
+        'Fire consumes poison for 30 damage plus 15 to adjacent enemies. Water never spreads poison. Ice Lance binds a target in water. Slash, Cleave, Blood Pact, Maul and Heaven’s Judgment break an ice shell for 30 extra without ending control. Firebow or Starfall melts ice or turns water to mist. Flood flames to make mist. Mist halves direct ranged damage until next turn.',
+        'ไฟจุดพิษ 30 ศัตรูติดกันโดน 15 พิษไม่ลามในน้ำ หอกน้ำแข็งตรึงศัตรูในน้ำ ฟันดาบ ผ่าศึก สัญญาเลือด ทุบ และพิพากษาสวรรค์ ทุบเกราะน้ำแข็งเพิ่ม 30 โดยยังตรึงอยู่ ธนูไฟหรือดาวตกละลายน้ำแข็ง ยิงลงน้ำหรือใช้น้ำดับไฟสร้างหมอก ลดดาเมจตรงระยะไกลครึ่งหนึ่งถึงเทิร์นหน้า',
+      ),
+    ],
+    [
+      L('Combos', 'คอมโบ'),
+      L(
+        'Flood with High Tide, then electrify connected water with Arc Bolt. Briar denies cover. Firebow ignites the thorns through next turn. Fire can hurt friends.',
+        'ใช้น้ำขึ้นเชื่อมแอ่งน้ำแล้วใช้สายฟ้าช็อต หนามพันธนาการปิดการพรางตัว ใช้ธนูไฟเผาหนามได้ถึงเทิร์นถัดไป ระวังไฟลามถึงเพื่อน',
+      ),
+    ],
+    [
+      L('Seals', 'ตราเวท'),
+      L(
+        'Red seals burst before enemies move. Use Time Fold to move a seal or swap two units. In Eclipse each hero leaves a seal at their starting position. Orange fire deals 22 and green sanctuaries heal 24 at turn end.',
+        'ตราแดงระเบิดก่อนศัตรูเดิน ใช้พับมิติย้ายตราหรือสลับที่ตัวละครสองตัว ระดับคราสจะมีตราที่จุดเริ่มต้นของฮีโร่ทุกเทิร์น เมื่อจบเทิร์นไฟสีส้มเผา 22 เขตสีเขียวฟื้นชีวิต 24',
+      ),
+    ],
+    [
+      L('Controls', 'ปุ่มลัด'),
+      L(
+        '1–9 commands · Tab next hero · Z undo · E end early · Auto-end when all moves and actions are spent · H guide · L language · Right-click cancel · Shift target floor. Click the battle title to read the log.',
+        '1–9 เลือกคำสั่ง · Tab สลับฮีโร่ · Z ย้อนคำสั่ง · E จบก่อน · จบอัตโนมัติเมื่อทุกคนเดินและออกคำสั่งหมด · H คู่มือ · L เปลี่ยนภาษา · คลิกขวายกเลิก · กด Shift ค้างเพื่อเลือกพื้น คลิกชื่อสนามเพื่ออ่านบันทึก',
+      ),
+    ],
+    [
+      L('Nyx · Edited sounds', 'นิกซ์ · เครดิตเสียงตัดต่อ'),
+      'Sword Slash Attack © 2013 Iwan Gabovitch · Blood and gore FX performance 1 © 2012 Slave2theLight · <a style="color:inherit" href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> · Slicing through flesh — NeoSpica (CC0)',
+    ],
+  ]
+  dialog(
+    'guide',
+    L('Field Guide', 'คู่มือการต่อสู้'),
+    '<div class="copy">' +
+      sections.map(([title, body]) => '<p><b>' + title + '</b> · ' + body + '</p>').join('') +
+      '</div>',
+    [[L('Back to battle', 'กลับสู่สนาม'), closeDialog, 'primary']],
+    true,
+  )
+}
+function journal() {
+  if (m.busy) return
+  dialog(
+    'journal',
+    tr(map().name),
+    '<p>' +
+      tr(map().story) +
+      '</p><div class="cap">' +
+      tr(map().goal) +
+      '</div><p>' +
+      m.s.perks.map((i) => tr(G.perks[i][0])).join(' • ') +
+      '</p><div class="journal">' +
+      (m.s.log.slice(1).map(Locale.event).join('<br>') || L('The battle begins.', 'เริ่มการต่อสู้')) +
+      '</div>',
+    [[L('Resume', 'เล่นต่อ'), closeDialog]],
+  )
+  const j = document.querySelector('.journal')
+  j.scrollTop = j.scrollHeight
+}
+let lineupDraft, lineupFocus
+function roster(reopen = false) {
+  if (training) return labPicker()
+  if (!free()) return
+  const party = reopen === true ? lineupDraft : [...m.s.party]
+  lineupDraft = party
+  const cards = G.heroes.map((k, i) => {
+    const [name, role, hp, steps, actions] = G.cast[k],
+      ultimate = G.skills[actions[3]]
+    return (
+      '<button class="champ" data-k="' +
+      k +
+      '"><img alt="" src="art/unit' +
+      k +
+      '.webp"><strong>' +
+      tr(name) +
+      '</strong><span>' +
+      tr(role) +
+      '</span><small>' +
+      hp +
+      L(' HP · ', ' ชีวิต · ') +
+      G.mana[i][0] +
+      L(' MP</small><b>✦ ', ' มานา</small><b>✦ ') +
+      tr(ultimate.name) +
+      ' · ' +
+      '✦ 100' +
+      '</b></button>'
+    )
+  })
+  dialog(
+    'roster',
+    L('Choose your party', 'จัดทีมลงสนาม'),
+    '<div id="lineup">' + cards.join('') + '</div><div id="talents"></div><div id="partyNote"></div>',
+    [
+      [L('Back', 'กลับ'), closeDialog],
+      [
+        m.s.deploying ? L('Place heroes', 'วางตำแหน่ง') : L('Restart & place heroes', 'เริ่มใหม่และวางตำแหน่ง'),
+        () => newBattle(m.s.level, m.s.perks, m.s.hard, party),
+        'primary',
+      ],
+    ],
+    true,
+  )
+  function paint(k) {
+    lineupFocus = k
+    for (const node of document.querySelectorAll('.champ')) {
+      const n = party.indexOf(+node.dataset.k)
+      node.setAttribute('aria-pressed', n >= 0)
+      node.dataset.rank = n < 0 ? '' : n + 1
+    }
+    $('talents').style.gridTemplateColumns = 'repeat(' + (k === 7 ? 5 : 4) + ',1fr)'
+    $('talents').innerHTML = [...G.cast[k][4], ...(k === 7 ? [37] : [])]
+      .map(
+        (a) =>
+          '<div><b>' +
+          tr(G.skills[a].name) +
+          ' · ' +
+          (G.skills[a].ultimate ? '✦ 100</b>' : G.skills[a].cost + L(' MP</b>', ' มานา</b>')) +
+          Locale.skillTip(a) +
+          '</div>',
+      )
+      .join('')
+    $('partyNote').textContent =
+      L('Select 3–5 heroes in deployment order · ', 'เลือก 3–5 คนตามลำดับลงสนาม · ') +
+      party.length +
+      L(' / 5 · Recover ', ' / 5 · ฟื้น ') +
+      G.mana[G.heroes.indexOf(k)][1] +
+      (m.s.deploying
+        ? L(' MP per turn · 6 starting tiles', ' มานาต่อรอบ · เลือกได้ 6 จุดเกิด')
+        : L(' MP per turn · Deploying restarts this battle', ' มานาต่อรอบ · ยืนยันแล้วเริ่มด่านนี้ใหม่'))
+    $('choices').lastChild.disabled = party.length < 3
+  }
+  for (const node of document.querySelectorAll('.champ')) {
+    const k = +node.dataset.k
+    node.onpointerenter = () => paint(k)
+    node.onfocus = () => paint(k)
+    node.onclick = () => {
+      const i = party.indexOf(k)
+      if (i >= 0) party.splice(i, 1)
+      else if (party.length < 5) party.push(k)
+      else {
+        $('partyNote').textContent = L(
+          'Party full · Click a selected hero to remove them first',
+          'ทีมเต็มแล้ว · คลิกคนที่เลือกไว้เพื่อนำออกก่อน',
+        )
+        return
+      }
+      A.play('tap')
+      paint(k)
+    }
+  }
+  paint(reopen === true ? lineupFocus : party[0])
+}
+let labDraft
+function enterLab() {
+  location.href = 'index.html?practice'
+}
+function resetLab({ hero, foe }, chain = false) {
+  discard()
+  m.s = Practice.start(hero, foe, chain)
+  Heroes.apply(m.s)
+  equipSeren()
+  m.id = m.action = 0
+  historyStack = []
+  closeDialog()
+  clearToast()
+  V.reset()
+  refresh()
+  if (m.s.practice.elements) {
+    choose(14)
+    toast(() => L('Nyx: Twin Fang → Kael: Firebow on the same enemy', 'ใช้เขี้ยวคู่ของนิกซ์ แล้วให้เคลยิงธนูไฟใส่ตัวเดิม'))
+  } else if (chain) {
+    choose(active().actions[0])
+    toast(() => L('Tap the middle enemy to preview a chain', 'แตะศัตรูตัวกลางเพื่อดูการโจมตีประสาน'))
+  }
+}
+function labPicker(draft) {
+  if (m.busy) return
+  labDraft = { hero: m.s.practice.hero, foe: m.s.practice.foe }
+  if (draft?.hero != null) labDraft = { ...draft }
+  const grid = (type, ids) =>
+    '<div class="labGrid ' +
+    type +
+    '">' +
+    ids
+      .map(
+        (k) =>
+          '<button data-' +
+          type +
+          '="' +
+          k +
+          '" aria-pressed="' +
+          (labDraft[type] === k) +
+          '">' + Story.portrait(k, G.raiders[k] ? k : null) +
+          '<b>' + tr(G.raiders[k]?.name || G.cast[k][0]) +
+          '</b></button>',
+      )
+      .join('') +
+    '</div>'
+  dialog(
+    'lab',
+    L('Practice arena', 'สนามทดลอง'),
+    '<div id="lab">' +
+      L('Hero · Unlimited MP · No cooldowns', 'ฮีโร่ · มานาไม่จำกัด · ไม่มีคูลดาวน์') +
+      grid('hero', G.heroes) +
+      L('Enemy · Respawns on defeat', 'ศัตรู · เกิดใหม่เมื่อล้ม') +
+      grid('foe', Practice.enemies) +
+      '<small>' +
+      L(
+        'Start fresh with two allies and three targets. Campaign saves stay untouched.',
+        'เริ่มสนามใหม่พร้อมเพื่อน 2 คนและเป้า 3 ตัว · ไม่กระทบเซฟหลัก',
+      ) +
+      '</small></div>',
+    [
+      [L('Start practice', 'เริ่มทดลอง'), () => resetLab(labDraft), 'primary'],
+      [L('✦ Try Chain Attack', '✦ ลองโจมตีประสาน'), () => resetLab(labDraft, true)],
+      [L('✦ Elements · 5 heroes', '✦ ลองธาตุ · 5 คน'), () => resetLab(labDraft, 'elements')],
+      [L('Home', 'หน้าหลัก'), goHome],
+    ],
+    true,
+  )
+  for (const type of ['hero', 'foe']) {
+    const buttons = document.querySelectorAll('#lab [data-' + type + ']')
+    for (const b of buttons)
+      b.onclick = () => {
+        A.play('tap')
+        labDraft[type] = G.raiders[b.dataset[type]] ? b.dataset[type] : Number(b.dataset[type])
+        for (const other of buttons) other.setAttribute('aria-pressed', other === b)
+      }
+  }
+}
+
+function menu() {
+  if (m.busy) return
+  if (training)
+    return dialog(
+      'menu',
+      L('Practice', 'สนามทดลอง'),
+      L('Campaign progress is safe.', 'สนามนี้แยกจากเซฟแคมเปญ'),
+      [
+        [L('Change hero / enemy', 'เปลี่ยนฮีโร่ / ศัตรู'), labPicker, 'primary'],
+        [L('Reset arena', 'รีเซ็ตสนาม'), () => resetLab(m.s.practice)],
+        [
+          L('Speed · ', 'ความเร็ว · ') + (fast ? '2×' : '1×'),
+          () => {
+            fast = !fast
+            menu()
+          },
+        ],
+        [L('Home', 'หน้าหลัก'), goHome],
+      ],
+    )
+  const nextMode = m.s.hard ? L('Normal', 'ปกติ') : L('Eclipse', 'คราส')
+  dialog(
+    'menu',
+    L('The Stolen Sky', 'ท้องฟ้าที่ถูกขโมย'),
+    savedOK
+      ? L('Battle ', 'ด่าน ') +
+          (m.s.level + 1) +
+          L(' of 3 · ', ' จาก 3 · ') +
+          (m.s.hard ? L('Eclipse', 'คราส') : L('Normal', 'ปกติ')) +
+          L(' · Autosaved locally', ' · บันทึกอัตโนมัติในเครื่อง')
+      : L('Local storage unavailable', 'ไม่สามารถบันทึกในเครื่องได้'),
+    [
+      [L('Resume', 'เล่นต่อ'), closeDialog, 'primary'],
+      [L('Practice · ∞ MP', 'สนามทดลอง · ∞ มานา'), enterLab],
+      [L('Field guide', 'คู่มือการต่อสู้'), guide],
+      [L('Battle chronicle', 'บันทึกการต่อสู้'), journal],
+      [
+        L('Animation speed · ', 'ความเร็วภาพเคลื่อนไหว · ') + (fast ? L('Fast', 'เร็ว') : L('Normal', 'ปกติ')),
+        () => {
+          fast = !fast
+          store('skyFast', fast)
+          menu()
+        },
+      ],
+      [L('Home', 'หน้าหลัก'), goHome],
+      [L('Restart battle', 'เริ่มด่านนี้ใหม่'), () => confirmReset('Restart battle', retry)],
+      [
+        L('New campaign · ', 'เริ่มแคมเปญใหม่ · ') +
+          nextMode +
+          '<span>' +
+          (m.s.hard
+            ? L('Standard enemy strength', 'ศัตรูมีพลังตามปกติ')
+            : L(
+                'Stronger foes. Your starting tiles erupt each turn.',
+                'ศัตรูแข็งแกร่งขึ้น ช่องเริ่มต้นจะระเบิดทุกเทิร์น',
+              )) +
+          '</span>',
+        () => confirmReset('Start a new campaign', () => newBattle(0, [], !m.s.hard)),
+      ],
+      [
+        L('New campaign · ', 'เริ่มแคมเปญใหม่ · ') + (m.s.hard ? L('Eclipse', 'คราส') : L('Normal', 'ปกติ')),
+        () => confirmReset('Start a new campaign', () => newBattle(0, [], m.s.hard)),
+      ],
+    ],
+  )
+}
+function finish(silent = false) {
+  clearToast()
+  discard()
+  clear()
+  $('hint').style.display = 'none'
+  m.legal = []
+  const s = m.s,
+    won = s.result === 'won',
+    final = won && s.level === G.maps.length - 1
+  const reward = won && !training && Heroes.award(s.level)
+  if (!silent) A.play(s.result)
+  const summary =
+    tr(map().name) +
+    ' · ' +
+    s.turn +
+    L(' turns · ', ' เทิร์น · ') +
+    G.alive(s, false).length +
+    L(' heroes standing', ' คนรอดชีวิต')
+  const choices = !won
+    ? [
+        [L('Retry battle', 'ลองอีกครั้ง'), retry, 'primary'],
+        [L('Restart campaign', 'เริ่มแคมเปญใหม่'), () => newBattle(0, [], s.hard)],
+      ]
+    : final
+      ? [
+          [
+            s.hard ? L('Play again', 'เล่นอีกครั้ง') : L('Begin Eclipse difficulty', 'เริ่มระดับคราส'),
+            () => newBattle(0, [], true),
+            'primary',
+          ],
+          [L('Replay the campaign', 'เล่นแคมเปญอีกครั้ง'), () => newBattle(0, [], false)],
+        ]
+      : G.perks.flatMap(([name, desc, i], k) =>
+          s.perks.includes(k)
+            ? []
+            : [
+                [
+                  '<i class="icon" style="' +
+                    icons(i) +
+                    '"></i><div>' +
+                    tr(name) +
+                    '<span>' +
+                    tr(desc) +
+                    '</span></div>',
+                  () => newBattle(s.level + 1, [...s.perks, k], s.hard),
+                  'perk',
+                ],
+              ],
+        )
+  if (won && !final && !choices.length)
+    choices.push([L('Next chapter','ไปด่านถัดไป'), () => newBattle(s.level+1, [...s.perks], s.hard), 'primary'])
+  choices.push([L('Story Map','แผนที่เนื้อเรื่อง'), () => location.href='index.html#campaign'])
+  choices.push([L('Home', 'หน้าหลัก'), goHome])
+  dialog(
+    'result',
+    final
+      ? L('The sky is free', 'ท้องฟ้าเป็นอิสระแล้ว')
+      : won
+        ? L('Victory', 'ชัยชนะ')
+        : L('The sky falls', 'ฟ้าถล่ม'),
+    summary +
+      (reward
+        ? L('<br>✦ First victory · +1 point and 3 stones per hero', '<br>✦ ชนะครั้งแรก · ฮีโร่ทุกคนได้ 1 แต้มและหิน 3 ก้อน')
+        : '') +
+      (final
+        ? L(
+            '<br><br>For the first time in a hundred years, rain falls down. Seren lays the crown in the river. No one follows it.',
+            '<br><br>เป็นครั้งแรกในรอบร้อยปีที่สายฝนตกลงสู่พื้น เซเรนวางมงกุฎลงในแม่น้ำ ไม่มีใครตามมันไป',
+          )
+        : won
+          ? '<br><br>' +
+            tr(G.maps[s.level + 1].story) +
+            (s.perks.length === G.perks.length ? '' : L(
+              '<br><br><b>Choose a blessing for the rest of your journey.</b>',
+              '<br><br><b>เลือกพรหนึ่งอย่างไว้ใช้ตลอดการเดินทางที่เหลือ</b>',
+            ))
+          : L(
+              '<br><br>Try redirecting a seal, taking high ground or holding a life rune.',
+              '<br><br>ลองย้ายตราเวท ยึดที่สูง หรือยึดรูนชีวิต',
+            )),
+    choices,
+    false,
+    true,
+  )
+}
+function audioButton(redraw = false) {
+  Soundtrack.labels()
+  if (!redraw) A.toggle(!muted)
+  $('sound').dataset.tip = muted ? L('Enable sound', 'เปิดเสียง') : L('Mute sound', 'ปิดเสียง')
+  $('sound').setAttribute('aria-label', $('sound').dataset.tip)
+  $('sound').innerHTML =
+    '<svg viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z"/><path d="' +
+    (muted ? 'M16 9L22 15M22 9L16 15' : 'M16 8Q20 12 16 16M19 5Q25 12 19 19') +
+    '"/></svg>'
+}
+function cancel() {
+  if (modal) return closeDialog()
+  if (!free()) return
+  if (m.pending != null) {
+    m.pending = null
+    refresh()
+  } else if (m.first != null) {
+    m.first = Array.isArray(m.first) && m.first.length > 1 ? m.first.slice(0, -1) : null
+    refresh()
+  } else if (m.draft != null && m.action !== 0) choose(0)
+  else if (m.draft != null) select(active())
+  else if (!m.s.deploying && m.action >= 0) {
+    m.action = -1
+    refresh()
+  } else menu()
+}
+const swords = [
+  [
+    'Royal Greatsword',
+    'ราชันสุริยัน',
+    'Guard on hit · halve incoming damage this turn',
+    'โจมตีโดนแล้วลดความเสียหายที่ได้รับ 50% ในเทิร์นนี้',
+  ],
+  [
+    'Infernal Fang',
+    'เขี้ยวเพลิง',
+    'Ignite the target tile · 22 damage for 2 turns',
+    'เผาช่องศัตรู 2 เทิร์น · 22 ดาเมจต่อเทิร์น',
+  ],
+  ['Glacial Edge', 'คมเหมันต์', 'Freeze on hit until the next turn', 'แช่แข็งศัตรูที่โดนจนถึงเทิร์นถัดไป'],
+  [
+    'Stormbreaker',
+    'ผ่าพายุ',
+    'Hit a foe in water · 24 damage to all foes in connected water',
+    'ฟันศัตรูในน้ำ · ช็อตทุกตัวในน้ำที่เชื่อมกัน 24 ดาเมจ',
+  ],
+  [
+    'Void Reaver',
+    'กลืนมิติ',
+    'Heal 18 per foe · leave a 24 damage rift that erupts on advance',
+    'ฟื้น 18 ต่อศัตรู · ทิ้งรอยแยกระเบิด 24 ดาเมจเมื่อเลื่อนเทิร์น',
+  ],
+]
+Heroes.apply(m.s)
+let swordId = training
+  ? (read('skySerenSword') ?? m.s.units.find((u) => u.k === 0)?.blade)
+  : m.s.units.find((u) => u.k === 0)?.blade
+if (!Number.isInteger(swordId) || !swords[swordId]) swordId = 0
+function equipSeren() {
+  const seren = m.s.units.find((u) => u.k === 0)
+  SerenSword.equip(training ? swordId : (seren?.blade ?? 0), seren?.gear?.outfit ?? 0)
+}
+equipSeren()
+function swordButton() {
+  const b = $('sword')
+  b.hidden = !training
+  const [en, th] = swords[swordId]
+  b.textContent = L('⚔ Swords', '⚔ เปลี่ยนดาบ') + ' · ' + L(en, th)
+  b.style.color = SerenSword.color
+}
+function armory() {
+  if (!training || m.busy) return
+  dialog(
+    'armory',
+    L('Seren’s Armory', 'คลังดาบของเซเรน'),
+    '<p>' +
+      L(
+        'Select a blade to equip it immediately. Effects trigger on successful hits.',
+        'เลือกดาบเพื่อสวมใส่ทันที · ความสามารถทำงานเมื่อเซเรนโจมตีโดนศัตรู',
+      ) +
+      '</p><div id="blades"></div>',
+    [],
+  )
+  swords.forEach(([en, th, tip, desc], i) => {
+    const b = document.createElement('button')
+    b.style.setProperty('--shine', SerenSword.colors[i])
+    b.setAttribute('aria-pressed', i === swordId)
+    b.innerHTML =
+      '<canvas width="260" height="350"></canvas><b>' +
+      L(en, th) +
+      '</b><span>' +
+      L(tip, desc) +
+      '</span><strong>' +
+      (i === swordId ? L('✓ Equipped', '✓ สวมใส่อยู่') : L('Equip', 'สวมใส่')) +
+      '</strong>'
+    $('blades').append(b)
+    SerenSword.preview(b.firstElementChild, i)
+    b.onclick = () => {
+      A.play('tap')
+      swordId = i
+      equipSeren()
+      store('skySerenSword', i)
+      swordButton()
+      const p = m.pending
+      closeDialog()
+      m.pending = null
+      refresh()
+      if (p != null) stage(p, true)
+    }
+  })
+}
+function weaponButton() {
+  swordButton()
+  const b = $('maxWeapons')
+  b.hidden = !training
+  b.setAttribute('aria-pressed', m.maxWeapons)
+  b.textContent = m.maxWeapons ? L('✦ Preview', '✦ ทดลอง') : L('✦ Equipped', '✦ ตามจริง')
+  const select = $('auraLevel')
+  select.hidden = !training
+  select.setAttribute('aria-label', L('Preview aura only', 'ทดลองแสงอาวุธ ไม่เพิ่มดาเมจ'))
+  if (!select.options.length)
+    for (let i = 0; i <= 15; i++) select.add(new Option('+' + i, i))
+  select.value = m.auraLevel
+  select.style.color = WeaponLight.tint(m.auraLevel) || '#e2ecff'
+  b.title = L('Preview weapon glow only', 'ดูแสงอาวุธเท่านั้น ไม่เพิ่มดาเมจ')
+}
+function chromeText() {
+  weaponButton()
+  document.documentElement.lang = Locale.code
+  document.title = L('Aetherfall • The Stolen Sky', 'เอเธอร์ฟอลล์ • ท้องฟ้าที่ถูกขโมย')
+  $('language').textContent = L('ไทย', 'EN')
+  $('language').setAttribute('aria-label', L('Switch to Thai · L', 'เปลี่ยนเป็นภาษาอังกฤษ · L'))
+  $('practice').textContent = L('Practice', 'ทดลอง')
+  $('party').textContent = training ? L('Swap', 'เปลี่ยนตัว') : L('Party', 'จัดทีม')
+  $('end').querySelector('span').textContent = training ? L('Advance', 'เลื่อนเทิร์น') : L('End Team', 'จบทั้งทีม')
+  $('reconsider').textContent = L('Cancel', 'ยกเลิก')
+  $('compare').textContent = L('Compare R', 'เปลี่ยนมุม R')
+  for (const [id, label] of Object.entries({
+    field: L('Isometric tactical battlefield', 'สนามรบมุมมองเฉียง'),
+    mission: L('Objective and chronicle', 'เป้าหมายและบันทึกการต่อสู้'),
+    party: training
+      ? L('Change hero / enemy · T', 'เปลี่ยนฮีโร่ / ศัตรู · T')
+      : L('Choose 3–5 heroes · T', 'จัดทีม 3–5 คน · T'),
+    guide: L('Field guide · H', 'คู่มือการต่อสู้ · H'),
+    menu: L('Battle menu · Esc', 'เมนูการต่อสู้ · Esc'),
+    undo: L('Undo last action · Z', 'ย้อนคำสั่งล่าสุด · Z'),
+  })) {
+    $(id).setAttribute('aria-label', label)
+    if ($(id).hasAttribute('data-tip')) $(id).dataset.tip = label
+  }
+}
+function changeLanguage() {
+  const wasHovering = document.querySelector(
+    '#bar>div:hover, #faces button:hover, [data-tip]:hover, #end:hover',
+  )
+  const parent = wasHovering?.parentElement
+  const index = parent ? [...parent.children].indexOf(wasHovering) : -1
+  const expanded = $('reading').querySelector('details')?.open
+  const current = modal,
+    p = m.pending,
+    over = hovered,
+    scroll = $('dialog').scrollTop
+  Locale.toggle()
+  chromeText()
+  audioButton(true)
+  $('language').blur()
+  $('toast').textContent = toastText?.() || ''
+  $('banner').textContent = bannerText?.() || ''
+  if (!$('phaseScene').hidden) phaseText()
+  for (const id of ['tooltip', 'reading', 'confirm', 'dialog']) $(id).textContent = ''
+  modal = ''
+  m.pending = null
+  refresh()
+  if (p != null) {
+    stage(p, true)
+    const detail = $('reading').querySelector('details')
+    if (expanded && detail) detail.open = true
+  } else if (over != null && free() && !current) display(over)
+  else if (!current && free() && parent) parent.children[index]?.onpointerenter?.()
+  if (current) {
+    const render = {
+      menu,
+      armory,
+      lab: () => labPicker(labDraft),
+      guide,
+      journal,
+      end,
+      reset: () => confirmReset(...resetArgs),
+      result: () => finish(true),
+      roster: () => roster(true),
+    }
+    render[current]()
+    $('dialog').scrollTop = scroll
+  }
+}
+async function init() {
+  chromeText()
+  document.querySelector('#loading div').textContent = tr('Aetherfall')
+  if (muted) A.toggle(false)
+  m.canPlace = free
+  m.dropHero = (id, p) => {
+    if (!free() || !m.s.deploying || !m.legal.includes(p)) return
+    m.id = id
+    placeHero(p)
+  }
+  if (!training && !query.has('play')) return homeScreen()
+  await Promise.all([SerenSword.ready, V.init(m)])
+  if (!training && !saved) save()
+  m.action = defaultMode(active())
+  audioButton()
+  refresh()
+  $('loading').remove()
+  $('language').hidden = false
+  if (training) labPicker()
+  else if (m.s.result) finish()
+  else if (m.s.deploying)
+    toast(() => L('T · Choose 3–5 heroes  /  6 starting tiles', 'กด T จัดทีม 3–5 คน · วางได้ 6 จุด'))
+  else
+    toast(() =>
+      G.cells.some((p) => m.s.board[p].ground === 'gap')
+        ? Locale.route(m.s.level)
+        : L(
+            'Legacy save · Restart this battle from the menu to load the new map',
+            'เซฟเดิม · เลือกเริ่มด่านนี้ใหม่ ในเมนูเพื่อใช้แผนที่ใหม่',
+          ),
+    )
+  $('field').onpointermove = preview
+  $('field').onclick = clicked
+  $('field').onpointerleave = clear
+  $('field').oncontextmenu = (e) => {
+    e.preventDefault()
+    if (free()) hasPlan() ? cancel() : select(active())
+  }
+  $('language').onclick = changeLanguage
+  $('practice').onclick = enterLab
+  $('party').onclick = roster
+  $('menu').onclick = menu
+  $('mission').onclick = training ? labPicker : journal
+  $('guide').onclick = guide
+  $('compare').onclick = compare
+  $('confirm').onclick = confirmPlan
+  $('reconsider').onclick = cancel
+  $('beginBattle').onclick = beginBattle
+  $('resetPositions').onclick = () => setFormation(m.legal.slice(0, m.s.party.length))
+  $('waitHero').onclick = waitHero
+  $('end').onclick = end
+  $('undo').onclick = undo
+  $('end').onpointerenter = () => {
+    if (!free() || hasPlan()) return
+    if (training) {
+      forecast(G.resolve(structuredClone(m.s)))
+      return buttonTip($('end'), L('Resolve seals, poison and fire · E', 'เล่นผลตรา พิษ และไฟ · E'), true)
+    }
+    if (
+      m.s.marks.length ||
+      m.s.units.some((u) => u.hp && u.poison) ||
+      G.cells.some((p) => m.s.board[p].flame || m.s.board[p].eden)
+    ) {
+      forecast(G.resolve(structuredClone(m.s)))
+      buttonTip($('end'), L('Resolve all seals before enemies move.', 'ตราเวททั้งหมดจะระเบิดก่อนศัตรูเดิน'), true)
+    } else buttonTip($('end'), L('End your phase · E', 'จบเทิร์นของเรา · E'), true)
+  }
+  $('end').onpointerleave = clear
+  $('sword').onclick = () => {
+    if (free()) armory()
+  }
+  $('auraLevel').onchange = e => {
+    m.auraLevel = Number(e.target.value)
+    m.maxWeapons = true
+    store('skyMaxWeapons', true)
+    store('skyAuraLevel', m.auraLevel)
+    weaponButton()
+    e.target.blur()
+  }
+  $('maxWeapons').onclick = () => {
+    if (!training) return
+    m.maxWeapons = !m.maxWeapons
+    store('skyMaxWeapons', m.maxWeapons)
+    weaponButton()
+    A.play('tap')
+  }
+  $('sound').onclick = () => {
+    muted = !muted
+    store('skyMute', muted)
+    audioButton()
+    if (!muted) A.unlock()
+    clear()
+  }
+  for (const b of document.querySelectorAll('[data-tip]')) {
+    b.onpointerenter = () => buttonTip(b, b.dataset.tip, b.id === 'undo')
+    b.onpointerleave = clear
+  }
+  window.addEventListener('pointerdown', () => A.unlock(), { capture: true })
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const space = e.code === 'Space' || e.key === ' '
+    if (space && e.repeat) {
+      e.preventDefault()
+      return
+    }
+    if (e.key === 'Enter' && !modal && !training && !m.s.deploying &&
+        !e.target.closest('button:not(#waitHero),summary,input,select,textarea')) {
+      e.preventDefault()
+      if (!e.repeat) waitHero()
+      return
+    }
+    if (e.repeat) return
+    A.unlock()
+    if (e.code === 'KeyL' || e.key.toLowerCase() === 'l') {
+      e.preventDefault()
+      return changeLanguage()
+    }
+    if (e.key === 'Escape') return cancel()
+    if (space) {
+      if (m.busy) {
+        e.preventDefault()
+        return
+      }
+      if (modal) {
+        const choice = $('choices').lastElementChild
+        if (['end', 'reset', 'roster'].includes(modal) && !e.target.closest('#choices, .close')) {
+          e.preventDefault()
+          choice?.click()
+        }
+        return
+      }
+      if (free() && (m.s.deploying || hasPlan())) {
+        e.preventDefault()
+        return m.s.deploying ? beginBattle() : confirmPlan()
+      }
+    }
+    if (!free()) return
+    if (m.s.deploying) {
+      if (e.code === 'KeyT') return roster()
+      if (e.code === 'KeyH') return guide()
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        return pickHero((m.id + 1) % m.s.party.length)
+      }
+      if (/^Digit[1-6]$/.test(e.code)) return placeHero(m.legal[Number(e.code.at(-1)) - 1])
+      return
+    }
+    if (m.pending != null && (e.code === 'KeyD' || (e.key === 'Enter' && e.target.tagName === 'SUMMARY'))) {
+      const el = $('reading').querySelector('details')
+      if (el) {
+        e.preventDefault()
+        el.open = !el.open
+        return
+      }
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      cycle()
+    }
+    if (e.code === 'KeyT' || e.key.toLowerCase() === 't') return roster()
+    if (!m.overview && /^Digit[1-9]$/.test(e.code) && skillSet()[Number(e.code.at(-1)) - 1] != null)
+      choose(skillSet()[Number(e.code.at(-1)) - 1])
+    if (e.code === 'KeyR' || e.key.toLowerCase() === 'r') compare()
+    if (!e.repeat && (e.code === 'KeyZ' || e.key.toLowerCase() === 'z')) undo()
+    if (e.code === 'KeyH' || e.key.toLowerCase() === 'h') guide()
+    if (e.code === 'KeyE' || e.key.toLowerCase() === 'e') end()
+  })
+}
+init().catch((err) => {
+  console.error(err)
+  $('loading').textContent = L('Could not load game assets. ', 'โหลดไฟล์เกมไม่สำเร็จ ') + err
+})

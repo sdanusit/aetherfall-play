@@ -1,0 +1,219 @@
+// Keep rule identifiers and saves language-neutral. Translate only when presenting a value.
+const Locale = (() => {
+  const key = 'aetherfall.language'
+  let code = 'th'
+  try {
+    if (localStorage.getItem(key) === 'en') code = 'en'
+  } catch {}
+  const choose = (en, th) => (code === 'th' ? th : en)
+  function toggle() {
+    code = choose('th', 'en')
+    try {
+      localStorage.setItem(key, code)
+    } catch {}
+  }
+  const names = new Map([
+    ['Aetherfall', 'เอเธอร์ฟอลล์'],
+    ['Rift Sniper', 'พลซุ่มยิงรอยแยก'],
+    ['Duskfang','เขี้ยวสนธยา'],
+    ['Frostbinder','แม่มดพันธนาการ'],
+    ['Cinder Goblin','ก็อบลินเพลิง'],
+    ['Pack Hunter','นักล่าฝูงหมาป่า'],
+    ['Ice Witch','แม่มดน้ำแข็ง'],
+    ['Bombardier','นักระเบิด'],
+    ['Iron Sentinel', 'ผู้พิทักษ์เหล็ก'],
+    ['Mana Reaper', 'นักสูบเวท'],
+    ['Veyron', 'เวย์รอน'],
+    ['Sun Eater', 'ผู้กลืนตะวัน'],
+    ['Reaver', 'นักรบคลั่ง'],
+    ['BREAK', 'เสียหลัก'],
+    ['Poison', 'พิษ'],
+  ])
+  function group(keys, th) {
+    const values = th.split('|')
+    if (keys.length !== values.length) throw Error('Missing translation for ' + keys[values.length])
+    keys.forEach((key, i) => names.set(key, values[i]))
+  }
+  group(
+    Game.cast.map((v) => v[0]),
+    'เซเรน|ไลรา|เคล|ฮอลโลว์|เวสเปอร์|อาซาร์|นิกซ์|ออเรเลีย|แร็กนาร์|เอโลเวน|แมกนัส|เซลีน|โอไรออน|ไวร์ม',
+  )
+  group(
+    Game.cast.map((v) => v[1]),
+    'อัศวินรุ่งอรุณ|จอมเวทวารี|พลธนูเพลิง|องครักษ์เถ้าถ่าน|แม่มดรอยแยก|ราชาไร้มงกุฎ|นักฆ่าเงา|นักบวชแห่งฟ้า|นักรบคลั่งโลหิต|แม่มดเหมันต์|สถาปนิกปฐพี|จอมเวทกาลเวลา|ผู้อัญเชิญวิญญาณ|วิญญาณโบราณ',
+  )
+  group(['Phoenix', 'Leviathan', 'Fenrir', 'Titan', 'Sylvan'], 'ฟีนิกซ์|เลวีอาธาน|เฟนริร์|ไททัน|ซิลแวน')
+  group(
+    ['Bound', 'Guard', 'STOP', 'SILENCE', 'EXPOSED', 'Miss', 'Blocked', 'PLAN', 'Rift seal'],
+    'ถูกตรึง|ตั้งรับ|หยุดเวลา|ปิดผนึก|เปิดช่อง|พลาด|ถูกขวาง|จุดทดลอง|ตรารอยแยก',
+  )
+  group(
+    Game.skills.filter(Boolean).map((v) => v.name),
+    'เดิน|ฟันดาบ|ผลัก|ดาบอรุณ|สายฟ้า|น้ำขึ้น|พับมิติ|ฟื้นฟู|ธนูไฟ|หนามพันธนาการ|ดาวตก|ตั้งรับ|เขี้ยวคู่|หายตัว|ก้าวเงา|แสงสุริยัน|พรเยียวยา|มอบมานา|ผ่าศึก|สัญญาเลือด|พายุหมุน|หอกน้ำแข็ง|ตรึงเหมันต์|กำแพงน้ำแข็ง|ทุบ|ยกพื้น|ธรณีพลิก|ศรกาลเวลา|หยุดเวลา|เล่นซ้ำ|แสงภูต|รากพันธนาการ|บ่อวิญญาณ|ลมหายใจ|ยามานา|ปีกสวรรค์|พิพากษาสวรรค์|พิโรธสมุทร|พันตะวัน|ระบำคราส|ปาฏิหาริย์เอเดน|แร็กนาร็อก|เหมันต์นิรันดร์|ปฐมกาล|วินาทีที่สาบสูญ|ปลุกอสูรโบราณ',
+  )
+  group(
+    Game.props.filter(Boolean).map((v) => v[0]),
+    'รูนชีวิต|พุ่มไม้|ผลึกรอยแยก|กำแพงน้ำแข็ง',
+  )
+  group(
+    Game.props.filter(Boolean).map((v) => v[2]),
+    'ทั้งสองฝ่ายฟื้นพลังชีวิต 18 เมื่อยืนที่นี่ตอนเริ่มเทิร์น|ลดความเสียหายระยะไกลครึ่งหนึ่ง ธนูไฟและดาวตกทำให้ไฟลามได้แม้มีเพื่อนอยู่ในพุ่ม|ผลึกแต่ละก้อนลดความเสียหายตรงที่อาซาร์ได้รับครึ่งหนึ่ง ตราเวทและพื้นสนามทะลุเกราะนี้ได้|ขวางทางเดิน ทำลายเพื่อเปิดทาง',
+  )
+  group(
+    Game.perks.map((v) => v[0]),
+    'ย่างก้าววายุ|แสงค้างฟ้า|ไฟป่า|บ่อดวงดาว',
+  )
+  group(
+    Game.perks.map((v) => v[1]),
+    'เดินเพิ่ม 1 ช่องและข้ามน้ำโดยไม่เสียค่าเดินเพิ่ม|ตราเวททุกดวงจะฟื้นชีวิตให้ฝ่ายเรา|ไฟลามทำดาเมจ 48 แก่ศัตรูและไม่ทำร้ายฝ่ายเรา|ทุกคนฟื้นมานา 10 เมื่อต้นเทิร์น',
+  )
+  group(
+    Game.maps.map((v) => v.name),
+    'ซากวิหารเสียดฟ้า|ทางน้ำแสงจันทร์|มงกุฎเถ้าถ่าน|ช่องเขาหนาม|วิหารวารีกระจก|ป้อมตะวันสุดท้าย',
+  )
+  group(
+    Game.maps.map((v) => v.goal),
+    'กำจัดศัตรูทั้งหมด|ทำลายผลึกรอยแยกทั้งสองก้อน|โค่นอาซาร์ ราชาไร้มงกุฎ|กำจัดศัตรูทั้งหมด|ทำลายผลึกรอยแยกทั้งสองก้อน|โค่นเวย์รอน ผู้กลืนตะวัน',
+  )
+  group(
+    Game.maps.map((v) => v.story),
+    'สายน้ำเริ่มไหลขึ้นฟ้า ณ ประตูพังทลายของวิหารเสียดฟ้า คนแปลกหน้าสามคนได้ยินเสียงเดียวกันจากสายน้ำ “คืนท้องฟ้าให้ข้า”|ผืนทะเลที่ถูกขโมยลอยอยู่เหนือทางส่งน้ำโบราณ ผลึกรอยแยกสองก้อนตรึงมันไว้ ทำลายผลึกแล้วสายน้ำจะพาเจ้าไปถึงบัลลังก์|อาซาร์กำลังล่ามดวงอาทิตย์ไว้กับบัลลังก์ว่างเปล่า ผลึกรอยแยกแต่ละก้อนลดความเสียหายตรงที่เขาได้รับครึ่งหนึ่ง จงทำลายผลึกหรือพลิกเวทของเขากลับไปโจมตี|โซ่ที่ขาดจากมงกุฎอาซาร์ทอดเข้าสู่หุบเหวสีเขียว เหล่าผู้พิทักษ์เหล็กปิดทางข้ามไว้ทุกสาย|ระฆังผลึกสองใบเรียกทะเลกลับสู่ท้องฟ้า จงดับเสียงระฆังก่อนที่คลื่นจะกลืนเวทมนตร์จนหมด|ในเงาคราส เวย์รอนดูดพลังจากทุกบาดแผลเพื่อพันธนาการท้องฟ้า จงทำลายการป้องกันของเขาและยุติค่ำคืนอันยาวนาน',
+  )
+  const routes = [
+    'Take cover in ridge brush or electrify enemies in the stream.',
+    'Cross the northern aqueduct or follow the central stream to reach both crystals.',
+    'Take the pass to the throne or cross the southern ravine to attack the crystal.',
+    'Lure sentinels to the edge or bypass their heavy armor with magic.',
+    'Split up to break the crystals. Hold mana runes against the reapers.',
+    'Eliminate the reaper, then focus Veyron during Break to deny his healing.',
+  ]
+  const tips = {
+    0: 'เลือกช่องสีฟ้า เดินก่อนหรือหลังใช้สกิลก็ได้',
+    1: 'ฟันเป้าหมายติดกัน 38 ฟื้นมานา 10',
+    2: 'โจมตี 26 และผลัก 2 ช่อง ชนกันเสียเพิ่มคนละ 30 · ตกเหวล้มทันที',
+    3: 'กระโดดลงช่องว่าง ทำดาเมจ 48 แก่ศัตรูและสิ่งของรอบจุดลง จากนั้นยกพื้นให้สูงขึ้น',
+    4: 'โจมตี 30 ช็อตศัตรูอื่นในน้ำที่เชื่อมถึงกันอีกตัวละ 30 ฟื้นมานา 10',
+    5: 'ท่วมพื้นที่รูปกากบาท ฟื้นชีวิตฝ่ายเรา 34 เชื่อมแอ่งน้ำเพื่อขยายระยะสายฟ้า',
+    6: 'ย้ายตราเวทได้ 6 ช่อง หรือสลับตัวละครสองตัว เลือกตราหรือตัวละครก่อน',
+    7: '',
+    8: 'ยิง 32 ไฟลามในพุ่มและหนามที่เชื่อมกันทำดาเมจเพิ่ม 24 ต่อทุกคน ฟื้นมานา 10',
+    9: 'กิ่งหนามรูปกากบาททำดาเมจ 16 ตรึงศัตรูและปิดการพรางตัว 1 เทิร์น เผาหนามได้ถึงเทิร์นถัดไป',
+    10: 'วางตรารูปกากบาทที่โจมตีทุกฝ่าย 55 เมื่อจบเทิร์น จุดไฟในพุ่มไม้ได้ ใช้พับมิติย้ายตราได้',
+    11: 'ลดความเสียหายที่ได้รับครึ่งหนึ่งจนถึงเทิร์นหน้า ฟื้นมานา 15% เลือกตัวเองเพื่อยืนยัน',
+    14: 'Deal 34. Gain another 22 damage on a rear strike.',
+    15: 'Hide until next turn. Enemies cannot target you directly.',
+    16: 'Dash to an empty tile and slash nearby foes for 32. Rise one level, or fly higher.',
+    17: 'Deal 25 with a beam of sunlight.',
+    18: 'Heal 52 HP and cleanse negative effects.',
+    19: 'Give an ally 30 MP and Guard.',
+    20: 'Deal 36 plus 1 for every 4 HP lost.',
+    21: 'Deal 45 and heal for the HP drained, up to 35.',
+    22: 'Strike in a radius of 2 for 54.',
+    23: 'Deal 30 with a lance of ice.',
+    24: 'Deal 32, freeze water and bind foes around the target.',
+    25: 'Raise up to three breakable ice walls.',
+    26: 'Deal 40.',
+    27: 'Raise low ground or bridge a ravine.',
+    28: 'Raise low ground or lower high ground. Deal 38 to enemies.',
+    29: 'Deal 26 plus up to 10 MP drained. Silence enemy seals for one round.',
+    30: 'Stop a foe for one round. Prevent movement, attacks and counters.',
+    31: 'Restore movement and action to another ally who has already acted.',
+    32: 'A forest spirit deals 28.',
+    33: 'Bind nearby foes and drain 28. Heal 15 per foe.',
+    34: 'Create a life rune. Either side restores 18 HP here at the start of each turn.',
+    35: 'Breathe elemental magic. The effect depends on your spirit.',
+    36: 'Recover 30% MP. Costs an action, once per hero per battle.',
+    37: 'Give an ally two turns of flight. Cross gaps, obstacles and enemies. Ignore climb surcharges and fall damage.',
+    40: 'Strike a cross for 120. Push foes out and raise the center.',
+    41: 'Push foes within 2 tiles one step away from Lyra. Shock connected water for 75 and heal allies for 45.',
+    42: 'Choose 3 tiles. Deal 65 each, +10 per height level. Burn the ground for 2 rounds.',
+    43: 'Pick a landing tile. Backstab up to 5 nearby enemies for 68 each without counters.',
+    44: 'Revive at 50% HP or heal 80. Cleanse and heal the area for 2 rounds.',
+    45: 'Deal 80 plus missing HP. Smash obstacles and open a ravine. Take 50% more damage for one round.',
+    46: 'Freeze all water. Stop foes in water for a round, deal 65 within 2 tiles and raise ice walls.',
+    47: 'Pick 3 tiles. Reverse elevation or bridge gaps.',
+    48: 'Restore HP, positions and terrain within 2 tiles to the start of this turn. MP and actions stay spent.',
+    49: 'Choose an empty tile. Summon a spirit for 3 rounds based on the terrain or fire.',
+  }
+  names.set('Wings', 'ติดปีก')
+  function term(value) {
+    if (code === 'en') return value
+    if (typeof value === 'string' && value.startsWith('Spirit · ')) return 'วิญญาณ · ' + term(value.slice(9))
+    return names.get(value) ?? value
+  }
+  function element(id) {
+    return {
+      shatter: choose('Shatter', 'น้ำแข็งแตก'),
+      combust: choose('Venom burst', 'พิษระเบิด'),
+      mist: choose('Steam veil', 'หมอกไอน้ำ'),
+      melt: choose('Melt', 'ละลาย'),
+      frost: choose('Flash frost', 'เยือกแข็ง'),
+      shock: choose('Conduction', 'นำไฟฟ้า'),
+      wildfire: choose('Wildfire', 'ไฟลาม'),
+    }[id]
+  }
+  function skillTip(i) {
+    const hint = {
+      1: choose('Ice shell: +30', 'เกราะน้ำแข็งแตก +30'),
+      8: choose('Ignites poison, melts ice, steams water', 'จุดพิษ ละลายน้ำแข็ง สร้างหมอกบนน้ำ'),
+      5: choose('Extinguishes fire into steam', 'ดับไฟเป็นหมอก'),
+      23: choose('On water: ice + bind', 'ศัตรูในน้ำ: พื้นแข็ง + ตรึง'),
+    }[i]
+    return baseTip(i) + (hint ? ' · ' + hint : '')
+  }
+  function baseTip(i) {
+    const original = Game.skills[i].tip
+    if ([14, 16, 43].includes(i))
+      return (
+        choose(tips[i], original) +
+        choose(' · Poison: 6 damage at turn end ×2. Refreshes.', ' · พิษ 6 สิ้นเทิร์น ×2 รีเฟรชเวลา')
+      )
+    if (i < 14) return choose(original, tips[i])
+    return choose(tips[i], original.replaceAll('HP', 'พลังชีวิต').replaceAll('MP', 'มานา'))
+  }
+  // Older campaigns also store the canonical English battle events.
+  function event(line) {
+    if (code === 'en') return line
+    if (line === 'A seal will burst at the end of your turn.') return 'ตราเวทจะระเบิดเมื่อจบเทิร์นของคุณ'
+    const formats = [
+      [/^(.+) fell into the abyss\.$/, (who) => who + ' ตกเหว'],
+      [/^Turn (\d+) began\.$/, (n) => 'เริ่มเทิร์นที่ ' + n],
+      [/^(.+) appeared for three rounds\.$/, (who) => who + ' ปรากฏตัว 3 รอบ'],
+      [/^(.+) recovered (\d+) HP\.$/, (who, n) => who + ' ฟื้นพลังชีวิต ' + n],
+      [
+        /^(.+) took (\d+) damage( and fell)?\.$/,
+        (who, n, dead) => who + ' ได้รับความเสียหาย ' + n + (dead ? ' และล้มลง' : ''),
+      ],
+      [/^(.+) countered (.+)\.$/, (who, to) => who + ' สวนกลับ ' + to],
+      [/^(.+) used (.+)\.$/, (who, what) => who + ' ใช้ ' + what],
+      [/^(.+) attacked (.+)\.$/, (who, to) => who + ' โจมตี ' + to],
+      [/^(.+) missed\.$/, (who) => who + ' โจมตีพลาด'],
+      [/^(.+) erupted\.$/, (what) => what + ' ระเบิด'],
+    ]
+    for (const [pattern, format] of formats) {
+      const match = pattern.exec(line)
+      if (match) return format(...match.slice(1).map(term))
+    }
+    return term(line)
+  }
+  function elevation(h) {
+    if (h === 2) return choose('Summit · Range +2 · Bow accuracy +20', 'ยอดเขา · ระยะยิง +2 · แม่นธนู +20')
+    if (h === 1) return choose('Hill · Range +1 · Bow accuracy +10', 'เนินเขา · ระยะยิง +1 · แม่นธนู +10')
+    return choose('Low ground', 'พื้นต่ำ')
+  }
+  return {
+    elevation,
+    choose,
+    term,
+    element,
+    skillTip,
+    toggle,
+    event,
+    get code() {
+      return code
+    },
+    route: (i) => choose(routes[i], Game.maps[i].tactic),
+  }
+})()
+const L = Locale.choose,
+  tr = Locale.term

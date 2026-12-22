@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs><radialGradient id="a"><stop stop-color="#fffcd7"/><stop offset=".44" stop-color="#347dc5"/><stop offset="1" stop-color="#170e3a"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="white"/><stop offset=".4" stop-color="#ffffb7"/><stop offset="1" stop-color="#68dcff"/></linearGradient>
+<path id="wing" d="M49 73Q45 35 23 28L5 12Q6 34 26 43L5 33Q9 50 28 54L10 51Q18 67 34 64L19 69Q32 79 49 73" fill="url(#b)" stroke="#ffcb60"/></defs>
+<path fill="url(#a)" d="M0 0H100V100H0Z"/><g stroke="#ffd27e" fill="none"><circle cx="50" cy="51" r="37"/><circle cx="50" cy="51" r="33" stroke-dasharray="2 5"/></g>
+<use href="#wing"/><use href="#wing" transform="translate(100) scale(-1 1)"/>
+<path d="M50 14L54 42 66 51 54 57 50 90 46 57 34 51 46 42Z" fill="white" stroke="#fdbd4b"/></svg>

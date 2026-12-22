@@ -1,0 +1,124 @@
+// Each starting chapter has its own journey. The first keeps the original campaign key.
+const journeyKey = (n) => (n === 1 ? 'aetherfall.campaign.2' : 'aetherfall.journey.' + n)
+function homeScreen() {
+  $('game').hidden = true
+  const root = document.createElement('main')
+  root.id = 'home'
+  document.body.append(root)
+  const crest = document
+    .querySelector('.crest')
+    .outerHTML.replace(/<defs>[\s\S]*?<\/defs>/, '')
+    .replaceAll('url(#gold)', '#f8dc9a')
+  let campaign = location.hash === '#campaign'
+  let selected = 0
+  function render() {
+    document.documentElement.lang = Locale.code
+    document.title = L('Aetherfall • The Stolen Sky', 'เอเธอร์ฟอลล์ • ท้องฟ้าที่ถูกขโมย')
+    Soundtrack.labels()
+    const slots = Game.maps.map((_,i) => read(journeyKey(i+1))?.s)
+    const last = read('aetherfall.last')
+    const latest = slots[last - 1] ? last : slots.findIndex(Boolean) + 1
+    const status = (s) =>
+      tr(Game.maps[s.level].name) +
+      ' · ' +
+      (s.result
+        ? L('Result', 'ผลการต่อสู้')
+        : s.deploying
+          ? L('Deployment', 'จัดทีม')
+          : L('Turn ', 'เทิร์น ') + s.turn)
+    const homeButton = (id, title, detail) =>
+      `<button id="${id}"><span>${title}</span><small>${detail}</small></button>`
+    const hero = /^#hero-(\d+)$/.exec(location.hash)
+    const hall = hero && Game.heroes.includes(Number(hero[1]))
+    root.innerHTML =
+      '<div class="homeSky"></div><div class="homeTools"><button id="homeMusic">' +
+      L('♫ Music', '♫ เพลง') +
+      '</button><button id="homeLang">' +
+      L('ไทย', 'EN') +
+      '</button></div>' +
+      (hall
+        ? ''
+        : campaign
+          ? Story.render(selected, slots, status)
+          : '<img class="homeHero" src="art/bust0.webp" alt=""><section class="homeMenu">' +
+            crest +
+            '<h1>Aetherfall</h1><div class="skyTitle">' +
+            L('The Stolen Sky', 'ท้องฟ้าที่ถูกขโมย') +
+            '</div><div class="homeLinks">' +
+            (latest ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1])) : '') +
+            homeButton('campaignGame', L('Campaign', 'แคมเปญ'), L('Choose a chapter', 'เลือกด่านที่ต้องการเล่น')) +
+            homeButton('heroGame', L('Heroes', 'ฮีโร่'), L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
+            homeButton(
+              'practiceGame',
+              L('Practice', 'สนามทดลอง'),
+              L('Unlimited MP · No cooldowns', 'มานาไม่จำกัด · ไม่มีคูลดาวน์'),
+            ) +
+            '</div></section>')
+    if (!hall && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const sky = root.querySelector('.homeSky')
+      // Seed the field consistently across language switches.
+      for (let i = 0; i < 46; i++) {
+        const mote = document.createElement('i')
+        mote.style.cssText = `left:${(i * 37) % 101}%;top:${(i * 67) % 103}%;animation-duration:${6 + (i % 9)}s;animation-delay:-${i * 1.71}s`
+        sky.append(mote)
+      }
+    }
+    $('homeLang').onclick = () => {
+      Locale.toggle()
+      render()
+    }
+    $('homeMusic').onclick = () => $('music').click()
+    const resume = (n) => {
+      store('aetherfall.last', n)
+      location.href = 'index.html?play=' + n
+    }
+    if (hall) return Heroes.render(root, Number(hero[1]), render)
+    if (!campaign) {
+      $('heroGame').onclick = () => (location.hash = 'hero-0')
+      $('campaignGame').onclick = () => {
+        location.hash = 'campaign'
+      }
+      $('practiceGame').onclick = enterLab
+      if (latest) $('resumeGame').onclick = () => resume(latest)
+    } else {
+      $('homeBack').onclick = () => {
+        location.hash = 'home'
+      }
+      for (const b of root.querySelectorAll('[data-node]'))
+        b.onclick = () => {
+          selected = Number(b.dataset.node)-1
+          render()
+          root.querySelector('[aria-pressed="true"]').focus({preventScroll:true})
+        }
+      for (const b of root.querySelectorAll('[data-resume]'))
+        b.onclick = () => resume(Number(b.dataset.resume))
+      for (const b of root.querySelectorAll('[data-stage]'))
+        b.onclick = () => {
+          const n = Number(b.dataset.stage)
+          if (
+            slots[n - 1] &&
+            !confirm(L('Replace the saved journey starting at chapter ', 'แทนที่เซฟที่เริ่มจากด่าน ') + n + '?')
+          )
+            return
+          const state = { s: Game.deploy(Game.start(n - 1)), id: 0, history: [] }
+          if (!store(journeyKey(n), state) && slots[n - 1]) {
+            alert(L('Unable to replace the saved game.', 'ไม่สามารถบันทึกเกมใหม่ได้'))
+            return
+          }
+          resume(n)
+        }
+    }
+  }
+  window.addEventListener('hashchange', () => {
+    campaign = location.hash === '#campaign'
+    render()
+  })
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) render()
+  })
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) $('homeLang').click()
+    if (e.key === 'Escape' && (campaign || location.hash.startsWith('#hero-'))) location.hash = 'home'
+  })
+  render()
+}

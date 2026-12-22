@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <link rel="icon" href="art/wings.svg" type="image/svg+xml">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover" />
+    <title>Aetherfall • The Stolen Sky</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="music.css" />
+  </head>
+  <body>
+    <div id="game">
+      <canvas id="field" aria-label="Isometric tactical battlefield"></canvas>
+      <div class="shade"></div>
+      <div id="stage">
+        <button id="sword" hidden></button><button id="maxWeapons" hidden></button><select id="auraLevel" hidden></select><button id="music"></button><button id="language" hidden></button>
+        <header>
+          <button id="mission" aria-label="Battle objective and chronicle">
+            <svg viewBox="0 0 90 100" class="crest">
+              <defs>
+                <linearGradient id="gold" x1="0" y1="0" x2=".3" y2="1">
+                  <stop stop-color="#ffd68a" />
+                  <stop offset=".42" stop-color="#fff4c6" />
+                  <stop offset="1" stop-color="#bb7726" />
+                </linearGradient>
+              </defs>
+              <path d="M45 6 76 48 45 91 14 48Z" stroke="url(#gold)" fill="#0e233c" stroke-width="2" />
+              <path
+                fill="url(#gold)"
+                d="M45 0 51 17 47 51 63 45 57 54 48 56 47 67 51 71 45 79 39 71 43 67 42 56 33 54 27 45 43 51 39 17ZM2 20 31 32 39 47 17 37ZM6 38 23 43 29 54 15 49ZM12 53 28 58 38 72 24 64ZM88 20 59 32 51 47 73 37ZM84 38 67 43 61 54 75 49ZM78 53 62 58 52 72 66 64Z"
+              />
+              <path d="M45 11 46 30 45 44 44 30Z" fill="#397385" />
+              <path d="M45 46 50 52 45 58 40 52Z" fill="#40e1ff" stroke="#fff6c6" />
+            </svg>
+            <span><small id="chapter"></small><strong id="place"></strong><span id="objective"></span></span>
+          </button>
+          <div id="order">
+            <div class="trim" id="turn"></div>
+            <div id="faces"></div>
+          </div>
+          <nav>
+            <button id="party" data-tip="จัดทีม 3–5 คน · T">จัดทีม</button>
+            <button class="round" id="sound" aria-label="Toggle audio"></button>
+            <button class="round" id="guide" aria-label="Field guide" data-tip="Field guide · H">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 6Q8 3 2 4V19Q7 17 12 20Q17 17 22 19V4Q16 3 12 6V20M6 8L9 9M15 9L18 8M6 12L9 13M15 13L18 12"
+                />
+              </svg>
+            </button>
+            <button class="round" id="menu" aria-label="Battle menu" data-tip="Battle menu · Esc">
+              <svg viewBox="0 0 24 24"><path d="M3 5H21M3 12H21M3 19H21" /></svg>
+            </button>
+          </nav>
+        </header>
+        <div id="toast" role="status"></div>
+        <div id="banner"></div>
+        <div id="phaseScene" hidden role="status">
+          <div class="phaseBand">
+            <div class="phaseCast"></div>
+            <div class="phaseWords"><small></small><strong></strong></div>
+          </div>
+        </div>
+        <div id="hint"></div>
+        <aside id="tactics" hidden>
+          <div id="reading"></div>
+          <div id="decision" hidden>
+            <button id="reconsider">ยกเลิก</button>
+            <button id="compare">เปลี่ยนมุม R</button>
+            <button id="confirm"></button>
+          </div>
+        </aside>
+        <footer>
+          <div id="profile"></div>
+          <div id="bar"></div>
+          <div id="formation" hidden>
+            <div id="squad"></div>
+            <div id="deployActions">
+              <button id="practice"></button><button id="resetPositions"></button><button id="beginBattle"></button>
+            </div>
+          </div>
+          <div id="commit">
+            <div class="phaseRow">
+              <div id="phase"></div>
+              <button id="waitHero" hidden aria-keyshortcuts="Enter"></button>
+            </div>
+            <div class="actions">
+              <button class="round" id="undo" data-tip="Undo last action · Z" aria-label="Undo">
+                <svg viewBox="0 0 24 24"><path d="M4 10H14A6 6 0 0 1 14 22H9M10 3L3 10L10 17" /></svg>
+              </button>
+              <button id="end">
+                <span>End Turn</span
+                ><svg viewBox="0 0 30 30">
+                  <path fill="currentColor" stroke="none" d="M2 3 16 15 2 27 9 15ZM12 3 26 15 12 27 19 15Z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </footer>
+        <div id="tooltip"></div>
+        <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true"></section></div>
+        <div id="loading"><div class="trim"></div></div>
+      </div>
+    </div>
+    <script src="seren-sword.js"></script>
+    <script src="rules.js"></script>
+    <script src="locale.js"></script>
+    <script src="combat-samples.js"></script>
+    <script src="music.js"></script>
+    <script src="audio.js"></script>
+    <script src="combat-atlas.js"></script>
+    <script src="combat-frames.js"></script>
+    <script src="ultimate-atlas.js"></script>
+    <script src="ultimate.js"></script>
+    <script src="motion.js"></script>
+    <script src="nyx.js"></script>
+    <script src="idle.js"></script>
+    <script src="weapon-light.js"></script>
+    <script src="view.js"></script>
+    <script src="tactics.js"></script>
+    <script src="practice.js"></script>
+    <script src="heroes.js"></script>
+    <script src="story.js"></script>
+    <script src="home.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

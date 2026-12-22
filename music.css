@@ -1,0 +1,115 @@
+#music {
+  position: absolute;
+  z-index: 30;
+  right: 99px;
+  top: 96px;
+  pointer-events: auto;
+  background: linear-gradient(#233960, #071224);
+  color: #ffebb2;
+  border: 1px solid #ddbc80;
+  font:
+    700 17px Lato,
+    Thonburi,
+    sans-serif;
+  border-radius: 20px;
+  height: 38px;
+  padding: 0 14px;
+}
+#jukebox {
+  pointer-events: auto;
+  color: #ffe9bd;
+  width: min(460px, 94vw);
+  max-height: 93dvh;
+  background: radial-gradient(ellipse at top, #25436a, #0a1227 78%);
+  padding: 20px 26px;
+  border: 1px solid #d2b379;
+  box-shadow:
+    0 20px 80px #020410cc,
+    inset 0 0 0 5px #0c1525,
+    inset 0 0 0 6px #ac92577a;
+  font:
+    16px Lato,
+    Thonburi,
+    sans-serif;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#jukebox::backdrop {
+  background: #030718ab;
+}
+#jukebox h2 {
+  font:
+    700 24px Cinzel,
+    Georgia,
+    Thonburi,
+    serif;
+  text-align: center;
+  margin: 0 0 14px;
+}
+#jukebox button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#jukebox #musicClose {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  font-size: 26px;
+  background: none;
+  border: 0;
+}
+#tracks button,
+#musicPause {
+  display: block;
+  background: #09162bd9;
+  border: 1px solid #56637a;
+  border-radius: 6px;
+  padding: 11px 10px;
+}
+#tracks button {
+  width: 100%;
+  text-align: left;
+  margin: 6px 0;
+}
+#tracks button span {
+  display: inline-block;
+  color: #91dcf5;
+  width: 32px;
+  text-align: center;
+  margin-right: 6px;
+}
+#tracks button[aria-pressed='true'] {
+  background: linear-gradient(100deg, #225878, #14203a);
+  border-color: #edc477;
+}
+#jukebox .mix {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#musicVolume {
+  accent-color: #efca84;
+  flex: 1;
+  min-width: 64px;
+  touch-action: none;
+}
+#musicState {
+  text-align: center;
+  font-size: 14px;
+  color: #c3d6eb;
+  margin: 12px 0;
+}
+@media (max-height: 440px) {
+  #jukebox {
+    padding: 11px 20px;
+  }
+  #tracks button,
+  #musicPause {
+    padding: 7px;
+  }
+  #jukebox h2,
+  #musicState {
+    margin: 4px 0;
+  }
+}
