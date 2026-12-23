@@ -162,11 +162,16 @@ const Heroes = (() => {
     return !read(id) && store(id, true)
   }
   let frame, advanced = false
+  // Cells of art/stat-icons.webp: the 13 stats in order, then sword, coat and laurel.
+  const cell = (i) => `--x:${((i % 4) * 100) / 3}%;--y:${(Math.floor(i / 4) * 100) / 3}%`
+  const icon = (i) => `<i class="ico" style="${cell(i)}"></i>`
+  const auras = { 0: '#ffd36b', 1: '#a98bff', 2: '#ff7a62', 6: '#c07bff', 7: '#ffe39a', 8: '#ff6450', 9: '#7fd8ff', 10: '#ffab5c', 11: '#8ea8ff', 12: '#7fe08c' }
+  const weaponIcon = { 1: 6, 2: 9, 6: 5, 7: 6, 8: 12, 9: 6, 10: 12, 11: 6, 12: 6 }
   function statGrid(u,s) {
     const a = G.attributes(u,s)
     return '<div class="combatStats">' + [5,6,7,8,3,9,10,11,12].map(i => {
       const [id,en,th] = stats[i]
-      return '<span>' + L(en,th) + ' <b>' + a[id] + (i >= 9 ? '%' : '') + '</b></span>'
+      return '<span style="' + cell(i) + '">' + L(en,th) + ' <b>' + a[id] + (i >= 9 ? '%' : '') + '</b></span>'
     }).join('') + '</div>'
   }
   function render(root, k, refresh) {
@@ -190,43 +195,37 @@ const Heroes = (() => {
       return true
     }
     const text = (item) => L(item[0], item[1])
-    const gear = (id, label, list) =>
-      '<label class="gear"><span>' +
-      label +
-      '</span><select id="' +
-      id +
-      '">' +
+    const gear = (id, label, list, art) =>
+      `<div class="gear" role="group" aria-label="${label}"><h4>${icon(art)}${label}</h4><div class="gearList">` +
       list
         .map(
           (row, i) =>
-            '<option value="' + i + '" ' + (b[id] === i ? 'selected' : '') + '>' + text(row) + (id === 'weapon' && b.forge[i] ? ' +' + b.forge[i] : '') + '</option>',
+            `<button data-gear="${id}" data-value="${i}" title="${L(row[3], row[4])}" aria-pressed="${b[id] === i}">${text(row)}${id === 'weapon' && b.forge[i] ? ' +' + b.forge[i] : ''}</button>`,
         )
         .join('') +
-      '</select><small>' +
-      L(list[b[id]][3], list[b[id]][4]) +
-      '</small></label>'
+      `</div><small>${L(list[b[id]][3], list[b[id]][4])}</small></div>`
     root.insertAdjacentHTML(
       'beforeend',
-      `<section class="hall">
+      `<section class="hall" style="--hero:${auras[k]};--soft:${auras[k]}55">
  <button id="homeBack">‹ ${from ? L('Back to battle', 'กลับไปด่าน') : L('Home', 'หน้าหลัก')}</button>
  <h1>${L('Heroes', 'ฮีโร่')}</h1>
- <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span></button>`).join('')}</div>
+ <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" style="--hero:${auras[id]};--soft:${auras[id]}66" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span></button>`).join('')}</div>
  <div class="build">
- <div class="heroArt"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span><canvas width="540" height="480"></canvas>${statGrid({k,...v})}</div>
+ <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div>${statGrid({k,...v})}</div>
  <div class="kit"><h3>${L('Equipment', 'อุปกรณ์')}</h3>
- ${gear('weapon', L('Weapon', 'อาวุธ'), weapons(k))}
+ ${gear('weapon', L('Weapon', 'อาวุธ'), weapons(k), weaponIcon[k] ?? 13)}
  <div class="forge" style="--aura:${WeaponLight.tint(level) || '#a2afc3'}">
  <div><strong>+${level} · ${aura}</strong><span class="purse"><img src="art/stone.webp" alt="${L('Enhance stones','หินตีบวก')}">${stones} / ${stoneBudget()}</span></div>
- <div class="forgeTrack">${Array.from({length:15},(_,i)=>`<i style="background:${i < level ? WeaponLight.tint(i+1) || '#b8c6da' : '#21354a'}"></i>`).join('')}</div>
+ <div class="forgeTrack">${Array.from({length:15},(_,i)=>`<i ${i < level ? `class="lit" style="--lit:${WeaponLight.tint(i+1) || '#b8c6da'}"` : ''}></i>`).join('')}</div>
  <small>${L('1 stone · Direct damage +1 · Always succeeds','หิน 1 ก้อน · โจมตีตรง +1 · สำเร็จเสมอ')}</small>
  <div><button id="unforge" ${level ? '' : 'disabled'}>${L('Refund all','คืนหิน')} ${level}</button>
  <button id="forge" ${!stones || level === 15 ? 'disabled' : ''}>${level === 15 ? L('MAX','สูงสุด') : L('Enhance','ตีบวก') + ' +' + (level+1)}</button></div>
  </div>
- ${gear('outfit', L('Armor', 'ชุดเกราะ'), armor)}
+ ${gear('outfit', L('Armor', 'ชุดเกราะ'), armor, 14)}
  <p>${k === 0 && b.weapon ? L('Sword effect on first hit each battle.', 'พลังดาบทำงานเมื่อโจมตีโดนครั้งแรกของแต่ละด่าน') : L('Armor blocks physical damage. Magic bypasses it.', 'เกราะลดดาเมจกายภาพ เวททะลุเกราะ')}</p></div>
  <div class="growth"><h3>${L('Attributes', 'ค่าสถานะ')} <b class="purse"><img src="art/point.webp" alt="${L('Status points','แต้มสเตตัส')}">${free} / ${budget()}</b></h3>
  <div class="statTabs"><button id="coreStats" aria-pressed="${!advanced}">${L('Core','พื้นฐาน')}</button><button id="battleStats" aria-pressed="${advanced}">${L('Combat','การต่อสู้')}</button></div>
- ${stats.map(([id, en, th, n], i) => (i >= 5) !== advanced || (!canTrain(id) && !b.ranks[i]) ? '' : `<div class="rank"><span>${L(en, th)} <small>+${n}${i >= 9 ? '%' : ''}</small></span><strong>${id === 'power' ? '+' : ''}${combat[id] ?? v[id]}${i >= 9 ? '%' : ''}</strong><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b>${b.ranks[i]}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= 4 ? 'disabled' : ''}>+</button></div>`).join('')}
+ ${stats.map(([id, en, th, n], i) => (i >= 5) !== advanced || (!canTrain(id) && !b.ranks[i]) ? '' : `<div class="rank">${icon(i)}<span>${L(en, th)} <small>+${n}${i >= 9 ? '%' : ''}</small></span><strong>${id === 'power' ? '+' : ''}${combat[id] ?? v[id]}${i >= 9 ? '%' : ''}</strong><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b class="pips" role="img" aria-label="${b.ranks[i]} / 4">${[0,1,2,3].map(n => `<i class="${n < b.ranks[i] ? 'lit' : ''}"></i>`).join('')}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= 4 ? 'disabled' : ''}>+</button></div>`).join('')}
  <button id="refund" ${total(b) ? '' : 'disabled'}>${L('Refund points', 'คืนแต้มทั้งหมด')}</button>
  </div></div>
  <p class="hallNote">${L('Autosaved · Applies at deployment · First clear grants each hero 2 points and 3 stones · Each star adds 1 stone · Up to 3 later wins add 1 stone each', 'บันทึกอัตโนมัติ · มีผลเมื่อจัดทีมลงสนาม · ชนะครั้งแรกในแต่ละด่าน ฮีโร่ทุกคนได้ 2 แต้มและหิน 3 ก้อน · ดาวดวงละ 1 ก้อน · ชนะซ้ำได้ครั้งละ 1 ก้อน สูงสุด 3 ครั้งต่อด่าน')}</p>
@@ -240,9 +239,9 @@ const Heroes = (() => {
       if (!ok) alert(L('Could not save changes', 'บันทึกการเปลี่ยนแปลงไม่ได้'))
       refresh()
     }
-    for (const id of ['weapon', 'outfit'])
-      $(id).onchange = (e) => {
-        b[id] = Number(e.target.value)
+    for (const btn of root.querySelectorAll('[data-gear]'))
+      btn.onclick = () => {
+        b[btn.dataset.gear] = Number(btn.dataset.value)
         commit()
       }
     for (const btn of root.querySelectorAll('.rank button'))
