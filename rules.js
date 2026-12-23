@@ -1271,9 +1271,9 @@ const Game = (() => {
       t.hurtCharge = (t.hurtCharge || 0) + charge(t, energy)
       entry.energy = energy
     }
-    // A critical hurts more but wears the stance no faster. A foe back on its feet holds firm for one turn.
+    // A critical wears the stance faster, by the damage it really deals. A foe back on its feet holds firm for one turn.
     if (t?.enemy && t.hp && !t.broken && !fall && !(t.steady >= s.turn)) {
-      t.strain = Math.min(t.limit, t.strain + Math.ceil((odds ? odds.damage : n) * (detail?.ward || 1) * (s.perks.includes(15) ? 1.5 : 1)))
+      t.strain = Math.min(t.limit, t.strain + Math.ceil(n * (detail?.ward || 1) * (s.perks.includes(15) ? 1.5 : 1)))
       if (t.strain >= t.limit) {
         t.broken = t.stopped = t.bound = true
         fx.push({ p, kind: 'gold', num: 'BREAK', offset: 46 })

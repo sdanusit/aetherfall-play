@@ -1627,7 +1627,7 @@ function guide() {
     ],
     [
       L('Break', 'เสียหลัก'),
-      L('Damage fills the gold bar across rounds. A full bar cancels counters and the next action. Further hits deal +25% until that action is skipped. Criticals do not fill it faster, and a recovered enemy holds firm for one turn. Bosses change phase at ⅔ and ⅓ HP.', 'ดาเมจสะสมในเกจทองข้ามรอบ เมื่อเต็มจะงดสวนและข้ามการกระทำครั้งถัดไป ระหว่างนี้รับดาเมจเพิ่ม 25% คริติคอลไม่ทำให้เกจขึ้นเร็วขึ้น และศัตรูที่เพิ่งหายจะไม่เสียหลักซ้ำหนึ่งเทิร์น บอสเปลี่ยนเฟสเมื่อเลือดเหลือ ⅔ และ ⅓'),
+      L('Damage fills the gold bar across rounds. A full bar cancels counters and the next action. Further hits deal +25% until that action is skipped. Criticals fill it faster. A recovered enemy holds firm for one turn. Bosses change phase at ⅔ and ⅓ HP.', 'ดาเมจสะสมในเกจทองข้ามรอบ เมื่อเต็มจะงดสวนและข้ามการกระทำครั้งถัดไป ระหว่างนี้รับดาเมจเพิ่ม 25% คริติคอลทำให้เกจขึ้นเร็วขึ้น ส่วนศัตรูที่เพิ่งหายจะไม่เสียหลักซ้ำหนึ่งเทิร์น บอสเปลี่ยนเฟสเมื่อเลือดเหลือ ⅔ และ ⅓'),
     ],
     [
       L('Combat stats', 'ค่าสู้รบ'),
