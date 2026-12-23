@@ -365,6 +365,41 @@ const AudioScene = (() => {
     [76, 71, 64, 59],
     [52, 59, 66, 71],
   ]
+  // Extra layers timed to the large set pieces drawn in spectacle.js.
+  function setPieceSound(id, phase, s, pan) {
+    if (![45, 48, 49].includes(id)) return
+    const flight = (Ultimate.profile(id).flight * s) / 1000
+    if (id === 45) {
+      if (phase === 'charge') sweep(48, 190, 1.2 * s, 0.4, 0, 0, 0.9 * s, 1.2)
+      else if (phase === 'launch') {
+        sample('swing2', 1, 0.5, -0.4, flight * 0.45)
+        sweep(240, 2600, flight * 0.9, 0.42, -0.3, flight * 0.1, flight * 0.75)
+      } else {
+        sample('boom', 1.1, 0.58, 0)
+        sample('crack', 0.8, 0.7, -0.5, 0.05 * s)
+        sample('blast', 0.75, 0.66, 0.5, 0.17 * s)
+        sample('crack', 0.5, 0.95, 0.55, 0.3 * s)
+      }
+    } else if (id === 48) {
+      if (phase === 'launch') {
+        // Silence for a breath, then ticks that crowd together as the hands race back.
+        for (let i = 0; i < 14; i++) {
+          const at = flight * (0.24 + 0.74 * (i / 14) ** 0.6)
+          sweep(5200, 1300, 0.05, 0.3, i % 2 ? 0.5 : -0.5, at, 0.002, 4)
+        }
+        tone(1320, flight * 0.8, 0.05, 'sine', flight * 0.2, 220, flight * 0.5)
+      } else if (phase === 'impact')
+        for (const [i, r] of [1, 2.04, 3.13, 5.42].entries()) tone(196 * r, 1.9 * s, 0.13 / (i + 1), 'sine', 0, 196 * r, 0.004)
+    } else if (phase === 'charge') sweep(60, 260, 1.15 * s, 0.34, 0, 0, 0.9 * s, 1.3)
+    else if (phase === 'launch') {
+      sample('boom', 0.6, 0.62, 0, flight * 0.1)
+      // The roar: a falling growl under rough breath.
+      const at = flight * 0.58
+      tone(150, 0.72 * s, 0.24, 'sawtooth', at, 58, 0.05)
+      tone(97, 0.8 * s, 0.22, 'triangle', at, 41, 0.05)
+      sweep(1900, 210, 0.75 * s, 0.6, pan, at, 0.09, 1.1)
+    }
+  }
   function ultimate(id, phase, fast, pan = 0) {
     if (!ctx || !enabled) return
     if (id === 40) {
@@ -451,6 +486,7 @@ const AudioScene = (() => {
     }
     const notes = motifs[id - 40],
       s = fast ? 0.55 : 1
+    setPieceSound(id, phase, s, pan)
     if (phase === 'charge') {
       const duration = (Ultimate.profile(id).wind * s) / 1000
       sweep(180, 3600, duration, 0.26, pan, 0, duration * 0.7, 2)

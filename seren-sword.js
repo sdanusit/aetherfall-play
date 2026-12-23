@@ -36,8 +36,8 @@ const SerenSword = (() => {
   const colors = ['#ffbd36', '#ff531e', '#67edff', '#9690ff', '#fc47b7']
   const blades = new Image(),
     armor = new Image()
-  blades.src = 'art/seren-blades.png'
-  armor.src = 'art/seren-armor.png'
+  blades.src = 'art/seren-blades.webp'
+  armor.src = 'art/seren-armor.webp'
   const ready = Promise.all([blades.decode(), armor.decode()])
   const centers = [257, 573, 887, 1202, 1521]
   // Shoulder pivot and lean, independently aligned to the 160-unit pose cells.

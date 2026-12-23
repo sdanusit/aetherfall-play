@@ -193,6 +193,7 @@ const Game = (() => {
     if (skill) skill.cooldown = id >= 40 ? 4 : recovery[id] || 0
   })
   const cooldown = (s, u, a) => Math.max(0, (u.readyOn?.[a] || 0) - s.turn)
+  const feat = (s, id, n = 1) => { if (s.feats) s.feats[id] += n }
   for (const id of [14, 15, 16, 43]) skills[id].kind = 'venom'
   for (const id of [29, 30, 31, 48]) skills[id].kind = 'time'
   skills[35].kind = 'spirit'
@@ -202,6 +203,12 @@ const Game = (() => {
     delete t.frost
     delete t.briar
     t.bound = t.stopped = t.exposed = false
+  }
+  // The ground decides which ancient answers Orion's call.
+  function spiritOf(b) {
+    if (b.flame) return 'fire'
+    if (['ice', 'water', 'brush'].includes(b.ground)) return b.ground
+    return b.h ? 'peak' : 'stone'
   }
   function rememberTurn(s) {
     s.dawn = structuredClone({ board: s.board, units: s.units.map(({ p, hp }) => ({ p, hp })) })
@@ -480,18 +487,7 @@ const Game = (() => {
         break
       }
       case 49: {
-        const b = s.board[p],
-          element = b.flame
-            ? 'fire'
-            : b.ground === 'ice'
-              ? 'ice'
-              : b.ground === 'water'
-                ? 'water'
-                : b.ground === 'brush'
-                  ? 'brush'
-                  : b.h
-                    ? 'peak'
-                    : 'stone'
+        const element = spiritOf(s.board[p])
         const name = {
           fire: 'Phoenix',
           water: 'Leviathan',
@@ -544,8 +540,11 @@ const Game = (() => {
       foes: [
         [3, 63],
         [4, 71],
-        [3, 85],
+        [3, 54],
       ],
+      extra: [[3, 85], [3, 65]],
+      waves: [{ turn: 3, foes: [[3, 85], [3, 74, 'fang']] }],
+      quest: { kind: 'fall', n: 1 },
       gaps: [50, 51, 52, 56, 58, 59],
       tactic: 'ซ่อนตัวในพุ่มไม้บนสันเขา หรือช็อตศัตรูในลำน้ำ',
       high: [46, 72, 3, 4, 13, 14, 23, 24, 57, 58, 67, 68, 60, 61, 70, 71, 80, 81],
@@ -572,6 +571,9 @@ const Game = (() => {
         [3, 64, 'reaver'],
         [4, 93, 'sniper'],
       ],
+      extra: [[3, 74, 'fang'], [3, 82]],
+      waves: [{ turn: 3, foes: [[3, 65], [4, 52]] }, { turn: 5, foes: [[3, 74, 'reaver']] }],
+      quest: { kind: 'shock', n: 4 },
       gaps: [40, 41, 43, 44, 47, 48, 49, 53, 77, 87, 97],
       tactic: 'ข้ามท่อส่งน้ำทางเหนือ หรือบุกผ่านลำน้ำกลางแผนที่ไปทำลายคริสตัล',
       high: [22, 67, 4, 5, 14, 15, 20, 21, 30, 31, 65, 66, 75, 76, 84, 85, 94, 95],
@@ -601,6 +603,9 @@ const Game = (() => {
         [3, 75, 'reaver'],
         [4, 40],
       ],
+      extra: [[3, 53], [4, 81]],
+      waves: [{ turn: 4, foes: [[3, 45, 'fang']] }, { turn: 6, foes: [[4, 60, 'bomber']] }],
+      quest: { kind: 'turns', n: 5 },
       gaps: [50, 54, 57, 59, 64, 74, 84, 94, 88, 89],
       tactic: 'บุกช่องแคบสู่บัลลังก์ หรือข้ามเหวทางใต้เพื่อโจมตีคริสตัล',
       high: [53, 68, 60, 61, 62, 70, 71, 72, 80, 81, 82, 83, 91, 92, 93, 36, 37, 46, 47],
@@ -618,11 +623,14 @@ const Game = (() => {
       ],
     },
     {
-      name: 'Thornwake Pass', art: 'court', goal: 'Defeat all enemies',
-      story: 'A broken link from Azhar’s crown leads into the green ravine. Iron sentinels have sealed the only crossings.',
-      tactic: 'ล่อผู้พิทักษ์ไปริมเหว หรือใช้เวททะลุเกราะหนัก',
+      name: 'Thornwake Pass', art: 'court', objective: 'survive', turns: 6, goal: 'Hold out for 6 turns',
+      story: 'A broken link from Azhar’s crown leads into the green ravine. Villagers are fleeing through the pass behind you. Hold the iron sentinels here until everyone is through.',
+      tactic: 'ยึดทางแคบและยืนบนที่สูง ผลักผู้พิทักษ์ตกเหวแทนการแลกหมัด',
       heroes: [15,16,17], peaks: [32,68,82],
       foes: [[3,44,'sentinel'],[3,57,'sentinel'],[4,82,'sniper'],[3,73,'fang'],[4,68]],
+      extra: [[3,72,'fang'],[4,83,'bomber']],
+      waves: [{turn:2,foes:[[3,57]]},{turn:3,foes:[[3,72,'reaver'],[4,82,'winter']]},{turn:4,foes:[[3,57,'fang'],[4,68]]},{turn:5,foes:[[3,73,'sentinel'],[3,72]]}],
+      quest: { kind: 'fall', n: 2 },
       gaps: [40,41,42,45,46,48,49,50,51,52,55,56,58,59,64,65,75],
       high: [22,23,31,32,33,37,38,67,68,69,72,81,82,83,91,92],
       water: [12,13,14,24,34,44,54,53,63,73,74,84,85,86,96],
@@ -634,6 +642,10 @@ const Game = (() => {
       tactic: 'แบ่งทีมไปทำลายผลึกสองฝั่ง ยึดรูนมานาไว้รับมือนักสูบเวท',
       heroes: [15,16,17], peaks: [31,78,92],
       foes: [[4,43,'siphon'],[4,66,'winter'],[3,32,'sentinel'],[3,77,'sentinel'],[4,92,'sniper']],
+      tide: true,
+      extra: [[3,72,'reaver'],[4,68,'bomber']],
+      waves: [{turn:3,foes:[[3,72,'fang']]},{turn:5,foes:[[4,79],[3,52]]}],
+      quest: { kind: 'chain', n: 3 },
       gaps: [40,41,48,49,54,55,64,65,74,75,84,85,94,95],
       high: [20,21,30,31,32,37,38,67,68,77,78,82,83,91,92,93],
       water: [13,23,33,43,53,63,73,83,93,34,35,36,46,56,66,76,86,96,44,45],
@@ -645,6 +657,11 @@ const Game = (() => {
       tactic: 'กำจัดนักสูบเวทก่อน แล้วรุมโจมตีเวย์รอนขณะเสียหลักเพื่อหยุดการฟื้นเลือด',
       heroes: [15,16,17], peaks: [33,68,83],
       foes: [[5,83,'eater'],[3,44,'sentinel'],[4,62,'siphon'],[4,68,'bomber'],[3,76,'fang']],
+      bossHp: 120,
+      extra: [[3,64,'reaver'],[4,79,'sniper']],
+      waves: [{turn:3,foes:[[3,69]]},{turn:5,foes:[[4,72,'winter']]}],
+      collapse: [[21,23,34,33,22],[62,53,72,43,74],[52],[79,88,78,76,86],[47,48,28,29,49]],
+      quest: { kind: 'turns', n: 6 },
       gaps: [30,31,35,36,38,39,45,46,50,51,58,59,63,66,73,77,87,97],
       high: [22,23,32,33,34,47,57,67,68,72,74,75,81,82,83,84,85,92,93,94],
       water: [12,13,14,24,34,44,54,55,56,65,75,76,86,96],
@@ -741,6 +758,18 @@ const Game = (() => {
     ['Afterglow', 'Every seal heals heroes instead of hurting them.', 6],
     ['Wildfire', 'Burning brush deals 48 damage to enemies and spares your heroes.', 8],
     ['Well of Stars', 'All heroes regain 10 MP at the start of each turn.', 5],
+    ['Meteor Shove', 'Enemies slammed by Repulse are set ablaze: the tile burns for 22 over two turns.', 2],
+    ['Perfect Unison', 'Chain attacks from heroes strike at full power instead of half.', 1],
+    ['Undertow', 'Enemies standing in water take 10 more from direct hits.', 4],
+    ['Assassin’s Eye', 'Rear strikes deal 12 more damage.', 1],
+    ['Soul Harvest', 'Defeating an enemy restores 15 HP and 15 MP to the hero who struck.', 3],
+    ['Second Dawn', 'The first hero to fall in each battle rises at once with a quarter of their HP.', 3],
+    ['Overture', 'Heroes begin each battle with 40 ultimate charge.', 10],
+    ['Bastion', 'Guard also restores 20 HP.', 11],
+    ['Slow Venom', 'Poison deals 14 each turn instead of 6.', 9],
+    ['Skyborn', 'Strikes from higher ground deal 10 more damage.', 0],
+    ['Quicksilver', 'Special skills recover one turn sooner. Ultimates are unchanged.', 6],
+    ['Sunder', 'Hits fill the enemy Break bar 50% faster.', 2],
   ]
   const alive = (s, enemy) => s.units.filter((u) => u.hp > 0 && u.enemy === enemy)
   const at = (s, p) => s.units.find((u) => u.hp > 0 && u.p === p)
@@ -842,39 +871,13 @@ const Game = (() => {
     s.mountainMap = true
     delete s.spireMap
   }
-  function start(level = 0, perks = [], hard = false, party = [0, 1, 2]) {
-    const map = maps[level],
-      board = {}
-    for (const p of cells)
-      board[p] = {
-        h: map.peaks.includes(p) ? 2 : +map.high.includes(p),
-        ground: map.water.includes(p) ? 'water' : 'stone',
-      }
-    for (const [p, k] of map.props) {
-      if (k === 2) board[p].ground = 'brush'
-      else if (k === 1) board[p].rune = true
-      else board[p].obj = { kind: k, hp: props[k][1], max: props[k][1] }
-    }
-    for (const p of map.gaps) board[p] = { h: 0, ground: 'gap' }
-    if (
-      party.length < 3 ||
-      party.length > 5 ||
-      new Set(party).size !== party.length ||
-      party.some((k) => !heroes.includes(k))
-    )
-      throw Error('Invalid party')
-    placeMana(board, level)
-    addLifeSites(board, level)
-    const spawn = [
-      ...map.heroes,
-      ...([[7, 25], [7, 38], [17, 26]][level] || [25, 26]),
-    ]
+  function makeUnit([k, p, job], i, level, hard) {
     const invaders = { sentinel: 'Iron Sentinel', siphon: 'Mana Reaper', eater: 'Veyron' }
-    const units = [...party.map((k, i) => [k, spawn[i]]), ...map.foes].map(([k, p, job], i) => {
+
       const [name, role, base, steps, actions] = cast[k],
         enemy = !heroes.includes(k),
         [maxMp, regen] = mana[heroes.indexOf(k)] || [60, 0]
-      const max = base + (enemy ? level * 7 + (hard ? 18 : 0) : 0)
+      const max = base + (enemy ? level * 7 + (hard ? 18 : 0) + (k === 5 ? maps[level].bossHp || 0 : 0) : 0)
       return {
         id: i,
         k,
@@ -895,7 +898,40 @@ const Game = (() => {
         acted: false,
         moved: false,
       }
-    })
+  }
+  function start(level = 0, perks = [], hard = false, party = [0, 1, 2]) {
+    const map = maps[level],
+      board = {}
+    for (const p of cells)
+      board[p] = {
+        h: map.peaks.includes(p) ? 2 : +map.high.includes(p),
+        ground: map.water.includes(p) ? 'water' : 'stone',
+      }
+    for (const [p, k] of map.props) {
+      if (k === 2) board[p].ground = 'brush'
+      else if (k === 1) board[p].rune = true
+      else {
+        const hp = k === 4 && map.objective === 'crystals' ? 150 : props[k][1]
+        board[p].obj = { kind: k, hp, max: hp }
+      }
+    }
+    for (const p of map.gaps) board[p] = { h: 0, ground: 'gap' }
+    if (
+      party.length < 3 ||
+      party.length > 5 ||
+      new Set(party).size !== party.length ||
+      party.some((k) => !heroes.includes(k))
+    )
+      throw Error('Invalid party')
+    placeMana(board, level)
+    addLifeSites(board, level)
+    const spawn = [
+      ...map.heroes,
+      ...([[7, 25], [7, 38], [17, 26]][level] || [25, 26]),
+    ]
+    const roster = [...map.foes, ...(map.extra || []).slice(0, party.length - 3)]
+    const units = [...party.map((k, i) => [k, spawn[i]]), ...roster].map((v, i) => makeUnit(v, i, level, hard))
+    if (perks.includes(10)) for (const u of units) if (!u.enemy) u.gauge = 40
     return rememberTurn({
       mountainMap: true,
       manaMap: true,
@@ -909,6 +945,9 @@ const Game = (() => {
       turn: 1,
       critSeed: Math.floor(Math.random() * 4294967296),
       seed: Math.floor(Math.random() * 4294967296),
+      waves: structuredClone(map.waves || []),
+      cracks: [],
+      feats: { shock: 0, fall: 0, chain: 0 },
       marks: hard ? units.slice(0, party.length).map((u) => ({ p: u.p, n: 30 })) : [],
       log: [map.story],
       result: null,
@@ -921,7 +960,8 @@ const Game = (() => {
       const objective = maps[s.level].objective
       const cleared = objective === 'crystals' ? !rifts(s)
         : objective === 'boss' ? !alive(s, true).some(u => u.k === 5)
-        : !alive(s, true).length
+        : objective === 'survive' ? s.turn > maps[s.level].turns || (!s.waves?.length && !alive(s, true).length)
+        : !s.waves?.length && !alive(s, true).length
       if (cleared) s.result = 'won'
     }
     return s.result
@@ -1076,17 +1116,19 @@ const Game = (() => {
     const d = dist(from, t.p)
     const cover = d > 1 && hasCover(s, t)
     const ward = t.k === 5 ? 2 ** rifts(s) : 1
-    const high = height(s, from) > height(s, t.p) ? 10 : 0
+    const blessed = (n) => !u.enemy && s.perks.includes(n)
+    const high = height(s, from) > height(s, t.p) ? (blessed(13) ? 20 : 10) : 0
     const [fx, fy] = facing(t)
     const dx = X(from) - X(t.p),
       dy = Y(from) - Y(t.p)
     const dot = fx * dx + fy * dy,
       cross = Math.abs(fx * dy - fy * dx)
     const side = !aimed || !t.enemy ? null : Math.abs(dot) < cross ? 'flank' : dot < 0 ? 'rear' : 'front'
-    const angle = side === 'rear' ? 12 : side === 'flank' ? 5 : 0
+    const angle = side === 'rear' ? (blessed(7) ? 24 : 12) : side === 'flank' ? 5 : 0
     const stats = attributes(u), target = attributes(t)
     const contestInfo = contest(u,t,base)
-    const raw = Math.max(1,contestInfo.net + high + angle)
+    const wet = blessed(6) && s.board[t.p].ground === 'water' ? 10 : 0
+    const raw = Math.max(1,contestInfo.net + high + angle + wet)
     const beforeCrit = Math.max(1,Math.ceil(raw / (cover ? 2 : 1) / ward))
     const bow = aimed && u.k === 2 && t.enemy
     const far = bow && d === range(s, u, 8)
@@ -1166,13 +1208,25 @@ const Game = (() => {
     const energy = !s.practice && t && !t.enemy && (source?.enemy || seal)
       ? damageCharge(t, n) : 0
     victim.hp = Math.max(0, victim.hp - n)
-    fx.push({ p, num: '−' + n, kind, dead: !victim.hp, unit: t?.k, id: t?.id, name, detail, odds, critical })
+    const risen = t && !t.enemy && t.k !== 13 && !t.hp && s.perks.includes(9) && !s.practice && !s.risen
+    if (risen) {
+      s.risen = true
+      t.hp = Math.ceil(t.max / 4)
+    }
+    const entry = { p, num: '−' + n, kind, dead: !victim.hp, unit: t?.k, id: t?.id, name, detail, odds, critical }
+    fx.push(entry)
+    if (risen) fx.push({ p, num: '+' + t.hp, kind: 'heal', id: t.id, name: t.name })
+    const slayer = source || areaSource
+    if (t?.enemy && !t.hp && slayer?.hp && !slayer.enemy && s.perks.includes(8)) {
+      heal(s, slayer, 15, fx)
+      gain(slayer, 15)
+    }
     if (energy) {
       t.hurtCharge = (t.hurtCharge || 0) + charge(t, energy)
-      fx.at(-1).energy = energy
+      entry.energy = energy
     }
     if (t?.enemy && t.hp && !t.broken && !fall) {
-      t.strain = Math.min(t.limit, t.strain + n * (detail?.ward || 1))
+      t.strain = Math.min(t.limit, t.strain + Math.ceil(n * (detail?.ward || 1) * (s.perks.includes(15) ? 1.5 : 1)))
       if (t.strain >= t.limit) {
         t.broken = t.stopped = t.bound = true
         fx.push({ p, kind: 'gold', num: 'BREAK', offset: 46 })
@@ -1240,6 +1294,16 @@ const Game = (() => {
   // A fallen unit leaves its last safe position available for resurrection.
   function fall(s, v, gap, fx, from = v.p) {
     if (v.guard || v.wings) return
+    // Bosses catch the ledge: a heavy blow and a broken stance instead of an instant kill.
+    if (v.k === 5) {
+      hit(s, v.p, 70, fx, 'gold')
+      if (v.hp && !v.broken) {
+        v.strain = v.limit
+        v.broken = v.stopped = v.bound = true
+        fx.push({ p: v.p, kind: 'gold', num: 'BREAK', offset: 46 })
+      }
+      return
+    }
     fx.push({
       p: gap,
       from,
@@ -1252,6 +1316,7 @@ const Game = (() => {
       num: '−' + v.hp,
     })
     v.hp = 0
+    if (v.enemy) feat(s, 'fall')
     note(s, v.name + ' fell into the abyss.')
   }
   function sweep(s, v, origin, fx) {
@@ -1301,6 +1366,10 @@ const Game = (() => {
       if (!adjacent || !open(s, next) || height(s, next) > height(s, q)) {
         if (adjacent && floor(s, next)) hit(s, next, 30, fx, 'gold')
         hit(s, q, 30, fx, 'gold')
+        if (s.perks.includes(4) && s.board[q].ground !== 'water') {
+          s.board[q].flame = 2
+          fx.push({ p: q, kind: 'fire' })
+        }
         break
       }
       t.p = next
@@ -1337,7 +1406,7 @@ const Game = (() => {
       const base = v.enemy
         ? power(s, v)
         : ({ 1: 38, 4: 30, 8: 32, 35: v.damage }[action] ?? skills[action].base)
-      const amount = Math.ceil(base / 2)
+      const amount = !v.enemy && s.perks.includes(5) ? base : Math.ceil(base / 2)
       const assistShot = strike(s,v,t,amount)
       return {
         id: v.id,
@@ -1358,6 +1427,7 @@ const Game = (() => {
       leader = s.units[chain.leader]
     if (!v?.hp || !t?.hp || v.chainTurn === s.turn || s.result) return fx
     v.chainTurn = s.turn
+    if (!v.enemy) feat(s, 'chain')
     if (!s.practice && !v.enemy) {
       charge(leader, 10)
       charge(v, 10)
@@ -1455,7 +1525,7 @@ const Game = (() => {
     u.acted = !s.practice
     if (!s.practice && skills[a].cooldown) {
       u.readyOn ??= {}
-      u.readyOn[a] = s.turn + skills[a].cooldown + 1
+      u.readyOn[a] = s.turn + skills[a].cooldown + 1 - Number(a < 40 && s.perks.includes(14))
     }
     if (!s.practice) {
       u.mp -= skills[a].cost
@@ -1488,6 +1558,7 @@ const Game = (() => {
         break
       case 4:
         if (s.board[p].ground === 'water') fx.push({ p, kind: 'arc', element: 'shock' })
+        if (s.board[p].ground === 'water') feat(s, 'shock', list.filter((q) => at(s, q)?.enemy).length)
         for (const q of list)
           if (at(s, q)?.enemy || (q === p && obj(s, q))) hit(s, q, 30, fx, 'arc', q === p ? u : null)
         break
@@ -1530,6 +1601,7 @@ const Game = (() => {
       case 11:
         u.guard = true
         gain(u, Math.ceil(u.maxMp * 0.15))
+        if (s.perks.includes(11)) heal(s, u, 20, fx)
         fx.push({ p, kind: 'guard', num: 'Guard' })
         break
     }
@@ -1606,11 +1678,86 @@ const Game = (() => {
     for (const v of alive(s, true)) {
       if (!v.poison) continue
       v.poison--
-      hit(s, v.p, 6, fx, 'venom', null, true, true)
+      hit(s, v.p, s.perks.includes(12) ? 14 : 6, fx, 'venom', null, true, true)
     }
     s.marks = []
+    crumble(s, fx)
     check(s)
     return fx
+  }
+  // Marked ground breaks at turn end. Whoever stands there is hurt and thrown to the nearest ledge.
+  function crumble(s, fx) {
+    const doomed = s.cracks || []
+    for (const p of doomed) {
+      const t = at(s, p)
+      if (t) hit(s, p, 45, fx, 'gold')
+      s.board[p] = { h: 0, ground: 'gap' }
+      fx.push({ p, kind: 'gold' })
+      if (!t?.hp) continue
+      const ledge = cells
+        .filter((q) => open(s, q) && !doomed.includes(q))
+        .sort((a, b) => dist(p, a) - dist(p, b))[0]
+      if (ledge != null) t.p = ledge
+    }
+    s.cracks = []
+  }
+  // Reinforcements come on their turn, or early once the field is clear.
+  function arrive(s) {
+    const fx = []
+    const empty = !alive(s, true).length
+    while (s.waves?.length && (s.waves[0].turn <= s.turn || (empty && !fx.length))) {
+      for (const [k, home, job] of s.waves.shift().foes) {
+        const p = landing(s, home)
+        if (p == null) continue
+        const u = makeUnit([k, p, job], s.units.length, s.level, s.hard)
+        s.units.push(u)
+        fx.push({ p, kind: 'arc', arrival: true })
+        note(s, u.name + ' joined the battle.')
+      }
+    }
+    return fx
+  }
+  const landing = (s, home) =>
+    cells.filter((q) => open(s, q)).sort((a, b) => dist(home, a) - dist(home, b))[0]
+  // Shown one full turn ahead so the player can prepare.
+  const incoming = (s) =>
+    s.practice || !s.waves?.length || s.waves[0].turn > s.turn + 1 ? [] : s.waves[0].foes.map(([, p]) => p)
+  function shiftGround(s) {
+    const map = maps[s.level]
+    if (map.collapse && s.turn % 2 === 0)
+      s.cracks = (map.collapse[s.turn / 2 - 1] || []).filter((p) => floor(s, p))
+    if (!map.tide) return
+    if (s.turn % 4 === 3) {
+      s.tide = cells.filter((p) => {
+        const b = s.board[p]
+        return b.ground === 'stone' && !b.h && !b.obj && near(p).some((q) => s.board[q].ground === 'water')
+      })
+      for (const p of s.tide) s.board[p].ground = 'water'
+    } else if (s.turn % 4 === 1 && s.tide) {
+      for (const p of s.tide) if (s.board[p].ground === 'water') s.board[p].ground = 'stone'
+      delete s.tide
+    }
+  }
+  function questMet(s) {
+    const { kind, n } = maps[s.level].quest
+    return kind === 'turns' ? s.turn <= n : (s.feats?.[kind] || 0) >= n
+  }
+  // One star each: victory, nobody fallen, and the chapter's own challenge.
+  function stars(s) {
+    if (s.result !== 'won') return 0
+    const safe = s.units.every((u) => u.enemy || u.k === 13 || u.hp > 0)
+    return 1 + 2 * safe + 4 * questMet(s)
+  }
+  // The same save always offers the same three blessings.
+  function offers(s) {
+    const pool = perks.map((_, i) => i).filter((i) => !s.perks.includes(i))
+    let n = (s.seed ^ Math.imul(s.level + 1, 2654435761)) >>> 0
+    const out = []
+    while (pool.length && out.length < 3) {
+      n = (Math.imul(n, 1664525) + 1013904223) >>> 0
+      out.push(pool.splice(Math.floor((n / 4294967296) * pool.length), 1)[0])
+    }
+    return out
   }
   function reach(u) {
     if (raiders[u.job]) return raiders[u.job].range
@@ -1854,16 +2001,25 @@ const Game = (() => {
       } else if (rune) heal(s, u, 18, fx)
     }
     for (const e of fx) e.resource = e.mana ? 'mana' : 'life'
+    if (!s.practice) {
+      fx.push(...arrive(s))
+      shiftGround(s)
+    }
     check(s)
     rememberTurn(s)
     note(s, 'Turn ' + s.turn + ' began.')
     return fx
   }
   return {
+    incoming,
+    questMet,
+    stars,
+    offers,
     phase,
     attributes,
     hasCover,
     flammable,
+    spiritOf,
     manaBonus,
     X,
     Y,

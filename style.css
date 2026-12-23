@@ -621,6 +621,15 @@ footer {
 #loading {
   background: var(--ink);
 }
+#loading {
+  align-content: center;
+  gap: 24px;
+}
+#loading progress {
+  width: 300px;
+  height: 8px;
+  accent-color: var(--gold);
+}
 #loading .trim {
   font-size: 46px;
 }
@@ -1756,7 +1765,7 @@ html:lang(th) .skyTitle {
   align-items: center;
   justify-content: center;
   padding: 0 12% 0 28%;
-  background: url(art/home-buttons.png) center var(--row) / 100% 400% no-repeat;
+  background: url(art/home-buttons.webp) center var(--row) / 100% 400% no-repeat;
   color: #fff1cb;
   font: 700 5.1cqw/1.14 var(--serif);
   text-shadow: 0 1px 4px #000;
@@ -2273,7 +2282,7 @@ html:lang(th) .skyTitle {
 .journey header strong {font-size:1.45em}
 .journey #homeBack,#home:has(.journey) .homeTools {top:5.5%;transform:translateY(-50%)}
 .atlas {
-  position:relative; background:linear-gradient(#06214316,#0709162e),url(art/story.png) center/100% 100%;
+  position:relative; background:linear-gradient(#06214316,#0709162e),url(art/story.webp) center/100% 100%;
   box-shadow:inset 0 0 5vw #050d22;
 }
 .atlas svg {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}
@@ -2302,10 +2311,10 @@ html:lang(th) .skyTitle {
 .brief p {margin:.5em 0;color:#c3d5e9;font-size:.91em}
 .scout {display:block;width:100%;max-height:24vh;margin:.55em auto .3em;background:#041125;border:1px solid #aa905888;border-radius:7px}
 .legend {display:flex;justify-content:space-evenly;font-size:.78em;color:#d2dbed}
-.roster {display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:1em 0;font-size:.9em}
-.roster>div {display:flex;align-items:center;gap:.4em}
-.roster small {display:block;color:#acc7dd}
-.roster img {width:2.45em;height:3em;object-fit:contain}
+.brief .roster {display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:1em 0;font-size:.9em}
+.brief .roster>div {display:flex;align-items:center;gap:.4em}
+.brief .roster small {display:block;color:#acc7dd}
+.brief .roster img {width:2.45em;height:3em;object-fit:contain}
 .sentinel {filter:hue-rotate(195deg) saturate(.6) brightness(1.45)}
 .siphon {filter:hue-rotate(-105deg) brightness(1.3)}
 .eater {filter:hue-rotate(55deg) brightness(1.35)}
@@ -2335,14 +2344,44 @@ html:lang(th) .skyTitle {
 .journey .scout{height:auto}
 .raider {display:inline-block;flex:none}
 .raider.fang,.raider.winter,.raider.bomber {
-  background-image:url(art/raiders.png);
+  background-image:url(art/raiders.webp);
   background-size:400% 300%;
   background-repeat:no-repeat;
 }
 .raider.fang{background-position:0 0}
 .raider.winter{background-position:0 46%}
 .raider.bomber{background-position:0 100%}
-.roster .raider{width:2.7em;height:2.7em}
+.brief .roster .raider{width:2.7em;height:2.7em}
 .labGrid.foe{grid-template-columns:repeat(6,1fr)}
 .labGrid.foe :is(img,.raider){width:80px;height:80px}
 .labGrid.foe b{font-size:16px}
+
+.stars{letter-spacing:.12em;color:#ffd978}
+.starList{list-style:none;margin:.3em auto 0;padding:0;display:inline-block;text-align:left;line-height:1.7}
+.starList li{color:#8b9db6}
+.starList li.won{color:#ffe7a6}
+#home .site .stars{color:#b26a00;font-style:normal}
+#lessons{position:absolute;left:0;top:150px;width:300px;padding:14px 18px;background:#07152ae0;border:1px solid #cfa65a;border-left:0;border-radius:0 8px 8px 0;font-size:17px;line-height:1.35;z-index:3;pointer-events:none}
+#lessons[hidden]{display:none}
+#lessons strong{color:#ffe2a0}
+#lessons p{margin:7px 0;color:#7d90ab}
+#lessons p.now{color:#fff}
+#lessons p.done{color:#8fe8a5}
+#lessons button{pointer-events:auto;font-size:15px;color:#a9c4e2;text-decoration:underline}
+#scene{position:absolute;inset:-200px;z-index:18;background:linear-gradient(transparent 25%,#030a18e8 78%);cursor:pointer;pointer-events:auto}
+#scene img{position:absolute;left:250px;bottom:200px;height:560px;max-width:620px;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 6px 24px #000)}
+#scene img:not(.bust){height:420px}
+#scene img.foe{left:auto;right:250px;transform:scaleX(-1)}
+#scene .speech{position:absolute;left:350px;right:350px;bottom:230px;min-height:170px;padding:24px 38px;background:#081529f2;border:1px solid #d8b062;border-radius:10px;box-shadow:0 8px 40px #000a;text-align:left}
+#scene strong{font-size:29px;color:#ffdf9c}
+#scene p{font-size:27px;line-height:1.45;margin:8px 0}
+#scene small{color:#91a8c5;font-size:17px}
+#scene .skipScene{position:absolute;right:350px;bottom:425px;padding:9px 24px;font-size:20px;color:#ffe9bd;background:#0a1c38e8;border:1px solid #c49c57;border-radius:20px}
+#turnPhone{display:none}
+@media (orientation:portrait) and (max-width:560px){
+  #turnPhone{display:block;position:absolute;left:0;right:0;top:calc(100% + 130px);font-size:52px;text-align:center;color:#ffe3a4;text-shadow:0 2px 8px #000}
+}
+
+/* Set-piece finishers borrow the whole screen, then hand it back. */
+#stage>header,#stage>footer,#stage>#hint,#stage>#toast,#stage>#lessons,#stage>#tactics,#stage>#music,#stage>#language{transition:opacity .28s}
+.spectacle #stage>:is(header,footer,#hint,#toast,#lessons,#tactics,#music,#language,#sword,#maxWeapons,#auraLevel){opacity:0;pointer-events:none}

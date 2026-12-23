@@ -19,8 +19,17 @@ const View = (() => {
     h = 36.25,
     depth = 31
   const lastStride = new WeakMap()
-  const art = {},
-    pi = Math.PI,
+  // Art that has not arrived yet draws as nothing and is fetched, so a frame never fails.
+  const loaded = {},
+    blank = document.createElement('canvas')
+  blank.width = blank.height = 1
+  const art = new Proxy(loaded, {
+    get(_, k) {
+      if (!loaded[k]) fetchArt(k).then(() => (cache = null), () => {})
+      return loaded[k] || blank
+    },
+  })
+  const pi = Math.PI,
     tau = pi * 2,
     rand = (n) => Math.abs(Math.sin(n * 73.136) * 183.38) % 1
   const rise = (h) => depth * h
@@ -1699,6 +1708,21 @@ const View = (() => {
       glow(x, y, 70, '#ff3627', 0.55)
       circle(x, y, 57, '#ffed8e', -2)
     }
+    // Ground that breaks at turn end, and the gates of next turn's reinforcements.
+    for (const p of s.cracks || []) {
+      const [x, y] = coord(p), beat = 0.5 + 0.3 * Math.sin(now / 260)
+      c.save()
+      topClip(p, x, y)
+      poly(diamond(p, 0.95), 'rgba(255,140,30,' + beat * 0.55 + ')', '#ffc36b', 2.5)
+      for (const [a, b, d, e] of [[-34, -3, -8, 4], [-8, 4, 6, -9], [6, -9, 33, 2], [-8, 4, 2, 17]])
+        poly([[x + a, y + b], [x + d, y + e]], null, '#1c0a05', 4, false)
+      c.restore()
+    }
+    for (const p of s.deploying ? [] : G.incoming(s)) {
+      const [x, y] = coord(p)
+      glow(x, y, 60, '#b04bff', 0.45 + 0.2 * Math.sin(now / 300))
+      circle(x, y, 40, '#e3b0ff', -2)
+    }
     const route = model.routePlan?.path || model.route
     if (route?.length && !busy) {
       const pts = [coord(s.units[model.id].p), ...route.map(coord)]
@@ -1791,7 +1815,8 @@ const View = (() => {
     }
     c.restore()
   }
-  function play(clip, resolveHit) {
+  async function play(clip, resolveHit) {
+    if ((clip.ultimate || clip.a === 50) && !loaded['ultimate' + clip.a]) await fetchArt('ultimate' + clip.a)
     if (anim) throw new Error('Overlapping unit turns')
     return new Promise((resolve, reject) => {
       anim = { ...clip, t: 0, elapsed: 0, resolve, resolveHit, reject }
@@ -1805,6 +1830,9 @@ const View = (() => {
       if (u.enemy) anim.heavyPose = model.s.turn % 2 === 0 || (u.k === 5 && G.dist(u.p, clip.target) > 1)
       if (clip.leap) anim.rise = model.s.board[clip.target].h ? 0 : depth
       anim.groundBefore = groundKey()
+      if (clip.a === 49) anim.element = G.spiritOf(model.s.board[clip.target])
+      // Clear the interface so a set piece has the whole screen.
+      document.body.classList.toggle('spectacle', Spectacle.has(clip) && !clip.fast)
       if (clip.ultimate) AudioScene.ultimate(clip.a, 'charge', clip.fast)
       else if (clip.guard) AudioScene.play('guard')
       else if (clip.bow) AudioScene.play('draw')
@@ -1869,6 +1897,7 @@ const View = (() => {
           events = a.resolveHit()
         } catch (err) {
           anim = null
+          document.body.classList.remove('spectacle')
           a.reject(err)
           return
         }
@@ -1918,7 +1947,7 @@ const View = (() => {
               a.a,
               false,
             )
-          if (!a.dash && a.a !== 44 && a.a !== 14)
+          if (!a.dash && a.a !== 44 && a.a !== 14 && !Spectacle.has(a))
             effects.push({
               burst: true,
               p: a.target,
@@ -1946,6 +1975,7 @@ const View = (() => {
         if (u.k === 0) lastStride.set(u, time)
       }
       anim = null
+      document.body.classList.remove('spectacle')
       a.resolve()
     }
   }
@@ -1959,6 +1989,8 @@ const View = (() => {
     if (prior != null && prior !== u.p) {
       const [sx, sy] = coord(prior),
         t = Motion.span(anim.t, anim.hit, anim.hit + (1 - anim.hit) * 0.72)
+      // Rewound units retrace their steps along the ground.
+      if (anim.a === 48) return [Motion.mix(sx, x, t), Motion.mix(sy, y, t), 0]
       return [Motion.mix(sx, x, t), Motion.mix(sy, y, t), Math.sin(Math.PI * t) * 28]
     }
     return [x, y, 0]
@@ -2278,24 +2310,27 @@ const View = (() => {
   function ultimateCamera(a) {
     if (a.fast || reducedMotion.matches) return
     const { span, mix } = Motion,
-      { tilt } = Ultimate.profile(a.a)
+      { tilt } = Ultimate.profile(a.a),
+      big = Spectacle.has(a)
     const t = a.t,
       enter = span(t, 0, a.release * 0.64),
       follow =
         a.passes ? span(t,a.release*.68,a.release+.04) :
         a.a === 44
           ? span(t, a.release * 0.57, a.hit)
+          : big
+            ? span(t, a.release * 0.5, a.release + (a.hit - a.release) * 0.3)
           : a.a === 42
             ? span(t, a.release + 0.045, a.hit - 0.055)
             : span(t, a.release * 0.82, a.hit + 0.025)
-    const exit = span(t, a.hit + 0.075, 1),
+    const exit = span(t, big ? a.hit + (1 - a.hit) * 0.5 : a.hit + 0.075, 1),
       weight = enter * (1 - exit)
     const [sx, sy] = coord(a.from),
       ends = (a.passes ? [...a.passes.map(v=>v.p),a.target] : Array.isArray(a.first) ? [...a.first, a.target] : [a.target]).map(coord)
     const axis = (i) => ends.map((p) => p[i])
     const center = (i) => (Math.max(...axis(i)) + Math.min(...axis(i))) / 2
     const spread = (i) => Math.max(...axis(i)) - Math.min(...axis(i))
-    const endZoom = Math.min(1.55, 1320 / (spread(0) + 360), 665 / (spread(1) + 260))
+    const endZoom = Math.min(big ? 1.16 : 1.55, 1320 / (spread(0) + 360), 665 / (spread(1) + 260))
     const boss = a.a === 50
     const close = a.a === 41 ? 1.94 : boss ? 2.1 + 1.01 * span(t, 0.13, a.release * 0.92) : 2.38
     const zoom =
@@ -2304,7 +2339,7 @@ const View = (() => {
         (mix(close, boss ? 1.84 - 0.52 * span(t, a.hit, a.hit + 0.15) : Math.max(1.04, endZoom), follow) - 1)
     const x = mix(sx, center(0), follow),
       y =
-        mix(sy - (boss ? 85 : 65) - Ultimate.lift(a), center(1) - (a.a === 44 ? 176 : 52), follow) -
+        mix(sy - (boss ? 85 : 65) - Ultimate.lift(a), center(1) - (a.a === 44 ? 176 : big ? 190 : 52), follow) -
         (a.a === 42 ? 144 * span(t, a.release - 0.035, a.release + 0.1) * (1 - follow) : 0)
     const f = a.shock == null ? 1 : Math.min(1, (now - a.shock) / 270)
     const kick = (boss ? 24 : 17) * (1 - f) ** 2
@@ -2704,6 +2739,44 @@ const View = (() => {
     }
     c.restore()
   }
+  const setPiece = Spectacle.create({
+    c: ctx,
+    art,
+    rand,
+    coord,
+    glow,
+    poly,
+    ellipse,
+    still: () => reducedMotion.matches,
+    now: () => now,
+    // Room above the current origin, in board units, below the screen's top edge.
+    top: () => {
+      const m = ctx.getTransform()
+      return (m.f / dpr - 14 * scale) / (m.d / dpr)
+    },
+  })
+  // Job colors add to a filter already in place, such as the stopped-time gray.
+  const tint = (value) => (c.filter = c.filter === 'none' ? value : value + ' ' + c.filter)
+  // While time is stopped everyone but Selene loses color. Going back, each unit trails its past selves.
+  function echoes(u) {
+    const { fly, after } = Spectacle.phases(anim)
+    if (u.id === anim.id) return
+    const prior = anim.displaced?.[u.id]
+    if (after && prior != null && prior !== u.p && after < 0.86) {
+      const [sx, sy] = coord(prior),
+        [x, y] = coord(u.p)
+      for (let i = 5; i > 0; i--) {
+        const t = Motion.span(after - i * 0.055, 0, 0.72)
+        c.save()
+        c.globalAlpha = (0.42 - i * 0.055) * (1 - Motion.span(after, 0.6, 0.86))
+        c.filter = 'sepia(1) hue-rotate(200deg) saturate(2.4) brightness(1.3)'
+        drawActor(u, Motion.mix(sx, x, t), Motion.mix(sy, y, t) + 10, sizes[u.k])
+        c.restore()
+      }
+    }
+    const frozen = Motion.span(fly, 0, 0.18) * (1 - Motion.span(after, 0, 0.3))
+    if (frozen) c.filter = 'grayscale(' + frozen.toFixed(2) + ') brightness(' + (1 - 0.15 * frozen).toFixed(2) + ')'
+  }
   function ultimateLight(a) {
     const { span, clamp } = Motion,
       { color } = Ultimate.profile(a.a)
@@ -2734,6 +2807,10 @@ const View = (() => {
         ],
         '#fffee0',
       )
+    }
+    if (Spectacle.has(a)) {
+      c.restore()
+      return setPiece.front(a)
     }
     for (const point of points) {
       const [x, y] = coord(point)
@@ -3407,9 +3484,9 @@ const View = (() => {
     if (u.wings) wings(x, bottom - size * 0.53, u)
     if (u.frost) frostShell(u, x, bottom, size, true)
     c.save()
-    if (u.job === 'sentinel') c.filter = 'hue-rotate(195deg) saturate(.6) brightness(1.45)'
-    if (u.job === 'siphon') c.filter = 'hue-rotate(-105deg) brightness(1.3)'
-    if (u.job === 'eater') c.filter = 'hue-rotate(55deg) brightness(1.35)'
+    if (u.job === 'sentinel') tint('hue-rotate(195deg) saturate(.6) brightness(1.45)')
+    if (u.job === 'siphon') tint('hue-rotate(-105deg) brightness(1.3)')
+    if (u.job === 'eater') tint('hue-rotate(55deg) brightness(1.35)')
     if (anim?.id !== u.id) impactPose(u,x,bottom,size)
     drawActor(u, x, bottom, size)
     c.restore()
@@ -4428,6 +4505,7 @@ const View = (() => {
       glow(x, y, 130, palette[anim.kind], weight * 0.45)
     }
     if (anim?.a === 44) edenTree(anim)
+    if (Spectacle.has(anim)) setPiece.back(anim)
     const isolate = anim?.a === 50 && anim.t < anim.hit
     const risingTide = anim?.a === 41 && anim.t < anim.release
     const objects = []
@@ -4449,16 +4527,22 @@ const View = (() => {
         objects.push([coord(p)[1] + 18, () => floorRune(p, true)])
       if (o) objects.push([coord(p)[1], () => prop(p, o)])
     }
+    // The colossus stands among the units, behind its caster and its tile.
+    if (anim?.a === 49)
+      objects.push([Math.min(coord(anim.target)[1], coord(anim.from)[1]) - 1, () => setPiece.colossus(anim)])
     for (const u of model.s.units)
       if (
         !(heldHero?.active && heldHero.unit === u) &&
         u.hp > 0 &&
-        !((isolate || risingTide) && u.id === anim.id)
+        !((isolate || risingTide) && u.id === anim.id) &&
+        !(anim?.a === 49 && u.k === 13 && u.p === anim.target && !setPiece.arrived(anim))
       )
         objects.push([unitPoint(u)[1], () => {
           const vortex = anim?.a === 22 && anim.id === u.id
           if (vortex) whirlwind(anim, false)
+          if (anim?.a === 48) echoes(u)
           drawUnit(u)
+          c.filter = 'none'
           if (vortex) whirlwind(anim, true)
         }])
     if (model.draft != null) {
@@ -4568,6 +4652,10 @@ const View = (() => {
           marks = model.s.marks.filter((m) => m.p === p)
         label('✦ ' + marks.map((m) => m.n).join('+'), x, y + 34, '#ffe291', 18)
       }
+    if (!model.s.deploying) {
+      for (const p of model.s.cracks || []) label('⚠ 45', ...coord(p), '#ffd08a', 17)
+      for (const p of G.incoming(model.s)) label(L('Next turn', 'มาเทิร์นหน้า'), coord(p)[0], coord(p)[1] + 6, '#ecc8ff', 15)
+    }
     if (!model.busy && model.intents) {
       const focused = model.intents.find(v => v.id === model.focus)
       if (focused) {
@@ -4823,55 +4911,64 @@ const View = (() => {
         effects.push({ p: e.p, kind: e.kind, slash: !!anim?.melee, ms: anim?.melee ? 380 : 560, start })
     }
   }
-  async function init(m) {
-    await Promise.all(
-      [
-        ...Array.from({ length: 11 }, (_, i) => 'ultimate' + (40 + i)),
-        ...Array.from({ length: 14 }, (_, k) => 'idle' + k),
-        ...Array.from({ length: 14 }, (_, k) => CombatFrames.key(k)),
-        'eden',
-        'raiders',
-        'twin-frames',
-        'court',
-        'moon',
-        'dusk',
-        ...Array.from({ length: 6 }, (_, i) => 'unit' + i),
-        'prop1',
-        'prop4',
-        ...Array.from({ length: 8 }, (_, i) => ['unit' + (i + 6), 'attack' + (i + 6)]).flat(),
-        'bust0',
-        'bust1',
-        'bust2',
-        'faces',
-        'skills',
-      ].map(
-        (k) =>
-          new Promise((res, rej) => {
-            const image = (art[k] = new Image())
-            image.onload = res
-            let retry = 0
-            image.onerror = () => {
-              if (retry >= 3) return rej(k)
-              const src = image.src.split('?')[0]
-              setTimeout(() => image.src = src + '?retry=' + retry, 500 * ++retry)
-            }
-            image.src =
-              'art/' +
-              k +
-              (k === 'raiders' || k === 'eden' || k.includes('frames') || k.startsWith('ultimate') ? '.png' : '.webp')
-          }),
-      ),
-    )
-    for (const key of Object.keys(art).filter((k) => /^(unit|prop|attack)/.test(k))) {
-      const img = art[key],
-        small = document.createElement('canvas')
-      small.height = key.startsWith('prop') ? 179 : 230
-      small.width = Math.round((small.height * img.width) / img.height)
-      const g = small.getContext('2d')
-      g.imageSmoothingQuality = 'high'
-      g.drawImage(img, 0, 0, small.width, small.height)
-      art[key] = small
+  // Load only what the current battle draws. Anything else waits until it is needed.
+  const pending = {}
+  function fetchArt(k) {
+    return (pending[k] ??= new Promise((res, rej) => {
+      const image = new Image()
+      image.onload = () => {
+        loaded[k] = /^(unit|prop|attack)/.test(k) ? shrink(image, k) : image
+        res()
+      }
+      // Ride out a shaky connection: three more tries, each after a longer wait.
+      let tries = 0
+      image.onerror = () => {
+        if (tries++ < 3) return setTimeout(() => (image.src = 'art/' + k + '.webp?retry=' + tries), 500 * tries)
+        delete pending[k]
+        rej(Error(k))
+      }
+      image.src = 'art/' + k + '.webp'
+    }))
+  }
+  function shrink(img, key) {
+    const small = document.createElement('canvas')
+    small.height = key.startsWith('prop') ? 179 : 230
+    small.width = Math.round((small.height * img.width) / img.height)
+    const g = small.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(img, 0, 0, small.width, small.height)
+    return small
+  }
+  const ultimateKey = (k) => 'ultimate' + (k === 5 ? 50 : G.heroes.includes(k) ? 40 + G.heroes.indexOf(k) : 0)
+  const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
+  function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
+    const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
+    const cast = [...party.map((k) => ({ k })), ...foes]
+    if (party.includes(12)) cast.push({ k: 13 })
+    for (const { k, job } of cast) {
+      if (G.raiders[job]) list.add('raiders')
+      list.add('unit' + k).add('idle' + k).add(CombatFrames.key(k))
+      if (k < 3) list.add('bust' + k)
+      if (k >= 6) list.add('attack' + k)
+      if (k === 6) list.add('twin-frames')
+      if (k === 7) list.add('eden')
     }
+    return [...list]
+  }
+  const needsOf = (s) => needs(s.level, s.units.filter((u) => !u.enemy && u.k !== 13).map((u) => u.k), [...s.units.filter((u) => u.enemy), ...foesOf((s.waves || []).flatMap((w) => w.foes))])
+  const ready = (keys) => keys.every((k) => loaded[k])
+  async function load(keys, progress) {
+    let done = 0
+    await Promise.all(keys.map((k) => fetchArt(k).then(() => progress?.(++done / keys.length))))
+  }
+  // Finishers are large. Fetch them behind the battle, and let play() wait if one is early.
+  function warm(s) {
+    const keys = s.units.map((u) => ultimateKey(u.k)).filter((k) => k !== 'ultimate0')
+    load([...new Set(keys)]).catch(() => {})
+  }
+  async function init(m, progress) {
+    await load(needsOf(m.s), progress)
+    warm(m.s)
     model = m
     bindNavigation()
     resize()
@@ -4884,6 +4981,11 @@ const View = (() => {
     pick,
     point,
     fx,
+    needs,
+    needsOf,
+    ready,
+    load,
+    warm,
     reset() {
       cancelHero()
       cache = null

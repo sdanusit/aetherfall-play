@@ -66,7 +66,7 @@ const Story = (() => {
     const trail = 'M14 78 C31 88 34 60 57 66 S73 50 84 40 Q67 48 53 35 Q26 50 22 21 Q43 3 85 13'
     return `<section class="journey">
       <header><button id="homeBack">‹ ${L('Home', 'หน้าหลัก')}</button>
-        <strong>${L('Story Map', 'แผนที่เนื้อเรื่อง')}</strong> <small>✦ ${cleared.filter(Boolean).length} / ${sites.length}</small></header>
+        <strong>${L('Story Map', 'แผนที่เนื้อเรื่อง')}</strong> <small>✦ ${cleared.filter(Boolean).length} / ${sites.length} · ★ ${Heroes.starTotal()} / ${sites.length * 3}</small></header>
       <div class="atlas">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path id="trail" d="${trail}" stroke="#271708" stroke-width=".77"/>
@@ -78,7 +78,7 @@ const Story = (() => {
               [x, y],
               j,
             ) => `<button class="site" data-node="${j + 1}" aria-pressed="${j === i}" style="left:${x}%;top:${y}%">
-          <b>${j + 1}</b><span>${cleared[j] ? '✓ ' : ''}${tr(Game.maps[j].name)}</span></button>`,
+          <b>${j + 1}</b><span>${cleared[j] ? '✓ ' : ''}${tr(Game.maps[j].name)}${cleared[j] ? ` <em class="stars">${[1, 2, 4].map((n) => (Heroes.starMask(j) & n ? '★' : '☆')).join('')}</em>` : ''}</span></button>`,
           )
           .join('')}
       </div>
@@ -92,6 +92,7 @@ const Story = (() => {
           <div class="legend"><span>🔵 ${L('Deploy', 'จัดทัพ')}</span><span>🔴 ${L('Enemies', 'ศัตรู')}</span>${Game.rifts(s) ? L('◆ Crystals', '◆ ผลึก') : ''}<span>✚ HP / MP</span></div>
           <div class="roster">${Array.from(enemies, ([name, { u, count }]) => `<div>${portrait(u.k, u.job)}<span>${name} ×${count}<small>HP ${u.max} · ${L('Range', 'ระยะ')} ${Game.reach(u, s)} ${trait(u.job)}</small></span></div>`).join('')}</div>
           <p>✧ ${Locale.route(i)}</p>
+          <p>★ ${questText(i)} · ★ ${L('No hero falls', 'ไม่มีฮีโร่ล้ม')}</p>
         </div>
         <footer>${saved ? `<button data-resume="${i + 1}">${L('Continue', 'เล่นต่อ')} · ${status(saved)}</button>` : ''}
         <button data-stage="${i + 1}">${L('Start battle', 'เริ่มด่าน')} ›</button></footer>

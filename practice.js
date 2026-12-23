@@ -13,6 +13,9 @@ const Practice = (() => {
     const party = elements ? [6, 2, 9, 0, 1] : [hero, ...G.heroes.filter((k) => k !== hero).slice(0, 2)]
     const s = G.start(0, [], false, party)
     const target = template(foe)
+    // One foe card per training tile, without campaign reinforcements.
+    s.units.length = party.length + 3
+    s.waves = []
     // A two-step Repulse from Seren’s opening position ends at this edge.
     if (hero === 0) {
       s.board[74] = { ground: 'gap', h: 0 }

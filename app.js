@@ -47,11 +47,11 @@ const icons = (a) => 'background-position:' + ((a % 4) * 100) / 3 + '% ' + Math.
 function skillIcon(k) {
   if (k === 37) return 'background:center/cover url(art/wings.svg)'
   if (k < 14) return icons(k)
-  if (k === 44) return 'background:#093931 url(art/eden.png) center/contain no-repeat'
+  if (k === 44) return 'background:#093931 url(art/eden.webp) center/contain no-repeat'
   if (k === 49) return 'background:#17362c url(art/attack13.webp) center/cover'
   const i = k >= 40 ? k - 17 : k - 14
   return (
-    'background-image:url(art/arts.png);background-size:800% 400%;background-position:' +
+    'background-image:url(art/arts.webp);background-size:800% 400%;background-position:' +
     ((i % 8) * 100) / 7 +
     '% ' +
     (Math.floor(i / 8) * 100) / 3 +
@@ -386,13 +386,81 @@ function placeHero(p) {
   positions[m.id] = p
   setFormation(positions)
 }
+// Dialogue holds the board still, then hands control back.
+// A bare ?play opens straight onto the board, as the browser checks expect.
+async function scene(lines) {
+  if (training || !lines?.length || query.get('play') === '') return
+  const held = m.busy
+  m.busy = true
+  clearToast()
+  await Scenes.play(lines)
+  m.busy = held
+}
+async function openingScene() {
+  if (training || !m.s.deploying || m.s.introSeen) return
+  m.s.introSeen = true
+  save()
+  await scene(Scenes.intro[m.s.level])
+  refresh()
+}
+// The first chapter teaches three signature moves by doing, in any order.
+function lessons() {
+  const box = $('lessons'), s = m.s
+  const show = !training && s.level === 0 && !s.deploying && !s.result && !s.noLessons && !!s.feats
+  box.hidden = !show
+  if (!show) return
+  const steps = [
+    ['shock', L('Shock the river', 'ช็อตสายน้ำ'), L('Lyra → Arc Bolt → an enemy standing in water. Everyone in that water is hit.', 'ไลรา → สายฟ้า → ศัตรูที่ยืนในน้ำ ทุกตัวในน้ำเดียวกันจะโดนด้วย')],
+    ['fall', L('Shove a foe into a chasm', 'ผลักศัตรูตกเหว'), L('Seren → Repulse. Stand opposite the chasm and look for the red FALL warning.', 'เซเรน → ผลัก ยืนให้ศัตรูอยู่ระหว่างเรากับเหว แล้วดูคำเตือน “ตกเหว” ก่อนยืนยัน')],
+    ['chain', L('Chain Attack', 'โจมตีประสาน'), L('Put two heroes on opposite sides of a foe, then use a basic attack.', 'ให้ฮีโร่สองคนหนีบศัตรูเป็นแนวตรง แล้วใช้ท่าโจมตีแรก')],
+  ]
+  const now = steps.find(([id]) => !s.feats[id])
+  box.innerHTML = '<strong>' + (now ? L('Learn by fighting', 'ฝึกระหว่างสู้') : L('All three learned!', 'ครบทั้งสามท่าแล้ว!')) + '</strong>' +
+    steps.map((v) => '<p class="' + (s.feats[v[0]] ? 'done' : v === now ? 'now' : '') + '">' +
+      (s.feats[v[0]] ? '✓ ' : '○ ') + v[1] + (v === now ? '<br><small>' + v[2] + '</small>' : '') + '</p>').join('') +
+    '<button>' + L('Hide', 'ซ่อน') + '</button>'
+  box.lastElementChild.onclick = () => {
+    s.noLessons = true
+    save()
+    lessons()
+  }
+}
+function objectiveText(s) {
+  const map = G.maps[s.level]
+  let text = tr(map.goal)
+  if (map.objective === 'crystals') text += '  ·  ' + (2 - G.rifts(s)) + '/2'
+  if (map.objective === 'survive') text += '  ·  ' + Math.min(s.turn, map.turns) + '/' + map.turns
+  if (s.waves?.length) text += '  ·  ' + L('Wave: turn ','กำลังเสริม: เทิร์น ') + s.waves[0].turn
+  return text
+}
+function questText(level) {
+  const { kind, n } = G.maps[level].quest
+  return {
+    turns: L('Win by turn ' + n, 'ชนะภายในเทิร์น ' + n),
+    fall: L('Knock enemies into a chasm × ' + n, 'ผลักศัตรูตกเหว × ' + n),
+    shock: L('Shock enemies through water × ' + n, 'ช็อตศัตรูผ่านน้ำ × ' + n),
+    chain: L('Land Chain Attacks × ' + n, 'โจมตีประสาน × ' + n),
+  }[kind]
+}
+// What the battlefield itself will do next, most urgent first.
+function groundWarning(s) {
+  const map = G.maps[s.level]
+  if (s.cracks?.length) return L('Cracked ground collapses at the end of your turn. Move away.', 'พื้นที่ร้าวจะถล่มเมื่อจบเทิร์นนี้ รีบเดินออก')
+  if (G.incoming(s).length) return L('Purple gates open next turn. Prepare for reinforcements.', 'วงสีม่วงคือจุดที่กำลังเสริมจะมาเทิร์นหน้า')
+  if (map.tide && s.turn % 4 === 2) return L('The tide rises next turn. Ground beside water will flood.', 'น้ำจะขึ้นเทิร์นหน้า พื้นข้างลำน้ำจะจมน้ำ')
+  if (map.tide && s.turn % 4 === 3) return L('High tide! Flooded ground carries lightning for two turns.', 'น้ำขึ้นแล้ว! พื้นที่จมน้ำนำสายฟ้าได้สองเทิร์น')
+  return ''
+}
 function beginBattle() {
   if (!free() || !m.s.deploying) return
   delete m.s.deploying
   refresh()
   save()
   A.play('tap')
-  banner(() => tr(map().name)).then(() => !m.overview && toast(() => Locale.route(m.s.level)))
+  const talk = Scenes.bond(m.s.party)
+  scene(talk)
+    .then(() => banner(() => tr(map().name)))
+    .then(() => !m.overview && toast(() => Locale.route(m.s.level)))
 }
 // Keep the last hero ID for turn history and Tab, but detach all targeting.
 const OVERVIEW = -2
@@ -432,13 +500,14 @@ function refresh() {
     (s.level + 1) + ' / ' + G.maps.length +
     (s.hard ? L('  •  Eclipse', '  •  คราส') : '')
   $('place').textContent = tr(map().name)
-  $('objective').textContent = tr(map().goal) + (G.maps[s.level].objective === 'crystals' ? '  ·  ' + (2 - G.rifts(s)) + '/2' : '')
+  $('objective').textContent = objectiveText(s)
   $('turn').textContent = L('Turn ', 'เทิร์น ') + s.turn
   if (training) {
     $('chapter').textContent = L('Practice · ∞ MP', 'สนามทดลอง · ∞ มานา')
     $('place').textContent = tr(G.raiders[s.practice.foe]?.name || G.cast[s.practice.foe][0]) + '  × ' + s.practice.kills
     $('objective').textContent = L('Change hero / enemy  ·  T', 'เปลี่ยนฮีโร่ / ศัตรู  ·  T')
   }
+  lessons()
   $('faces').classList.toggle('labFaces', training)
   $('faces').innerHTML = ''
   for (const t of s.units.filter((t) => t.hp)) {
@@ -770,6 +839,8 @@ function terrain(p) {
     (!boundByThorns && t.mist
       ? L('<br>Steam · Ranged damage −50%', '<br>หมอกไอน้ำ · ดาเมจระยะไกล −50%')
       : '') +
+    (s.cracks?.includes(p) ? L('<br>⚠ Collapses at turn end · 45 damage', '<br>⚠ ถล่มเมื่อจบเทิร์น · ดาเมจ 45') : '') +
+    (G.incoming(s).includes(p) ? L('<br>Reinforcements arrive next turn', '<br>กำลังเสริมมาเทิร์นหน้า') : '') +
     (seal
       ? L('<br>Seal · ', '<br>ตราเวท · ') +
         s.marks
@@ -1240,6 +1311,7 @@ async function enemyTurn() {
   m.id = G.alive(s, false)[0]?.id ?? 0
   if (!s.result) {
     const gains = G.next(s)
+    V.dirty()
     if (!gains.length) A.play('heal')
     refresh()
     await phaseScene()
@@ -1250,6 +1322,7 @@ async function enemyTurn() {
   refresh()
   save()
   if (s.result) finish()
+  else if (groundWarning(s)) toast(() => groundWarning(m.s))
   else if (s.marks.length)
     toast(() =>
       L(
@@ -1283,10 +1356,11 @@ function end() {
     m.s.marks.length &&
     !m.s.perks.includes(1) &&
     G.alive(m.s, false).some((t) => m.s.marks.some((k) => G.dist(t.p, k.p) <= 1))
+  const cracked = G.alive(m.s, false).filter((v) => m.s.cracks?.includes(v.p)).map((v) => tr(v.name))
   const cliff = G.alive(m.s, false)
     .filter((v) => G.fallRisk(m.s, v, v.p))
     .map((v) => tr(v.name))
-  if (count || risk || cliff.length)
+  if (count || risk || cliff.length || cracked.length)
     dialog(
       'end',
       L('Pass to the enemy?', 'จบเทิร์นแล้วให้ศัตรูเดินหรือไม่'),
@@ -1299,6 +1373,7 @@ function end() {
         (cliff.length
           ? L('At risk of a lethal shove · ', 'เสี่ยงถูกผลักตกเหว · ') + cliff.join(', ') + ' '
           : '') +
+        (cracked.length ? L('On collapsing ground · ', 'ยืนบนพื้นที่กำลังถล่ม · ') + cracked.join(', ') + ' ' : '') +
         (risk ? L('A hero is inside a seal that will erupt.', 'มีฮีโร่อยู่ในระยะระเบิดของตราเวท') : ''),
       [
         [L('Keep playing', 'เล่นต่อ'), closeDialog],
@@ -1345,7 +1420,34 @@ function dialog(type, title, copy, choices, row = false, locked = false) {
   }
   d.scrollTop = 0
 }
+// Battles start at once when their art is in memory, otherwise behind a progress bar.
+function withArt(keys, start) {
+  if (V.ready(keys)) return start()
+  const cover = $('loading') || document.createElement('div')
+  cover.id = 'loading'
+  cover.innerHTML = '<div class="trim"></div><progress max="1" value="0"></progress>'
+  cover.firstChild.textContent = tr('Aetherfall')
+  $('stage').append(cover)
+  m.busy = true
+  return V.load(keys, loadProgress).then(() => {
+    m.busy = false
+    cover.remove()
+    return start()
+  }).catch((err) => {
+    m.busy = false
+    cover.remove()
+    toast(() => L('Could not load art. Check your connection and try again.', 'โหลดภาพไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'))
+    console.error(err)
+  })
+}
+function loadProgress(n) {
+  const bar = document.querySelector('#loading progress')
+  if (bar) bar.value = n
+}
 function newBattle(level, perks, hard, party = m.s.party) {
+  return withArt(V.needs(level, party), () => openBattle(level, perks, hard, party))
+}
+function openBattle(level, perks, hard, party) {
   discard()
   const previous = m.s
   m.s = G.deploy(G.start(level, perks, hard, party))
@@ -1366,8 +1468,10 @@ function newBattle(level, perks, hard, party = m.s.party) {
   historyStack = []
   closeDialog()
   V.reset()
+  V.warm(m.s)
   refresh()
   save()
+  return openingScene()
 }
 function retry() {
   newBattle(m.s.level, m.s.perks, m.s.hard)
@@ -1409,6 +1513,10 @@ function guide() {
         'Aurelia grants an ally flight for 25 MP. Two turns including this one, starting next turn if the ally already moved. Fly over gaps, enemies and obstacles. Land on a free tile.',
         'ออเรเลียใช้มานา 25 ติดปีกให้เพื่อน 2 เทิร์น นับเทิร์นนี้ด้วย หากเดินไปแล้วจะเริ่มนับเทิร์นหน้า บินข้ามเหว ศัตรู และสิ่งกีดขวางได้ ต้องลงช่องว่างที่ยืนได้',
       ),
+    ],
+    [
+      L('Reinforcements & terrain', 'กำลังเสริมและสนามที่เปลี่ยนไป'),
+      L('Purple rings mark where enemies arrive next turn. They come early if the field is clear. A party of 4 or 5 meets 1 or 2 more enemies. Cracked ground collapses at turn end for 45.', 'วงสีม่วงคือจุดที่ศัตรูจะมาเทิร์นหน้า ถ้าศัตรูหมดสนามจะมาเร็วขึ้น ทีม 4 หรือ 5 คนเจอศัตรูเพิ่ม 1 หรือ 2 ตัว พื้นร้าวจะถล่มเมื่อจบเทิร์น ทำดาเมจ 45'),
     ],
     [L('Objective', 'เป้าหมาย'), tr(map().goal) + ' · ' + Locale.route(m.s.level)],
     [
@@ -1467,8 +1575,8 @@ function guide() {
     [
       L('Cliff combat', 'ต่อสู้ริมเหว'),
       L(
-        'Repulse, tidal waves and Seren’s ultimate can knock enemies into a chasm for an instant defeat. Melee guards and bosses can shove adjacent heroes over an edge. Guard or Wings prevent falls.',
-        'ผลัก คลื่นน้ำ และท่าไม้ตายของเซเรนทำให้ศัตรูตกเหวได้ ตกแล้วล้มทันที ทหารระยะประชิดและบอสผลักฮีโร่ที่ยืนติดกันตกเหวได้ ตั้งรับหรือติดปีกเพื่อกันตก',
+        'Repulse, tidal waves and Seren’s ultimate can knock enemies into a chasm for an instant defeat. Bosses cling to the edge, take 70 and Break. Melee guards and bosses can shove adjacent heroes over an edge. Guard or Wings prevent falls.',
+        'ผลัก คลื่นน้ำ และท่าไม้ตายของเซเรนทำให้ศัตรูตกเหวได้ ตกแล้วล้มทันที ยกเว้นบอสที่เกาะขอบไว้ได้ จะเสีย 70 และเสียหลัก ทหารระยะประชิดและบอสผลักฮีโร่ที่ยืนติดกันตกเหวได้ ตั้งรับหรือติดปีกเพื่อกันตก',
       ),
     ],
     [
@@ -1638,8 +1746,12 @@ function enterLab() {
   location.href = 'index.html?practice'
 }
 function resetLab({ hero, foe }, chain = false) {
+  const next = Practice.start(hero, foe, chain)
+  return withArt(V.needsOf(next), () => openLab(next, chain))
+}
+function openLab(next, chain) {
   discard()
-  m.s = Practice.start(hero, foe, chain)
+  m.s = next
   Heroes.apply(m.s)
   equipSeren()
   m.id = m.action = 0
@@ -1647,6 +1759,7 @@ function resetLab({ hero, foe }, chain = false) {
   closeDialog()
   clearToast()
   V.reset()
+  V.warm(m.s)
   refresh()
   if (m.s.practice.elements) {
     choose(14)
@@ -1739,7 +1852,7 @@ function menu() {
     savedOK
       ? L('Battle ', 'ด่าน ') +
           (m.s.level + 1) +
-          L(' of 3 · ', ' จาก 3 · ') +
+          L(' of ' + G.maps.length + ' · ', ' จาก ' + G.maps.length + ' · ') +
           (m.s.hard ? L('Eclipse', 'คราส') : L('Normal', 'ปกติ')) +
           L(' · Autosaved locally', ' · บันทึกอัตโนมัติในเครื่อง')
       : L('Local storage unavailable', 'ไม่สามารถบันทึกในเครื่องได้'),
@@ -1753,6 +1866,13 @@ function menu() {
         () => {
           fast = !fast
           store('skyFast', fast)
+          menu()
+        },
+      ],
+      [
+        L('Story scenes · ', 'บทพูดเนื้อเรื่อง · ') + (read('skyScenes') === false ? L('Off', 'ปิด') : L('On', 'เปิด')),
+        () => {
+          store('skyScenes', read('skyScenes') === false)
           menu()
         },
       ],
@@ -1778,8 +1898,21 @@ function menu() {
     ],
   )
 }
-function finish(silent = false) {
+function starList(level, mask) {
+  return '<ul class="starList">' + [
+    L('Victory', 'ชนะด่าน'),
+    L('No hero falls', 'ไม่มีฮีโร่ล้ม'),
+    questText(level),
+  ].map((text, i) => '<li class="' + (mask & (1 << i) ? 'won' : '') + '">' + (mask & (1 << i) ? '★ ' : '☆ ') + text + '</li>').join('') + '</ul>'
+}
+async function finish(silent = false) {
   clearToast()
+  if (!training && m.s.result === 'won' && !m.s.outroSeen) {
+    m.s.outroSeen = true
+    save()
+    await wait(duration(700))
+    await scene(Scenes.outro[m.s.level])
+  }
   discard()
   clear()
   $('hint').style.display = 'none'
@@ -1788,6 +1921,8 @@ function finish(silent = false) {
     won = s.result === 'won',
     final = won && s.level === G.maps.length - 1
   const reward = won && !training && Heroes.award(s.level)
+  const earned = G.stars(s)
+  if (won && !training) Heroes.addStars(s.level, earned)
   if (!silent) A.play(s.result)
   const summary =
     tr(map().name) +
@@ -1810,10 +1945,7 @@ function finish(silent = false) {
           ],
           [L('Replay the campaign', 'เล่นแคมเปญอีกครั้ง'), () => newBattle(0, [], false)],
         ]
-      : G.perks.flatMap(([name, desc, i], k) =>
-          s.perks.includes(k)
-            ? []
-            : [
+      : G.offers(s).map((k) => [k, ...G.perks[k]]).flatMap(([k, name, desc, i]) => [
                 [
                   '<i class="icon" style="' +
                     icons(i) +
@@ -1825,8 +1957,7 @@ function finish(silent = false) {
                   () => newBattle(s.level + 1, [...s.perks, k], s.hard),
                   'perk',
                 ],
-              ],
-        )
+              ])
   if (won && !final && !choices.length)
     choices.push([L('Next chapter','ไปด่านถัดไป'), () => newBattle(s.level+1, [...s.perks], s.hard), 'primary'])
   choices.push([L('Story Map','แผนที่เนื้อเรื่อง'), () => location.href='index.html#campaign'])
@@ -1839,6 +1970,7 @@ function finish(silent = false) {
         ? L('Victory', 'ชัยชนะ')
         : L('The sky falls', 'ฟ้าถล่ม'),
     summary +
+      (won ? starList(s.level, earned) : '') +
       (reward
         ? L('<br>✦ First victory · +1 point and 3 stones per hero', '<br>✦ ชนะครั้งแรก · ฮีโร่ทุกคนได้ 1 แต้มและหิน 3 ก้อน')
         : '') +
@@ -1990,6 +2122,7 @@ function weaponButton() {
   b.title = L('Preview weapon glow only', 'ดูแสงอาวุธเท่านั้น ไม่เพิ่มดาเมจ')
 }
 function chromeText() {
+  $('turnPhone').textContent = L('↻ Rotate your phone for a larger board', '↻ หมุนจอแนวนอนเพื่อเห็นสนามใหญ่ขึ้น')
   weaponButton()
   document.documentElement.lang = Locale.code
   document.title = L('Aetherfall • The Stolen Sky', 'เอเธอร์ฟอลล์ • ท้องฟ้าที่ถูกขโมย')
@@ -2069,12 +2202,13 @@ async function init() {
     placeHero(p)
   }
   if (!training && !query.has('play')) return homeScreen()
-  await Promise.all([SerenSword.ready, V.init(m)])
+  await Promise.all([SerenSword.ready, V.init(m, loadProgress)])
   if (!training && !saved) save()
   m.action = defaultMode(active())
   audioButton()
   refresh()
   $('loading').remove()
+  openingScene()
   $('language').hidden = false
   if (training) labPicker()
   else if (m.s.result) finish()
@@ -2118,6 +2252,7 @@ async function init() {
     }
     if (
       m.s.marks.length ||
+      m.s.cracks?.length ||
       m.s.units.some((u) => u.hp && u.poison) ||
       G.cells.some((p) => m.s.board[p].flame || m.s.board[p].eden)
     ) {
