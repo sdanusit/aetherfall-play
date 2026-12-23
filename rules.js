@@ -192,6 +192,42 @@ const Game = (() => {
   skills.forEach((skill, id) => {
     if (skill) skill.cooldown = id >= 40 ? 4 : recovery[id] || 0
   })
+  // One always-on trait per hero: [English name, Thai name, English text, Thai text].
+  const passives = {
+    0: ['Oathshield', 'คำสัตย์แห่งโล่', 'Allies next to Seren take 15% less damage.', 'เพื่อนที่ยืนติดเซเรนรับดาเมจลดลง 15%'],
+    1: ['Tidal Flow', 'กระแสธาร', 'Start a turn on or next to water: gain 12 extra MP.', 'เริ่มเทิร์นบนน้ำหรือติดน้ำ ได้มานาเพิ่ม 12'],
+    2: ['Hawk Eye', 'เนตรเหยี่ยว', 'Aimed shots deal 6 more damage from 3 or more tiles away.', 'ยิงเป้าหมายที่ห่างตั้งแต่ 3 ช่อง ดาเมจเพิ่ม 6'],
+    6: ['Silent Kill', 'สังหารไร้เงา', 'Defeating an enemy grants 15 MP and hides Nyx until next turn.', 'เมื่อปลิดชีพศัตรู ได้มานา 15 และหายตัวจนถึงเทิร์นหน้า'],
+    7: ['Gentle Halo', 'รัศมีอ่อนโยน', 'At the start of a turn, heal Aurelia and adjacent allies for 8.', 'เริ่มเทิร์น ฟื้นพลังชีวิต 8 ให้ตัวเองและเพื่อนที่ยืนติดกัน'],
+    8: ['Undying Rage', 'โทสะไม่ยอมตาย', 'At half HP or less, take 20% less damage.', 'เมื่อเลือดเหลือไม่เกินครึ่ง รับดาเมจลดลง 20%'],
+    9: ['Shatterpoint', 'จุดเปราะ', 'Aimed attacks deal 8 more damage to bound or frozen enemies.', 'โจมตีศัตรูที่ถูกตรึงหรือแช่แข็ง ดาเมจเพิ่ม 8'],
+    10: ['Bedrock', 'รากศิลา', 'Take 20% less damage on turns Magnus does not move.', 'เทิร์นที่ไม่เดิน รับดาเมจลดลง 20%'],
+    11: ['Rewind', 'ทวนกระแสเวลา', 'Recover a quarter of the MP spent on each skill.', 'ใช้สกิลแล้วได้มานาคืนหนึ่งในสี่ของที่จ่าย'],
+    12: ['Wild Kinship', 'สายใยพงไพร', 'Start a turn on or next to brush, or with a spirit alive: heal 10.', 'เริ่มเทิร์นติดพุ่มไม้ หรือมีอสูรอยู่ในสนาม ฟื้นพลังชีวิต 10'],
+  }
+  const beside = (s, p, ground) => [p, ...near(p)].some((q) => s.board[q]?.ground === ground)
+  // Share of damage a hero still takes after class traits.
+  function toughness(s, t) {
+    if (t.enemy) return 1
+    let share = 1
+    if (t.k === 8 && t.hp * 2 <= t.max) share *= 0.8
+    if (t.k === 10 && !t.moved) share *= 0.8
+    if (t.k !== 0 && alive(s, false).some((v) => v.k === 0 && dist(v.p, t.p) === 1)) share *= 0.85
+    return share
+  }
+  // Traits that answer the start of a player turn.
+  function dawnTraits(s, fx) {
+    for (const u of alive(s, false)) {
+      if (u.k === 1 && beside(s, u.p, 'water')) {
+        const amount = Math.min(12, u.maxMp - u.mp)
+        gain(u, amount)
+        if (amount) fx.push({ p: u.p, num: '+' + amount, kind: 'guard', id: u.id, name: u.name })
+      }
+      if (u.k === 7) for (const v of alive(s, false)) if (dist(u.p, v.p) <= 1) heal(s, v, 8, fx)
+      if (u.k === 12 && (beside(s, u.p, 'brush') || alive(s, false).some((v) => v.k === 13 && v.owner === u.id)))
+        heal(s, u, 10, fx)
+    }
+  }
   const cooldown = (s, u, a) => Math.max(0, (u.readyOn?.[a] || 0) - s.turn)
   const feat = (s, id, n = 1) => { if (s.feats) s.feats[id] += n }
   for (const id of [14, 15, 16, 43]) skills[id].kind = 'venom'
@@ -827,6 +863,8 @@ const Game = (() => {
       if (t && !t.rune && t.ground !== 'gap' && !t.obj) t.rune = 'mana'
     }
   }
+  // Stance an enemy can lose before Break. Saves from before this raise also move up.
+  const stance = (k) => (k === 5 ? 120 : 80)
   function migrateTerrain(s) {
     for (const snapshot of [s, s.dawn]) {
       for (const u of snapshot?.units || []) {
@@ -835,7 +873,7 @@ const Game = (() => {
           continue
         }
         u.strain ??= 0
-        u.limit ??= u.k === 5 ? 90 : 60
+        u.limit = stance(u.k)
       }
     }
     if (cells.some((p) => !s.board[p] || (s.dawn?.board && !s.dawn.board[p]))) {
@@ -883,7 +921,7 @@ const Game = (() => {
         k,
         name: raiders[job]?.name || invaders[job] || name,
         role: job === 'fang' ? 'Pack Hunter' : job === 'winter' ? 'Ice Witch' : job === 'bomber' ? 'Bombardier' : job === 'eater' ? 'Sun Eater' : invaders[job] || (job === 'sniper' ? 'Rift Sniper' : job === 'reaver' ? 'Reaver' : role),
-        ...(enemy ? { job, strain: 0, limit: k === 5 ? 90 : 60 } : { gauge: 0 }),
+        ...(enemy ? { job, strain: 0, limit: stance(k) } : { gauge: 0 }),
         enemy,
         p,
         hp: max,
@@ -1128,7 +1166,8 @@ const Game = (() => {
     const stats = attributes(u), target = attributes(t)
     const contestInfo = contest(u,t,base)
     const wet = blessed(6) && s.board[t.p].ground === 'water' ? 10 : 0
-    const raw = Math.max(1,contestInfo.net + high + angle + wet)
+    const trait = !t.enemy || !aimed ? 0 : u.k === 2 && d >= 3 ? 6 : u.k === 9 && (t.bound || t.frost) ? 8 : 0
+    const raw = Math.max(1,contestInfo.net + high + angle + wet + trait)
     const beforeCrit = Math.max(1,Math.ceil(raw / (cover ? 2 : 1) / ward))
     const bow = aimed && u.k === 2 && t.enemy
     const far = bow && d === range(s, u, 8)
@@ -1182,15 +1221,16 @@ const Game = (() => {
     s[key] = (Math.imul(s[key] ?? s.seed ?? 5489,1664525) + 1013904223) >>> 0
     return s[key] / 4294967296 * 100 < chance
   }
-  function mitigate(t,n) {
+  function mitigate(s,t,n) {
     if (t?.exposed) n = Math.ceil(n * 1.5)
     if (t?.guard) n = Math.ceil(n / 2)
     if (t?.broken) n = Math.ceil(n * 1.25)
+    if (t) n = Math.ceil(n * toughness(s,t) - 1e-9)
     return n
   }
-  function outcomes(t,shot) {
-    return { damage:mitigate(t,shot.damage), crit:shot.crit,
-      critDamage:mitigate(t,Math.ceil(shot.damage * shot.multiplier / 100)) }
+  function outcomes(s,t,shot) {
+    return { damage:mitigate(s,t,shot.damage), crit:shot.crit,
+      critDamage:mitigate(s,t,Math.ceil(shot.damage * shot.multiplier / 100)) }
   }
   function hit(s, p, n, fx, kind = 'hit', source = null, aimed = true, fall = false, seal = false, areaSource = null) {
     const t = at(s, p),
@@ -1200,10 +1240,10 @@ const Game = (() => {
     const detail = source && t ? strike(s, source, t, n, source.p, aimed) : null
     const before = t && phase(t)
     const shot = detail || (areaSource && t && {damage:n,crit:attributes(areaSource).crit,multiplier:attributes(areaSource).mult})
-    const odds = shot ? outcomes(t,shot) : null
+    const odds = shot ? outcomes(s,t,shot) : null
     const critical = !!odds && !forecasting.has(s) && roll(s,'critSeed',odds.crit)
     if (odds) n = critical ? odds.critDamage : odds.damage
-    else if (!fall) n = mitigate(t,n)
+    else if (!fall) n = mitigate(s,t,n)
     const name = t ? t.name : props[o.kind][0]
     const energy = !s.practice && t && !t.enemy && (source?.enemy || seal)
       ? damageCharge(t, n) : 0
@@ -1221,12 +1261,19 @@ const Game = (() => {
       heal(s, slayer, 15, fx)
       gain(slayer, 15)
     }
+    if (t?.enemy && !t.hp && slayer?.k === 6 && slayer.hp && !s.practice) {
+      const amount = Math.min(15, slayer.maxMp - slayer.mp)
+      gain(slayer, amount)
+      slayer.hidden = true
+      if (amount) fx.push({ p: slayer.p, num: '+' + amount, kind: 'guard', id: slayer.id, name: slayer.name })
+    }
     if (energy) {
       t.hurtCharge = (t.hurtCharge || 0) + charge(t, energy)
       entry.energy = energy
     }
-    if (t?.enemy && t.hp && !t.broken && !fall) {
-      t.strain = Math.min(t.limit, t.strain + Math.ceil(n * (detail?.ward || 1) * (s.perks.includes(15) ? 1.5 : 1)))
+    // A critical hurts more but wears the stance no faster. A foe back on its feet holds firm for one turn.
+    if (t?.enemy && t.hp && !t.broken && !fall && !(t.steady >= s.turn)) {
+      t.strain = Math.min(t.limit, t.strain + Math.ceil((odds ? odds.damage : n) * (detail?.ward || 1) * (s.perks.includes(15) ? 1.5 : 1)))
       if (t.strain >= t.limit) {
         t.broken = t.stopped = t.bound = true
         fx.push({ p, kind: 'gold', num: 'BREAK', offset: 46 })
@@ -1414,7 +1461,7 @@ const Game = (() => {
         leader: u.id,
         action,
         amount,
-        ...outcomes(t,assistShot),
+        ...outcomes(s,t,assistShot),
         effect: { 6: 'poison', 7: 'guard', 9: 'bind', 11: 'mana' }[v.k],
       }
     }
@@ -1452,7 +1499,7 @@ const Game = (() => {
     if (t.replied) return { reason: 'spent' }
     if (dist(t.p, u.p) > reach(t, s)) return { reason: 'range', reach: reach(t, s) }
     const counter = strike(s,t,u,Math.ceil(power(s,t)/2))
-    return { id: t.id, target: u.id, ...outcomes(u,counter) }
+    return { id: t.id, target: u.id, ...outcomes(s,u,counter) }
   }
   function respond(s, r) {
     const t = s.units[r.id],
@@ -1530,6 +1577,7 @@ const Game = (() => {
     if (!s.practice) {
       u.mp -= skills[a].cost
       if (skills[a].ultimate) u.gauge = 0
+      if (u.k === 11) gain(u, Math.floor(skills[a].cost / 4))
     }
     note(s, u.name + ' used ' + skills[a].name + '.')
     if ([1, 4, 8, 14, 17, 20, 23, 26, 32].includes(a)) gain(u, 10)
@@ -1847,7 +1895,7 @@ const Game = (() => {
     if (u.job === 'winter') return {bind: !t.guard && !t.wings && s.turn >= (u.bindReady || 1)}
     const nearby = alive(s,false).filter(v => dist(v.p,t.p) === 1)
     if (u.job === 'fang') return {isolated: !nearby.length}
-    return {splash: nearby.map(v => ({id:v.id,p:v.p,damage:mitigate(v,16)}))}
+    return {splash: nearby.map(v => ({id:v.id,p:v.p,damage:mitigate(s,v,16)}))}
   }
   function plan(s, u) {
     const routes = paths(s, u)
@@ -1872,7 +1920,7 @@ const Game = (() => {
           can = d <= reach(u, s, p)
         const extra = can ? specialAttack(s,u,t) : {}
         const shot = strike(s,u,t,power(s,u) + (extra.isolated ? 18 : 0),p)
-        const {damage,crit,critDamage} = outcomes(t,shot)
+        const {damage,crit,critDamage} = outcomes(s,t,shot)
         const gap = can && damage < t.hp ? shoveGap(s, u, p, t) : undefined
         const chain = can && gap == null && damage < t.hp ? chainPlan(s, u, t, p) : null
         const score =
@@ -1956,7 +2004,7 @@ const Game = (() => {
         else fx.push(...assist(s, chain))
       }
     }
-    recoverBreak(u)
+    recoverBreak(s, u)
     delete u.frost
     delete u.briar
     u.bound = u.silent = u.stopped = false
@@ -1995,9 +2043,10 @@ const Game = (() => {
     }
     return result
   }
-  function recoverBreak(u) {
+  function recoverBreak(s, u) {
     if (!u.broken) return
     delete u.broken
+    u.steady = s.turn + 1
     u.strain = 0
   }
   function next(s) {
@@ -2010,7 +2059,8 @@ const Game = (() => {
       t.replied = false
       // Stationary practice targets skip attack(), where enemy statuses normally expire.
       if (s.practice) {
-        recoverBreak(t)
+        recoverBreak(s, t)
+        delete t.steady
         delete t.frost
         delete t.briar
         t.bound = t.stopped = t.silent = false
@@ -2046,6 +2096,7 @@ const Game = (() => {
       } else if (rune) heal(s, u, 18, fx)
     }
     for (const e of fx) e.resource = e.mana ? 'mana' : 'life'
+    dawnTraits(s, fx)
     if (!s.practice) {
       fx.push(...arrive(s))
       shiftGround(s)
@@ -2078,6 +2129,7 @@ const Game = (() => {
     area,
     cast,
     heroes,
+    passives,
     mana,
     multi,
     cooldown,

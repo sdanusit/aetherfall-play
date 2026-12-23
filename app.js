@@ -44,7 +44,21 @@ const m = {
 const active = () => m.s.units[m.id],
   map = () => G.maps[m.s.level]
 const icons = (a) => 'background-position:' + ((a % 4) * 100) / 3 + '% ' + Math.floor(a / 4) * 50 + '%'
+// Cells of art/talents.webp: one passive per hero in G.heroes order, then Move and Nyx's four skills.
+const talentCell = (i) =>
+  'background:url(art/talents.webp) ' + ((i % 4) * 100) / 3 + '% ' + (Math.floor(i / 4) * 100) / 3 + '%/400% 400%'
+const passiveIcon = (k) => talentCell(G.heroes.indexOf(k))
+const passiveText = (k, i) => G.passives[k][i + Number(L('en', 'th') === 'th')]
+function passiveInfo(k) {
+  return (
+    '<div class="skillCard"><i class="icon" style="' + passiveIcon(k) + '"></i><div><b>' + passiveText(k, 0) +
+    '</b><div class="badges">' + badge('star', L('Passive · Always on', 'สกิลติดตัว · ทำงานเองตลอด')) +
+    '</div></div></div>' + passiveText(k, 2)
+  )
+}
 function skillIcon(k) {
+  const redrawn = [0, 14, 15, 16, 43].indexOf(k)
+  if (redrawn >= 0) return talentCell(10 + redrawn)
   if (k === 37) return 'background:center/cover url(art/wings.svg)'
   if (k < 14) return icons(k)
   if (k === 44) return 'background:#093931 url(art/eden.webp) center/contain no-repeat'
@@ -204,6 +218,8 @@ function unitInfo(u) {
       (u.power ? badge('hit', L('Direct', 'โจมตีตรง'), '+' + u.power) : '')
   const effects = [
     Heroes.equipment(u, m.s.practice?.sword),
+    !u.enemy && G.passives[u.k] && '✧ ' + passiveText(u.k, 0) + ' · ' + passiveText(u.k, 2),
+    u.enemy && u.steady >= m.s.turn && L('Steady · Break bar holds this turn', 'ตั้งหลักได้แล้ว · เทิร์นนี้เกจเสียหลักไม่เพิ่ม'),
     u.broken && L('Break · Skip action · Damage +25%', 'เสียหลัก · งดออกท่า · รับเพิ่ม 25%'),
     Story.trait(u.job),
     u.job === 'reaver' && L('At half HP or less · Power +14', 'เลือดไม่เกินครึ่ง · พลัง +14'),
@@ -595,7 +611,11 @@ function refresh() {
     hero.k +
     '.webp" alt=""><div class="stats"><strong>' +
     tr(hero.name) +
-    '</strong><small>' +
+    '</strong>' +
+    (G.passives[hero.k]
+      ? '<button id="passive" type="button" aria-label="' + passiveText(hero.k, 0) + '" style="' + passiveIcon(hero.k) + '"></button>'
+      : '') +
+    '<small>' +
     tr(hero.role) +
     '</small><div class="stat"><b>' +
     L('HP', 'ชีวิต') +
@@ -617,14 +637,29 @@ function refresh() {
       ? '<div class="stat charge"><b>✦</b><div class="track"><i style="width:' + hero.gauge +
         '%"></i></div>' + hero.gauge + ' / 100</div>'
       : '') + '</div>'
+  const talent = $('passive')
+  if (talent) {
+    const describe = () => buttonTip(talent, passiveInfo(hero.k), true)
+    talent.onclick = talent.onfocus = describe
+    talent.onpointerenter = (e) => e.pointerType === 'mouse' && describe()
+    talent.onpointerleave = talent.onblur = clear
+  }
   $('bar').innerHTML = ''
   $('formation').hidden = !s.deploying
   document.querySelector('footer').classList.toggle('deploying', !!s.deploying)
   if (s.deploying) return renderFormation()
   $('squad').replaceChildren()
+  // Four groups read left to right: move, attacks, ultimate, support. Number keys keep their order.
+  const group = (k) => (!k ? 'walk' : k >= 40 ? 'finisher' : [11, 36, 37].includes(k) ? 'support' : 'attack')
+  const captions = { attack: L('Skills', 'สกิล'), support: L('Support', 'เสริม') }
+  let previous
   skillSet(hero).forEach((k, i) => {
     const wrap = document.createElement('div'),
       b = document.createElement('button')
+    const part = group(k)
+    wrap.className = part + (part !== previous ? ' first' : '')
+    if (part !== previous && captions[part]) wrap.dataset.group = captions[part]
+    previous = part
     b.className = 'skill' + (k >= 40 ? ' ultimate' : '') + (a === k ? ' chosen' : '')
     const remaining = G.cooldown(m.s, hero, k)
     if (k >= 40 && !training && hero.gauge === 100 && !remaining) b.classList.add('charged')
@@ -645,7 +680,7 @@ function refresh() {
         ? '<span class="cost">' + G.skills[k].cost + L(' MP</span>', ' มานา</span>')
         : '') +
       '</i><span class="label">' +
-      (redo ? L('Reposition', 'เลือกจุดใหม่') : k >= 40 ? L('✦ Ultimate', '✦ ท่าไม้ตาย') : tr(G.skills[k].name)) +
+      (redo ? L('Reposition', 'เลือกจุดใหม่') : k >= 40 ? L('Ultimate', 'ท่าไม้ตาย') : tr(G.skills[k].name)) +
       '</span>'
     wrap.style.pointerEvents = 'auto'
     const describe = () => {
@@ -1592,7 +1627,7 @@ function guide() {
     ],
     [
       L('Break', 'เสียหลัก'),
-      L('Damage fills the gold bar across rounds. A full bar cancels counters and the next action. Further hits deal +25% until that action is skipped. Bosses change phase at ⅔ and ⅓ HP.', 'ดาเมจสะสมในเกจทองข้ามรอบ เมื่อเต็มจะงดสวนและข้ามการกระทำครั้งถัดไป ระหว่างนี้รับดาเมจเพิ่ม 25% บอสเปลี่ยนเฟสเมื่อเลือดเหลือ ⅔ และ ⅓'),
+      L('Damage fills the gold bar across rounds. A full bar cancels counters and the next action. Further hits deal +25% until that action is skipped. Criticals do not fill it faster, and a recovered enemy holds firm for one turn. Bosses change phase at ⅔ and ⅓ HP.', 'ดาเมจสะสมในเกจทองข้ามรอบ เมื่อเต็มจะงดสวนและข้ามการกระทำครั้งถัดไป ระหว่างนี้รับดาเมจเพิ่ม 25% คริติคอลไม่ทำให้เกจขึ้นเร็วขึ้น และศัตรูที่เพิ่งหายจะไม่เสียหลักซ้ำหนึ่งเทิร์น บอสเปลี่ยนเฟสเมื่อเลือดเหลือ ⅔ และ ⅓'),
     ],
     [
       L('Combat stats', 'ค่าสู้รบ'),

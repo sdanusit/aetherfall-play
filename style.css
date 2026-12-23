@@ -2490,3 +2490,30 @@ html:lang(th) .skyTitle {
 .saveSlots b{display:block;color:#ffe6ad}
 @media (orientation:portrait){#player{width:min(90%,70vh)}}
 @media (orientation:landscape) and (max-height:460px){#home .homeMenu{padding:1vh 0 2vh 4vw}#home .homeMenu .crest{display:none}#home .homeMenu h1{font-size:5vw}#player{margin-top:1.2vh;padding:.25em .9em}#player+.homeLinks{margin-top:1vh;gap:.4vh}}
+
+/* Skill bar in four groups: move, attacks, ultimate, support. */
+#bar { align-items:flex-end }
+#bar > div { position:relative }
+#bar > .first:not(:first-child) { margin-left:17px }
+#bar > .first:not(:first-child)::before {
+  content:''; position:absolute; left:-12px; top:4px; bottom:4px; width:1px;
+  background:linear-gradient(transparent,#e7c67d 25%,#e7c67d 75%,transparent);
+}
+#bar .support .skill, #bar:has(> div:nth-child(9)) .support .skill { width:74px }
+#bar .support .icon, #bar:has(> div:nth-child(9)) .support .icon { width:64px; height:64px; border-color:#8fb8c9; border-radius:50% }
+#bar .support .label { font-size:14px }
+#bar .walk .icon { border-color:#9fc6a0 }
+#bar .finisher .icon { width:94px; height:94px }
+#bar .finisher .skill { width:104px; gap:5px }
+#bar .skill.chosen .icon:before { left:calc(50% - 7px) }
+#passive {
+  position:absolute; right:-4px; top:0; width:46px; height:46px; padding:0; pointer-events:auto;
+  border:2px solid #e8cd8c; border-radius:50%; box-shadow:0 0 0 2px #0b1628,0 0 10px #ffd97a80;
+}
+.talent {
+  display:flex; align-items:center; gap:.7em; margin-top:.5em; padding:.45em .7em; text-align:left;
+  border:1px solid #d4b57a80; border-radius:12px 3px; background:linear-gradient(90deg,#0c1b31e6,#0c1b3188);
+}
+.talent i { flex:none; width:3em; aspect-ratio:1; border:2px solid #e8cd8c; border-radius:50% }
+.talent b { display:block; color:#ffe5a4; font-family:var(--serif) }
+.talent small { display:block; color:#d9e8f8; line-height:1.4 }

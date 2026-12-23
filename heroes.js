@@ -184,9 +184,9 @@ const Heroes = (() => {
       level = v.enhance
     const aura = level < 5 ? L('No aura','ไม่มีแสง') : [
       L('Pale light','ขาวฟ้า'), L('Blue','น้ำเงิน'), L('Violet','ม่วง'), L('Rose','ชมพู'),
-      L('Crimson','แดงเข้ม'), L('Gold','ทอง'), L('Jade lightning','สายฟ้าเขียว'),
-      L('Emerald lightning','สายฟ้ามรกต'), L('Prismatic lightning','สายฟ้าสีรุ้ง'),
-      L('Prismatic storm','พายุสีรุ้ง'), L('Radiant tempest','พายุสายฟ้าสีรุ้ง')
+      L('Crimson','แดงเข้ม'), L('Gold','ทอง'), L('Jade','หยก'),
+      L('Emerald','มรกต'), L('Opal','โอปอล'),
+      L('Radiant opal','โอปอลเรืองรอง'), L('Starlit opal','โอปอลแสงดาว')
     ][level-5]
     const combat = G.attributes({k,...v})
     const canTrain = id => {
@@ -211,7 +211,7 @@ const Heroes = (() => {
  <h1>${L('Heroes', 'ฮีโร่')}</h1>
  <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" style="--hero:${auras[id]};--soft:${auras[id]}66" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span></button>`).join('')}</div>
  <div class="build">
- <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div>${statGrid({k,...v})}</div>
+ <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div><div class="talent"><i style="${passiveIcon(k)}"></i><span><b>${passiveText(k, 0)}</b><small>${passiveText(k, 2)}</small></span></div>${statGrid({k,...v})}</div>
  <div class="kit"><h3>${L('Equipment', 'อุปกรณ์')}</h3>
  ${gear('weapon', L('Weapon', 'อาวุธ'), weapons(k), weaponIcon[k] ?? 13)}
  <div class="forge" style="--aura:${WeaponLight.tint(level) || '#a2afc3'}">
