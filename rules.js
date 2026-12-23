@@ -1701,27 +1701,72 @@ const Game = (() => {
     }
     s.cracks = []
   }
-  // Reinforcements come on their turn, or early once the field is clear.
+  // Reinforcements come on their turn, or early once the field is clear. Rift spawns follow them.
   function arrive(s) {
     const fx = []
-    const empty = !alive(s, true).length
-    while (s.waves?.length && (s.waves[0].turn <= s.turn || (empty && !fx.length))) {
-      for (const [k, home, job] of s.waves.shift().foes) {
-        const p = landing(s, home)
-        if (p == null) continue
-        const u = makeUnit([k, p, job], s.units.length, s.level, s.hard)
-        s.units.push(u)
-        fx.push({ p, kind: 'arc', arrival: true })
-        note(s, u.name + ' joined the battle.')
-      }
+    const land = ([k, home, job], rift) => {
+      const p = landing(s, home)
+      if (p == null) return
+      const u = makeUnit([k, p, job], s.units.length, s.level, s.hard)
+      if (rift) weaken(u)
+      s.units.push(u)
+      fx.push({ p, kind: 'arc', arrival: true })
+      note(s, u.name + (rift ? ' stepped out of a rift crystal.' : ' joined the battle.'))
     }
+    const empty = !alive(s, true).length
+    while (s.waves?.length && (s.waves[0].turn <= s.turn || (empty && !fx.length)))
+      for (const foe of s.waves.shift().foes) land(foe)
+    for (const foe of spawning(s)) land(foe, true)
+    s.spawn = planSpawn(s)
     return fx
   }
-  const landing = (s, home) =>
-    cells.filter((q) => open(s, q)).sort((a, b) => dist(home, a) - dist(home, b))[0]
-  // Shown one full turn ahead so the player can prepare.
-  const incoming = (s) =>
-    s.practice || !s.waves?.length || s.waves[0].turn > s.turn + 1 ? [] : s.waves[0].foes.map(([, p]) => p)
+  // In crystal chapters each standing crystal calls one weakened foe every second turn, the two taking turns.
+  // The choice is fixed a turn ahead, so what is announced is what comes, and breaking the crystal stops it.
+  const SPAWN_FROM = 3
+  function planSpawn(s) {
+    const map = maps[s.level],
+      turn = s.turn + 1
+    if (s.practice || map.objective !== 'crystals' || turn < SPAWN_FROM) return []
+    const due = s.waves?.[0]?.turn <= turn ? s.waves[0].foes.length : 0
+    const room = map.foes.length - alive(s, true).length - due
+    return map.props
+      .filter(([, k]) => k === 4)
+      .map(([p], i) => ({ rift: p, k: Math.floor(turn / 2) % 2 ? 3 : 4, due: (turn + i) % 2 === 1 }))
+      .filter((v) => v.due && obj(s, v.rift)?.kind === 4)
+      .slice(0, Math.max(0, room))
+      .map(({ rift, k }) => ({ rift, k }))
+  }
+  const spawning = (s) => (s.spawn || []).filter((v) => obj(s, v.rift)?.kind === 4).map((v) => [v.k, v.rift])
+  function weaken(u) {
+    u.hp = u.max = Math.ceil(u.max * 0.6)
+    u.riftborn = true
+  }
+  const landing = (s, home, taken = []) =>
+    cells.filter((q) => open(s, q) && !taken.includes(q)).sort((a, b) => dist(home, a) - dist(home, b))[0]
+  // Who comes next turn and where they would land now: a blocked gate shifts to the nearest open tile.
+  function reinforcements(s) {
+    if (s.practice || s.result) return []
+    const wave = s.waves?.length && (s.waves[0].turn <= s.turn + 1 || !alive(s, true).length) ? s.waves[0].foes : []
+    const taken = [...(s.cracks || [])]
+    return [...wave.map((foe) => [foe]), ...spawning(s).map((foe) => [foe, true])].flatMap(([[k, home, job], rift], i) => {
+      const p = landing(s, home, taken)
+      if (p == null) return []
+      taken.push(p)
+      const u = makeUnit([k, p, job], s.units.length + i, s.level, s.hard)
+      if (rift) weaken(u)
+      return [u]
+    })
+  }
+  // Heroes waiting for a revive. One rises only on the tile where they fell, and only if it is free.
+  const fallen = (s) =>
+    s.units
+      .filter((u) => !u.enemy && u.k !== 13 && u.hp <= 0)
+      .map((unit, i, all) => ({
+        unit,
+        p: unit.p,
+        free: open(s, unit.p) && !all.slice(0, i).some((v) => v.p === unit.p),
+      }))
+  const incoming = (s) => reinforcements(s).map((u) => u.p)
   function shiftGround(s) {
     const map = maps[s.level]
     if (map.collapse && s.turn % 2 === 0)
@@ -2012,6 +2057,8 @@ const Game = (() => {
   }
   return {
     incoming,
+    reinforcements,
+    fallen,
     questMet,
     stars,
     offers,

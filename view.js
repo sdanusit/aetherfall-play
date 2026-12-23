@@ -1718,9 +1718,20 @@ const View = (() => {
         poly([[x + a, y + b], [x + d, y + e]], null, '#1c0a05', 4, false)
       c.restore()
     }
-    for (const p of s.deploying ? [] : G.incoming(s)) {
-      const [x, y] = coord(p)
-      glow(x, y, 60, '#b04bff', 0.45 + 0.2 * Math.sin(now / 300))
+    for (const { unit, p, free } of s.deploying ? [] : G.fallen(s)) {
+      const [x, y] = coord(p),
+        col = free && edenReach().includes(p) ? '#7dffa0' : free ? '#bdeeff' : '#ff9a7a'
+      glow(x, y, 52, col, 0.3)
+      ellipse(x, y + 1, 40, 15, '#0a182c66', col, 2)
+    }
+    for (const u of s.deploying ? [] : G.reinforcements(s)) {
+      const [x, y] = coord(u.p), p = u.p,
+        beat = reducedMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 300)
+      c.save()
+      topClip(p, x, y)
+      poly(diamond(p, 0.95), 'rgba(150,40,255,' + (0.3 + 0.25 * beat) + ')', '#efc9ff', 3)
+      c.restore()
+      glow(x, y, 70, '#b04bff', 0.5 + 0.25 * beat)
       circle(x, y, 40, '#e3b0ff', -2)
     }
     const route = model.routePlan?.path || model.route
@@ -1760,6 +1771,24 @@ const View = (() => {
     c.fillRect(x0, y, len * f, 1.8)
     c.fillStyle = '#05132991'
     for (let j = 1; j < 4; j++) c.fillRect(x0 + (len * j) / 4, y, 1, 6)
+  }
+  // At 40% or less, the point where the game starts guiding heroes to a mana rune, the bar pulses.
+  function manaBar(x, y, u, len = 69) {
+    const x0 = x - len / 2,
+      f = model.s.practice ? 1 : u.mp / u.maxMp,
+      low = f <= 0.4,
+      pulse = low ? (reducedMotion.matches ? 1 : 0.5 + 0.5 * Math.sin(now / 210)) : 0
+    c.fillStyle = '#0a1020'
+    c.fillRect(x0 - 2, y - 1, len + 4, 8)
+    if (low) {
+      c.strokeStyle = 'rgba(255,196,92,' + (0.35 + 0.65 * pulse) + ')'
+      c.lineWidth = 2
+      c.strokeRect(x0 - 2, y - 1, len + 4, 8)
+    }
+    c.fillStyle = '#4c6bff'
+    c.fillRect(x0, y, len * f, 5)
+    c.fillStyle = '#ffffff66'
+    c.fillRect(x0, y, len * f, 1.5)
   }
   // A single timeline drives poses, world motion, audio cues, and combat resolution.
   let clock = 0,
@@ -3446,6 +3475,20 @@ const View = (() => {
     c.fillText(text, 11, 1)
     c.restore()
   }
+  const lateBars = []
+  // A see-through figure for someone who is not on the board: a fallen ally or a coming foe.
+  function spectre(u, x, y, filter, alpha) {
+    c.save()
+    c.globalAlpha = alpha
+    c.filter = filter
+    drawActor(u, x, y + 10, sizes[u.k])
+    c.restore()
+  }
+  // Tiles inside the revive circle currently being aimed.
+  function edenReach() {
+    const p = model.pending ?? hover
+    return model.action === 44 && p != null && model.legal.includes(p) ? G.affected(model.s, 44, p) : []
+  }
   function drawUnit(u) {
     const [x, y, lift] = unitPoint(u),
       active = !model.overview && model.id === u.id,
@@ -3537,7 +3580,17 @@ const View = (() => {
     })
     if (model.s.deploying && !u.enemy) return
     if (blocked) by = y + 17
-    health(x, by, u.hp / u.max, color)
+    if (u.enemy) health(x, by, u.hp / u.max, color)
+    else {
+      // Green over blue, like the hero panel and the life and mana runes.
+      const bars = () => {
+        health(x, by, u.hp / u.max, '#4fdc9c')
+        if (u.maxMp > 0) manaBar(x, by + 8, u)
+      }
+      // Bars dropped to the feet would sit behind the unit in front, so draw those last.
+      if (blocked && (!anim || anim.walk)) lateBars.push(bars)
+      else bars()
+    }
     if (u.enemy) {
       c.fillStyle = '#120f21'
       c.fillRect(x - 36, by + 7, 72, 6)
@@ -4527,6 +4580,39 @@ const View = (() => {
         objects.push([coord(p)[1] + 18, () => floorRune(p, true)])
       if (o) objects.push([coord(p)[1], () => prop(p, o)])
     }
+    // Drawn in depth order, just in front of any rune on the same tile.
+    if (!model.s.deploying) {
+      for (const { unit, p, free } of G.fallen(model.s)) {
+        const [x, y] = coord(p)
+        if (free) objects.push([y + 19, () => spectre(unit, x, y, 'grayscale(1) brightness(1.6)', 0.6)])
+      }
+      // A thread of light ties each calling crystal to the foe it is bringing.
+      for (const { rift } of model.s.spawn || []) {
+        const foe = G.reinforcements(model.s).filter((u) => u.riftborn).sort((a, b) => G.dist(a.p, rift) - G.dist(b.p, rift))[0]
+        if (!foe || G.obj(model.s, rift)?.kind !== 4) continue
+        const [ax, ay] = coord(rift), [bx, by] = coord(foe.p)
+        objects.push([Math.max(ay, by) + 1, () => {
+          c.save()
+          c.setLineDash([7, 8])
+          c.lineDashOffset = reducedMotion.matches ? 0 : -now / 45
+          poly([[ax, ay - 34], [(ax + bx) / 2, Math.min(ay, by) - 62], [bx, by - 8]], null, '#e7a6ff', 4, false)
+          c.restore()
+          glow(ax, ay - 40, 74, '#d04bff', 0.45 + (reducedMotion.matches ? 0 : 0.25 * Math.sin(now / 220)))
+        }])
+      }
+      for (const u of G.reinforcements(model.s)) {
+        const [x, y] = coord(u.p)
+        objects.push([y + 19, () => {
+          const beam = c.createLinearGradient(0, y - 190, 0, y)
+          beam.addColorStop(0, '#b04bff00')
+          beam.addColorStop(1, '#b85cff90')
+          c.fillStyle = beam
+          c.fillRect(x - 34, y - 190, 68, 190)
+          ellipse(x, y + 1, 44, 16, '#7a1fd055', '#f0c8ff', 3)
+          spectre(u, x, y, 'brightness(1.25)', 0.78)
+        }])
+      }
+    }
     // The colossus stands among the units, behind its caster and its tile.
     if (anim?.a === 49)
       objects.push([Math.min(coord(anim.target)[1], coord(anim.from)[1]) - 1, () => setPiece.colossus(anim)])
@@ -4600,6 +4686,7 @@ const View = (() => {
       }
       c.restore()
     }
+    for (const bars of lateBars.splice(0)) bars()
     if (risingTide) tidalWave(anim)
     if (isolate || risingTide) drawUnit(model.s.units[anim.id])
     if (model.s.deploying) {
@@ -4654,7 +4741,17 @@ const View = (() => {
       }
     if (!model.s.deploying) {
       for (const p of model.s.cracks || []) label('⚠ 45', ...coord(p), '#ffd08a', 17)
-      for (const p of G.incoming(model.s)) label(L('Next turn', 'มาเทิร์นหน้า'), coord(p)[0], coord(p)[1] + 6, '#ecc8ff', 15)
+      for (const u of G.reinforcements(model.s))
+        label('⚠ ' + L('Next turn', 'มาเทิร์นหน้า'), coord(u.p)[0], coord(u.p)[1] + 30, '#f3d6ff', 18)
+      const rows = {}
+      for (const v of G.fallen(model.s)) {
+        const [x, y] = coord(v.p), row = (rows[v.p] = (rows[v.p] ?? -1) + 1)
+        const rising = v.free && edenReach().includes(v.p)
+        label(
+          '✚ ' + tr(v.unit.name) + ' · ' + (rising ? L('will rise', 'จะฟื้น') : v.free ? L('fell here', 'ล้มที่นี่') : L('tile blocked', 'มีสิ่งกีดขวาง')),
+          x, y + 30 + row * 20, rising ? '#a8ffb8' : v.free ? '#dff6ff' : '#ffb9a0', 17,
+        )
+      }
     }
     if (!model.busy && model.intents) {
       const focused = model.intents.find(v => v.id === model.focus)
@@ -4943,7 +5040,9 @@ const View = (() => {
   const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
     const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
-    const cast = [...party.map((k) => ({ k })), ...foes]
+    // Rift crystals can call either basic foe.
+    const called = G.maps[level].objective === 'crystals' ? [{ k: 3 }, { k: 4 }] : []
+    const cast = [...party.map((k) => ({ k })), ...foes, ...called]
     if (party.includes(12)) cast.push({ k: 13 })
     for (const { k, job } of cast) {
       if (G.raiders[job]) list.add('raiders')

@@ -71,8 +71,9 @@ const Heroes = (() => {
   }
   const data = () => read(key) || {}
   function budget() {
-    return 4 + G.maps.filter((_, i) => read(key + '.clear.' + i) === true).length
+    return 4 + 2 * clears()
   }
+  const clears = () => G.maps.filter((_, i) => read(key + '.clear.' + i) === true).length
   const starKey = 'aetherfall.stars.'
   const starMask = (level) => read(starKey + level) & 7
   const starCount = (mask) => [1, 2, 4].filter((n) => mask & n).length
@@ -82,7 +83,22 @@ const Heroes = (() => {
     const best = starMask(level) | mask
     if (best !== starMask(level)) store(starKey + level, best)
   }
-  const stoneBudget = () => 6 + 3 * (budget() - 4) + starTotal()
+  // Later wins in a cleared chapter still pay one stone, up to three times.
+  const againKey = (level) => key + '.again.' + level
+  const again = (level) => Math.max(0, Math.min(3, Number(read(againKey(level))) || 0))
+  const stoneBudget = () => 6 + 3 * clears() + starTotal() + G.maps.reduce((sum, _, i) => sum + again(i), 0)
+  // Pay out a victory and report exactly what every hero gained.
+  function reward(level, mask) {
+    const before = [budget(), stoneBudget()]
+    if (!award(level) && again(level) < 3) store(againKey(level), again(level) + 1)
+    addStars(level, mask)
+    return { points: budget() - before[0], stones: stoneBudget() - before[1] }
+  }
+  const spare = () =>
+    G.heroes.some((k) => {
+      const b = get(k)
+      return clears() && (budget() > total(b) || stoneBudget() > spent(b))
+    })
   const spent = b => b.forge.reduce((sum, n) => sum + n, 0)
   const total = (b) => b.ranks.reduce((a, n) => a + n, 0)
   function get(k) {
@@ -154,6 +170,7 @@ const Heroes = (() => {
     }).join('') + '</div>'
   }
   function render(root, k, refresh) {
+    const from = /^[1-6]$/.test(query.get('from')) ? query.get('from') : ''
     cancelAnimationFrame(frame)
     const b = get(k),
       v = values(k, b),
@@ -191,7 +208,7 @@ const Heroes = (() => {
     root.insertAdjacentHTML(
       'beforeend',
       `<section class="hall">
- <button id="homeBack">‹ ${L('Home', 'หน้าหลัก')}</button>
+ <button id="homeBack">‹ ${from ? L('Back to battle', 'กลับไปด่าน') : L('Home', 'หน้าหลัก')}</button>
  <h1>${L('Heroes', 'ฮีโร่')}</h1>
  <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span></button>`).join('')}</div>
  <div class="build">
@@ -212,10 +229,10 @@ const Heroes = (() => {
  ${stats.map(([id, en, th, n], i) => (i >= 5) !== advanced || (!canTrain(id) && !b.ranks[i]) ? '' : `<div class="rank"><span>${L(en, th)} <small>+${n}${i >= 9 ? '%' : ''}</small></span><strong>${id === 'power' ? '+' : ''}${combat[id] ?? v[id]}${i >= 9 ? '%' : ''}</strong><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b>${b.ranks[i]}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= 4 ? 'disabled' : ''}>+</button></div>`).join('')}
  <button id="refund" ${total(b) ? '' : 'disabled'}>${L('Refund points', 'คืนแต้มทั้งหมด')}</button>
  </div></div>
- <p class="hallNote">${L('Autosaved · Applies at deployment · First clear grants each hero 1 point and 3 stones · Each star adds 1 stone', 'บันทึกอัตโนมัติ · มีผลเมื่อจัดทีมลงสนาม · ชนะครั้งแรกในแต่ละด่าน ฮีโร่ทุกคนได้ 1 แต้มและหิน 3 ก้อน · ดาวดวงละ 1 ก้อน')}</p>
+ <p class="hallNote">${L('Autosaved · Applies at deployment · First clear grants each hero 2 points and 3 stones · Each star adds 1 stone · Up to 3 later wins add 1 stone each', 'บันทึกอัตโนมัติ · มีผลเมื่อจัดทีมลงสนาม · ชนะครั้งแรกในแต่ละด่าน ฮีโร่ทุกคนได้ 2 แต้มและหิน 3 ก้อน · ดาวดวงละ 1 ก้อน · ชนะซ้ำได้ครั้งละ 1 ก้อน สูงสุด 3 ครั้งต่อด่าน')}</p>
  </section>`,
     )
-    $('homeBack').onclick = () => (location.hash = 'home')
+    $('homeBack').onclick = () => (from ? (location.href = 'index.html?play=' + from) : (location.hash = 'home'))
     for (const el of root.querySelectorAll('[data-hero]'))
       el.onclick = () => (location.hash = 'hero-' + el.dataset.hero)
     function commit() {
@@ -288,5 +305,5 @@ const Heroes = (() => {
       .filter(Boolean)
       .join(' · ')
   }
-  return { addStars, starMask, starTotal, render, apply, award, equipment, labSword, statGrid }
+  return { starMask, starTotal, render, apply, reward, spare, equipment, labSword, statGrid }
 })()

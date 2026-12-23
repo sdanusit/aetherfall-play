@@ -330,6 +330,19 @@ const AudioScene = (() => {
     } else if (k === 'step') {
       sweep(520, 120, 0.13, 0.25)
       tone(112, 0.14, 0.11, 'triangle', 0, 49)
+    } else if (k === 'alarm') {
+      // Two low horn calls.
+      for (const at of [0, 0.34]) {
+        tone(hz(50), 0.3, 0.16, 'sawtooth', at, hz(50), 0.03)
+        tone(hz(57), 0.3, 0.12, 'triangle', at, hz(57), 0.03)
+      }
+    } else if (k === 'confirm') {
+      // A crisp click, then two rising bell notes: brighter and longer than a plain tap.
+      sweep(3600, 1500, 0.05, 0.3, 0, 0, 0.002, 2)
+      tone(196, 0.13, 0.17, 'triangle', 0, 98, 0.002)
+      tone(hz(74), 0.2, 0.15, 'triangle', 0.012, hz(74), 0.003)
+      tone(hz(81), 0.42, 0.15, 'triangle', 0.085, hz(81), 0.003)
+      tone(hz(93), 0.3, 0.04, 'sine', 0.085, hz(93), 0.003)
     } else if (k === 'tap') {
       tone(650, 0.18, 0.065)
       tone(970, 0.21, 0.03, 'sine', 0.045)

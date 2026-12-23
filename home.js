@@ -29,6 +29,7 @@ function homeScreen() {
     const homeButton = (id, title, detail) =>
       `<button id="${id}"><span>${title}</span><small>${detail}</small></button>`
     const hero = /^#hero-(\d+)$/.exec(location.hash)
+    const players = location.hash === '#players'
     const hall = hero && Game.heroes.includes(Number(hero[1]))
     root.innerHTML =
       '<div class="homeSky"></div><div class="homeTools"><button id="homeMusic">' +
@@ -36,7 +37,7 @@ function homeScreen() {
       '</button><button id="homeLang">' +
       L('ไทย', 'EN') +
       '</button></div>' +
-      (hall
+      (hall || players
         ? ''
         : campaign
           ? Story.render(selected, slots, status)
@@ -44,17 +45,19 @@ function homeScreen() {
             crest +
             '<h1>Aetherfall</h1><div class="skyTitle">' +
             L('The Stolen Sky', 'ท้องฟ้าที่ถูกขโมย') +
-            '</div><div class="homeLinks">' +
+            '</div>' +
+            Profiles.chip() +
+            '<div class="homeLinks">' +
             (latest ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1])) : '') +
             homeButton('campaignGame', L('Campaign', 'แคมเปญ'), L('Choose a chapter', 'เลือกด่านที่ต้องการเล่น')) +
-            homeButton('heroGame', L('Heroes', 'ฮีโร่'), L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
+            homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare() ? L('✦ Rewards ready to spend', '✦ มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
             homeButton(
               'practiceGame',
               L('Practice', 'สนามทดลอง'),
               L('Unlimited MP · No cooldowns', 'มานาไม่จำกัด · ไม่มีคูลดาวน์'),
             ) +
             '</div></section>')
-    if (!hall && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!hall && !players && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const sky = root.querySelector('.homeSky')
       // Seed the field consistently across language switches.
       for (let i = 0; i < 46; i++) {
@@ -73,7 +76,9 @@ function homeScreen() {
       location.href = 'index.html?play=' + n
     }
     if (hall) return Heroes.render(root, Number(hero[1]), render)
+    if (players) return Profiles.render(root, render)
     if (!campaign) {
+      $('player').onclick = () => (location.hash = 'players')
       $('heroGame').onclick = () => (location.hash = 'hero-0')
       $('campaignGame').onclick = () => {
         location.hash = 'campaign'
@@ -117,8 +122,12 @@ function homeScreen() {
     if (e.persisted) render()
   })
   window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return
     if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) $('homeLang').click()
-    if (e.key === 'Escape' && (campaign || location.hash.startsWith('#hero-'))) location.hash = 'home'
+    if (e.key === 'Escape' && (campaign || location.hash === '#players' || location.hash.startsWith('#hero-'))) location.hash = 'home'
   })
+  // With several players, ask who is here once per visit.
+  if (!location.hash && Profiles.list().length > 1 && !sessionStorage.getItem('aetherfall.asked')) location.hash = 'players'
+  sessionStorage.setItem('aetherfall.asked', '1')
   render()
 }
