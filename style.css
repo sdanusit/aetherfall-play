@@ -2395,7 +2395,12 @@ html:lang(th) .skyTitle {
 .spectacle #saveGame{opacity:0;pointer-events:none}
 .prizes{margin:14px auto 4px;padding:12px 18px;border:1px solid #cfa65a;border-radius:8px;background:#2a1d0a88;display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center;align-items:baseline}
 .prizes strong{width:100%;color:#ffe2a0}
-.prize b{color:#fff3c4;font-size:1.45em;margin-right:.35em}
+.prize{display:flex;align-items:center;gap:.4em}
+.prize b{color:#fff3c4;font-size:1.45em}
+.prize img{width:80px;height:80px;object-fit:contain;filter:drop-shadow(0 0 9px #ffd98a77)}
+.homeLinks small img{width:1.7em;height:1.7em;margin:-.4em .1em -.4em 0;vertical-align:middle}
+.purse{display:inline-flex;align-items:center;gap:.3em}
+.purse img{width:2.5em;height:2.5em;margin:-.55em 0;object-fit:contain;filter:drop-shadow(0 0 5px #ffe09c66)}
 #player{display:flex;align-items:center;gap:.8em;width:min(39vw,74vh);margin-top:2.4vh;padding:.45em 1em;border:1px solid #d8b062aa;border-radius:.6em;background:#07162ce6;color:var(--cream);text-align:left;font-size:.95em}
 #player:is(:hover,:focus-visible){border-color:#ffe6ad;background:#122a4d}
 #player img{width:2.9em;height:2.9em;object-fit:cover;object-position:50% 8%;border-radius:50%;background:#1b365c;flex:none}

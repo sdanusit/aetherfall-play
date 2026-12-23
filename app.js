@@ -1948,11 +1948,11 @@ function starList(level, mask) {
   ].map((text, i) => '<li class="' + (mask & (1 << i) ? 'won' : '') + '">' + (mask & (1 << i) ? '★ ' : '☆ ') + text + '</li>').join('') + '</ul>'
 }
 function rewardBox({ points, stones }) {
-  const item = (icon, n, name) => (n ? '<span class="prize"><b>' + icon + ' +' + n + '</b>' + name + '</span>' : '')
+  const item = (icon, n, name) => (n ? '<span class="prize"><img src="art/' + icon + '.webp" alt=""><b>+' + n + '</b>' + name + '</span>' : '')
   return (
     '<div class="prizes"><strong>' + L('Rewards for every hero', 'รางวัลสำหรับฮีโร่ทุกคน') + '</strong>' +
     (points || stones
-      ? item('✦', points, L('status points', 'แต้มสเตตัส')) + item('◆', stones, L('enhance stones', 'หินตีบวก'))
+      ? item('point', points, L('status points', 'แต้มสเตตัส')) + item('stone', stones, L('enhance stones', 'หินตีบวก'))
       : '<span class="prize">' + L('All rewards here are collected', 'รับรางวัลของด่านนี้ครบแล้ว') + '</span>') +
     '</div>'
   )

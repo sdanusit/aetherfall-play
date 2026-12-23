@@ -216,7 +216,7 @@ const Heroes = (() => {
  <div class="kit"><h3>${L('Equipment', 'อุปกรณ์')}</h3>
  ${gear('weapon', L('Weapon', 'อาวุธ'), weapons(k))}
  <div class="forge" style="--aura:${WeaponLight.tint(level) || '#a2afc3'}">
- <div><strong>+${level} · ${aura}</strong><span>◆ ${stones} / ${stoneBudget()}</span></div>
+ <div><strong>+${level} · ${aura}</strong><span class="purse"><img src="art/stone.webp" alt="${L('Enhance stones','หินตีบวก')}">${stones} / ${stoneBudget()}</span></div>
  <div class="forgeTrack">${Array.from({length:15},(_,i)=>`<i style="background:${i < level ? WeaponLight.tint(i+1) || '#b8c6da' : '#21354a'}"></i>`).join('')}</div>
  <small>${L('1 stone · Direct damage +1 · Always succeeds','หิน 1 ก้อน · โจมตีตรง +1 · สำเร็จเสมอ')}</small>
  <div><button id="unforge" ${level ? '' : 'disabled'}>${L('Refund all','คืนหิน')} ${level}</button>
@@ -224,7 +224,7 @@ const Heroes = (() => {
  </div>
  ${gear('outfit', L('Armor', 'ชุดเกราะ'), armor)}
  <p>${k === 0 && b.weapon ? L('Sword effect on first hit each battle.', 'พลังดาบทำงานเมื่อโจมตีโดนครั้งแรกของแต่ละด่าน') : L('Armor blocks physical damage. Magic bypasses it.', 'เกราะลดดาเมจกายภาพ เวททะลุเกราะ')}</p></div>
- <div class="growth"><h3>${L('Attributes', 'ค่าสถานะ')} <b>✦ ${free} / ${budget()}</b></h3>
+ <div class="growth"><h3>${L('Attributes', 'ค่าสถานะ')} <b class="purse"><img src="art/point.webp" alt="${L('Status points','แต้มสเตตัส')}">${free} / ${budget()}</b></h3>
  <div class="statTabs"><button id="coreStats" aria-pressed="${!advanced}">${L('Core','พื้นฐาน')}</button><button id="battleStats" aria-pressed="${advanced}">${L('Combat','การต่อสู้')}</button></div>
  ${stats.map(([id, en, th, n], i) => (i >= 5) !== advanced || (!canTrain(id) && !b.ranks[i]) ? '' : `<div class="rank"><span>${L(en, th)} <small>+${n}${i >= 9 ? '%' : ''}</small></span><strong>${id === 'power' ? '+' : ''}${combat[id] ?? v[id]}${i >= 9 ? '%' : ''}</strong><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b>${b.ranks[i]}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= 4 ? 'disabled' : ''}>+</button></div>`).join('')}
  <button id="refund" ${total(b) ? '' : 'disabled'}>${L('Refund points', 'คืนแต้มทั้งหมด')}</button>

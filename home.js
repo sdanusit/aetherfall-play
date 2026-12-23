@@ -50,7 +50,7 @@ function homeScreen() {
             '<div class="homeLinks">' +
             (latest ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1])) : '') +
             homeButton('campaignGame', L('Campaign', 'แคมเปญ'), L('Choose a chapter', 'เลือกด่านที่ต้องการเล่น')) +
-            homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare() ? L('✦ Rewards ready to spend', '✦ มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
+            homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare() ? '<img src="art/point.webp" alt=""><img src="art/stone.webp" alt=""> ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
             homeButton(
               'practiceGame',
               L('Practice', 'สนามทดลอง'),
