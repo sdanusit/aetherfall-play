@@ -707,8 +707,8 @@ function refresh() {
             : a === 0
               ? m.draft == null
                 ? L(
-                    'Inside outline to move · Tap empty ground outside to deselect',
-                    'แตะในกรอบเพื่อเดิน · แตะที่ว่างนอกกรอบเพื่อเลิกเลือก',
+                    'Tap a blue tile to move · Tap elsewhere to deselect',
+                    'แตะช่องสีฟ้าเพื่อเดิน · แตะที่ว่างเพื่อเลิกเลือก',
                   )
                 : u.acted
                   ? L('Click to reposition · Space to move', 'คลิกเปลี่ยนจุด · Space ยืนยันเดิน')

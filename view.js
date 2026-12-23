@@ -155,13 +155,14 @@ const View = (() => {
     const [sx, sy] = point(e)
     return [800 + (sx - 800 - panX) / zoom, 450 + (sy - 450 - panY) / zoom]
   }
-  const slotOffset = 10
+  // The number sits on the front corner of its tile, clear of the figure.
+  const slotOffset = 24
   function heroUnderPointer(x, y) {
     const heroes = G.alive(model.s, false)
     return (
       heroes.find((u) => {
         const [a, b] = coord(u.p)
-        return Math.hypot(x - a, y - b) < 17 || Math.hypot(x - a, y - b - slotOffset) < 14
+        return Math.hypot(x - a, y - b) < 17
       }) ||
       heroes
         .filter((u) => {
@@ -1639,27 +1640,54 @@ const View = (() => {
     [1, 0],
     [0, 1],
   ]
+  // Every reachable tile is tinted on its own surface, exactly where a tap selects it.
+  // The border follows the real height; parts hidden behind a hill are dashed.
+  function movementTint(s, legal) {
+    for (const p of legal) {
+      c.save()
+      topClip(p, ...coord(p))
+      poly(diamond(p, 0.9), s.board[p].h ? '#5fd0ff4d' : '#2fa8ff38', '#a9e6ff66', 1)
+      c.restore()
+    }
+  }
   function movementOutline(s, legal) {
     const tiles = new Set(legal)
     tiles.add(s.units[model.id].p)
-    c.save()
-    c.beginPath()
-    for (const p of tiles) {
-      // Project the entire perimeter onto the valley floor, even under hills.
-      const corners = edgeSteps.map(([x, y]) => project(p, x, y, 0))
+    const border = (p) => {
+      const corners = diamond(p)
+      c.beginPath()
       for (let i = 0; i < 4; i++) {
-        if (tiles.has(G.offset(p, ...edgeSteps[i]))) continue
+        const q = G.offset(p, ...edgeSteps[i])
+        if (tiles.has(q) && s.board[q].h === s.board[p].h) continue
         c.moveTo(...corners[i])
         c.lineTo(...corners[(i + 1) % 4])
       }
     }
+    c.save()
     c.lineCap = 'round'
-    c.strokeStyle = '#052b5299'
-    c.lineWidth = 4.6
-    c.stroke()
-    c.strokeStyle = '#4ecbff'
-    c.lineWidth = 2.6
-    c.stroke()
+    c.setLineDash([5, 7])
+    c.strokeStyle = '#a5e4ffb0'
+    c.lineWidth = 1.6
+    for (const p of tiles) {
+      // A reachable hill in front already shows its own tile, so dashes there would only add noise.
+      const front = [[1, 0], [0, 1], [1, 1]].map((d) => G.offset(p, ...d))
+      if (front.some((q) => tiles.has(q) && s.board[q].h > s.board[p].h)) continue
+      border(p)
+      c.stroke()
+    }
+    c.setLineDash([])
+    for (const p of tiles) {
+      c.save()
+      topClip(p, ...coord(p))
+      border(p)
+      c.strokeStyle = '#052b5299'
+      c.lineWidth = 4.6
+      c.stroke()
+      c.strokeStyle = '#4ecbff'
+      c.lineWidth = 2.6
+      c.stroke()
+      c.restore()
+    }
     c.restore()
   }
   function overlay() {
@@ -1718,11 +1746,34 @@ const View = (() => {
         poly([[x + a, y + b], [x + d, y + e]], null, '#1c0a05', 4, false)
       c.restore()
     }
+    // Open starting tiles carry a faint summoning circle etched into the ground.
+    if (s.deploying)
+      for (const p of model.legal) {
+        if (G.at(s, p)) continue
+        const [x, y] = coord(p),
+          beat = reducedMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 520 + p)
+        glow(x, y, 46, '#ffd98a', 0.16 + 0.12 * beat)
+        c.save()
+        topClip(p, x, y)
+        c.globalAlpha = 0.62 + 0.3 * beat
+        c.translate(x, y)
+        c.scale(1, 0.5)
+        ellipse(0, 0, 37, 37, '#0a1c3440', '#f3d694', 2)
+        ellipse(0, 0, 30, 30, null, '#a9e6ee', 1.2)
+        const star = (turn) => [0, 1, 2].map((i) => {
+          const a = turn + (i * tau) / 3
+          return [30 * Math.cos(a), 30 * Math.sin(a)]
+        })
+        poly(star(pi / 2), null, '#f3d694', 1.4)
+        poly(star(-pi / 2), null, '#f3d694', 1.4)
+        ellipse(0, 0, 9, 9, null, '#a9e6ee', 1.4)
+        c.restore()
+      }
     for (const { unit, p, free } of s.deploying ? [] : G.fallen(s)) {
       const [x, y] = coord(p),
         col = free && edenReach().includes(p) ? '#7dffa0' : free ? '#bdeeff' : '#ff9a7a'
-      glow(x, y, 52, col, 0.3)
-      ellipse(x, y + 1, 40, 15, '#0a182c66', col, 2)
+      glow(x, y, 28, col, 0.25)
+      ellipse(x, y + 1, 20, 8, '#0a182c55', col, 1.4)
     }
     for (const u of s.deploying ? [] : G.reinforcements(s)) {
       const [x, y] = coord(u.p), p = u.p,
@@ -1759,36 +1810,34 @@ const View = (() => {
         glow(x + rand(i + p) * 65 - 32, y - v * 100, 5, '#fffabc', Math.sin(v * pi))
       }
     if (o.hp < o.max || k === 4 || hover === p)
-      health(x, y - size - 1, o.hp / o.max, k === 4 ? '#ed75ff' : '#ffdd87', 58)
+      health(x, y - size - 1, o.hp / o.max, k === 4 ? '#ed75ff' : '#ffdd87')
   }
-  function health(x, y, f, color, len = 69) {
+  function health(x, y, f, color, len = 44) {
     const x0 = x - len / 2
     c.fillStyle = '#0a1020'
-    c.fillRect(x0 - 2, y - 2, len + 4, 10)
+    c.fillRect(x0 - 1.5, y - 1.5, len + 3, 7)
     c.fillStyle = color
-    c.fillRect(x0, y, len * f, 6)
+    c.fillRect(x0, y, len * f, 4)
     c.fillStyle = '#ffffff80'
-    c.fillRect(x0, y, len * f, 1.8)
+    c.fillRect(x0, y, len * f, 1.2)
     c.fillStyle = '#05132991'
-    for (let j = 1; j < 4; j++) c.fillRect(x0 + (len * j) / 4, y, 1, 6)
+    for (let j = 1; j < 4; j++) c.fillRect(x0 + (len * j) / 4, y, 1, 4)
   }
   // At 40% or less, the point where the game starts guiding heroes to a mana rune, the bar pulses.
-  function manaBar(x, y, u, len = 69) {
+  function manaBar(x, y, u, len = 44) {
     const x0 = x - len / 2,
       f = model.s.practice ? 1 : u.mp / u.maxMp,
       low = f <= 0.4,
       pulse = low ? (reducedMotion.matches ? 1 : 0.5 + 0.5 * Math.sin(now / 210)) : 0
     c.fillStyle = '#0a1020'
-    c.fillRect(x0 - 2, y - 1, len + 4, 8)
+    c.fillRect(x0 - 1.5, y, len + 3, 5)
     if (low) {
       c.strokeStyle = 'rgba(255,196,92,' + (0.35 + 0.65 * pulse) + ')'
-      c.lineWidth = 2
-      c.strokeRect(x0 - 2, y - 1, len + 4, 8)
+      c.lineWidth = 1.6
+      c.strokeRect(x0 - 1.5, y, len + 3, 5)
     }
-    c.fillStyle = '#4c6bff'
-    c.fillRect(x0, y, len * f, 5)
-    c.fillStyle = '#ffffff66'
-    c.fillRect(x0, y, len * f, 1.5)
+    c.fillStyle = '#5b7bff'
+    c.fillRect(x0, y + 0.8, len * f, 3.2)
   }
   // A single timeline drives poses, world motion, audio cues, and combat resolution.
   let clock = 0,
@@ -3477,11 +3526,11 @@ const View = (() => {
   }
   const lateBars = []
   // A see-through figure for someone who is not on the board: a fallen ally or a coming foe.
-  function spectre(u, x, y, filter, alpha) {
+  function spectre(u, x, y, filter, alpha, scale = 1) {
     c.save()
     c.globalAlpha = alpha
     c.filter = filter
-    drawActor(u, x, y + 10, sizes[u.k])
+    drawActor(u, x, y + 10 * scale, sizes[u.k] * scale)
     c.restore()
   }
   // Tiles inside the revive circle currently being aimed.
@@ -3572,89 +3621,39 @@ const View = (() => {
     if (u.bound && !u.frost && !u.briar) circle(x, y - 8, 45, '#b5ff67')
     // Briefly put the sprites in front of combat UI for a readable silhouette.
     if (anim && !anim.walk && (u.id === anim.id || u.p === anim.target)) return
-    let by = y - size - 10 - lift
-    const blocked = model.s.units.some((t) => {
-      if (!t.hp || t === u) return false
-      const [a, b] = unitPoint(t)
-      return Math.abs(a - x) < 77 && b < y && by >= b - sizes[t.k] + 4 && by <= b + 6
-    })
     if (model.s.deploying && !u.enemy) return
-    if (blocked) by = y + 17
-    if (u.enemy) health(x, by, u.hp / u.max, color)
-    else {
-      // Green over blue, like the hero panel and the life and mana runes.
-      const bars = () => {
-        health(x, by, u.hp / u.max, '#4fdc9c')
-        if (u.maxMp > 0) manaBar(x, by + 8, u)
+    const by = y - size - 8 - lift
+    const overhead = () => {
+      // Green over blue for heroes, like the hero panel and the life and mana runes.
+      health(x, by, u.hp / u.max, u.enemy ? color : '#4fdc9c')
+      if (!u.enemy && u.maxMp > 0) manaBar(x, by + 5, u)
+      if (u.enemy) {
+        c.fillStyle = '#120f21'
+        c.fillRect(x - 23.5, by + 5, 47, 4)
+        c.fillStyle = u.broken ? '#fffbc8' : '#ffb444'
+        c.fillRect(x - 22, by + 5.5, (44 * u.strain) / u.limit, 2.5)
+        const tag = u.k === 5 ? ['','Ⅰ','Ⅱ','Ⅲ'][G.phase(u)] : u.job === 'sniper' ? '◎' : u.job === 'reaver' ? '⚔' : ''
+        if (tag) label(tag, x + 33, by + 8, '#ffe09c', 15)
+        if (u.broken) label('BREAK', x, by + 25, '#ffda75', 15)
       }
-      // Bars dropped to the feet would sit behind the unit in front, so draw those last.
-      if (blocked && (!anim || anim.walk)) lateBars.push(bars)
-      else bars()
+      const gem = (r) => [[x - 28, by + 3 - r], [x - 28 + r, by + 3], [x - 28, by + 3 + r], [x - 28 - r, by + 3]]
+      poly(gem(5.5), '#0b172b', active ? '#ffe89b' : color, 1.3)
+      poly(gem(2.6), active ? '#ffd76b' : color)
+      const statusOffset = u.briar || u.frost || u.bound || u.guard ? 23 : 0
+      if (covered) camouflage(x, by - 18 - statusOffset)
+      if (active) {
+        const yy = by - 10 - (covered ? 33 : 0) - statusOffset + Math.sin(now * 0.004) * 4
+        poly([[x - 11, yy - 9], [x, yy - 5], [x + 11, yy - 9], [x, yy + 3]], '#ffda61', '#714517', 2)
+        poly([[x - 8, yy - 8], [x, yy - 4], [x + 8, yy - 8]], null, '#fffacc', 1.6, false)
+      }
+      if (u.briar) label(L('Briar', 'หนามตรึง'), x, by - 7, '#ffbd88', 15)
+      else if (u.frost)
+        label(u.frost === 'freeze' ? L('❄ Frozen', '❄ แช่แข็ง') : L('❄ Bound', '❄ ตรึง'), x, by - 7, '#affaff', 15)
+      else if (u.bound || u.guard) label(u.bound ? 'Bound' : 'Guard', x, by - 7, '#d9ffdc', 15)
     }
-    if (u.enemy) {
-      c.fillStyle = '#120f21'
-      c.fillRect(x - 36, by + 7, 72, 6)
-      c.fillStyle = u.broken ? '#fffbc8' : '#ffb444'
-      c.fillRect(x - 34, by + 8, 68 * u.strain / u.limit, 3)
-      const tag = u.k === 5 ? ['','Ⅰ','Ⅱ','Ⅲ'][G.phase(u)] : u.job === 'sniper' ? '◎' : u.job === 'reaver' ? '⚔' : ''
-      if (tag) label(tag, x + 47, by + 9, '#ffe09c', 18)
-      if (u.broken) label('BREAK', x, by + 30, '#ffda75', 16)
-    }
-    const bx = x - 41
-    poly(
-      [
-        [bx, by - 6],
-        [bx + 9, by + 3],
-        [bx, by + 12],
-        [bx - 9, by + 3],
-      ],
-      '#0b172b',
-      active ? '#ffe89b' : color,
-      1.6,
-    )
-    poly(
-      [
-        [bx, by - 2],
-        [bx + 4, by + 3],
-        [bx, by + 8],
-        [bx - 4, by + 3],
-      ],
-      active ? '#ffd76b' : color,
-    )
-    const statusOffset = u.frost || u.bound || u.guard ? 23 : 0
-    if (covered) {
-      if (blocked) camouflage(x + 50, by + 3, true)
-      else camouflage(x, by - 20 - statusOffset)
-    }
-    if (active && !blocked) {
-      const yy = by - 14 - (covered ? 33 : 0) - statusOffset + Math.sin(now * 0.004) * 4
-      poly(
-        [
-          [x - 14, yy - 12],
-          [x, yy - 7],
-          [x + 14, yy - 12],
-          [x, yy + 3],
-        ],
-        '#ffda61',
-        '#714517',
-        2,
-      )
-      poly(
-        [
-          [x - 11, yy - 11],
-          [x, yy - 6],
-          [x + 11, yy - 11],
-        ],
-        null,
-        '#fffacc',
-        2,
-        false,
-      )
-    }
-    if (u.briar) label(L('Briar', 'หนามตรึง'), x, by - 8, '#ffbd88', 16)
-    else if (u.frost)
-      label(u.frost === 'freeze' ? L('❄ Frozen', '❄ แช่แข็ง') : L('❄ Bound', '❄ ตรึง'), x, by - 8, '#affaff', 16)
-    else if (u.bound || u.guard) label(u.bound ? 'Bound' : 'Guard', x, by - 8, '#d9ffdc', 15)
+    // Always above the head. Drawn after every sprite, so nobody in front can hide it.
+    if (!anim || anim.walk) lateBars.push(overhead)
+    else overhead()
   }
   function ambient() {
     for (let i = 0; i < 70; i++) {
@@ -4536,6 +4535,7 @@ const View = (() => {
     c.drawImage(cache, -left / scale, -top / scale, innerWidth / scale, innerHeight / scale)
     overlay()
     const outlining = model.action === 0 && !model.s.deploying && !model.busy && model.legal.length > 0
+    if (outlining) movementTint(model.s, model.legal)
     for (const p of G.cells)
       if (model.s.board[p].rune) {
         floorRune(p)
@@ -4580,11 +4580,32 @@ const View = (() => {
         objects.push([coord(p)[1] + 18, () => floorRune(p, true)])
       if (o) objects.push([coord(p)[1], () => prop(p, o)])
     }
+    // A starting number goes behind any hero standing in front of it, but over runes and scenery.
+    if (model.s.deploying)
+      model.legal.forEach((p, i) => {
+        const [x, y] = coord(p),
+          occupied = G.at(model.s, p)
+        const behind = G.alive(model.s, false).some((u) => {
+          const [a, b] = coord(u.p)
+          return b > y + 5 && Math.abs(a - x) < 48 && y + slotOffset + 10 > b - sizes[u.k]
+        })
+        objects.push([behind ? y + 20 : 1e6, () => {
+          const color = occupied?.id === model.id ? '#ffdd81' : occupied ? '#cfe9f5' : '#e9cf94'
+          const cy = y + slotOffset
+          poly([[x, cy - 10], [x + 10, cy], [x, cy + 10], [x - 10, cy]], '#0b1a30e8', color, 1.3)
+          c.save()
+          c.font = '700 12px Cinzel, Georgia, serif'
+          c.textAlign = 'center'
+          c.fillStyle = color
+          c.fillText(String(i + 1), x, cy + 4.3)
+          c.restore()
+        }])
+      })
     // Drawn in depth order, just in front of any rune on the same tile.
     if (!model.s.deploying) {
       for (const { unit, p, free } of G.fallen(model.s)) {
         const [x, y] = coord(p)
-        if (free) objects.push([y + 19, () => spectre(unit, x, y, 'grayscale(1) brightness(1.6)', 0.6)])
+        if (free) objects.push([y + 19, () => spectre(unit, x, y, 'grayscale(1) brightness(1.6)', edenReach().includes(p) ? 0.85 : 0.5, 0.42)])
       }
       // A thread of light ties each calling crystal to the foe it is bringing.
       for (const { rift } of model.s.spawn || []) {
@@ -4690,20 +4711,8 @@ const View = (() => {
     if (risingTide) tidalWave(anim)
     if (isolate || risingTide) drawUnit(model.s.units[anim.id])
     if (model.s.deploying) {
-      model.legal.forEach((p, i) => {
-        const [x, y] = coord(p),
-          occupied = G.at(model.s, p),
-          selected = occupied?.id === model.id
-        if (heldHero?.active && heldHero.target === p) poly(diamond(p, 0.96), '#ffe38872', '#fff8be', 4)
-        const color = selected ? '#ffdd81' : occupied ? '#daf7ff' : '#8efff6'
-        const cy = y + (occupied ? slotOffset : 0)
-        if (!occupied) {
-          glow(x, y, 56, '#00eaff', 0.33 + 0.13 * Math.sin(now / 350))
-          poly(diamond(p, 0.86), '#0d4c77a8', color, 2)
-        }
-        ellipse(x, cy, 17, 16, '#071932f5', color, 2)
-        label(String(i + 1), x, cy + 6, color, 19)
-      })
+      if (heldHero?.active && model.legal.includes(heldHero.target))
+        poly(diamond(heldHero.target, 0.96), '#ffe38872', '#fff8be', 4)
     }
     if (heldHero?.active && model.s.deploying) {
       const { unit, x, y } = heldHero
@@ -4748,8 +4757,8 @@ const View = (() => {
         const [x, y] = coord(v.p), row = (rows[v.p] = (rows[v.p] ?? -1) + 1)
         const rising = v.free && edenReach().includes(v.p)
         label(
-          '✚ ' + tr(v.unit.name) + ' · ' + (rising ? L('will rise', 'จะฟื้น') : v.free ? L('fell here', 'ล้มที่นี่') : L('tile blocked', 'มีสิ่งกีดขวาง')),
-          x, y + 30 + row * 20, rising ? '#a8ffb8' : v.free ? '#dff6ff' : '#ffb9a0', 17,
+          '✚ ' + tr(v.unit.name) + (rising ? L(' · will rise', ' · จะฟื้น') : v.free ? '' : L(' · blocked', ' · ช่องไม่ว่าง')),
+          x, y + 22 + row * 15, rising ? '#a8ffb8' : v.free ? '#cfe4ee' : '#ffb9a0', rising ? 15 : 12,
         )
       }
     }
@@ -4876,7 +4885,8 @@ const View = (() => {
     if (model.s.deploying) {
       for (const p of model.legal) {
         const [a, b] = coord(p)
-        if (Math.hypot(x - a, y - b - (G.at(s, p) ? slotOffset : 0)) <= 18) return p
+        if (Math.hypot(x - a, y - b) <= 18) return p
+        if (Math.hypot(x - a, y - b - slotOffset) <= 11 && !heroUnderPointer(x, y)) return p
       }
       if (model.legal.includes(hit)) return hit
     }
