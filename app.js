@@ -2050,6 +2050,35 @@ function starList(level, mask) {
     questText(level),
   ].map((text, i) => '<li class="' + (mask & (1 << i) ? 'won' : '') + '">' + (mask & (1 << i) ? '★ ' : '☆ ') + text + '</li>').join('') + '</ul>'
 }
+// What each hero did in this battle. The best number in every column is lit.
+function battleReport(s) {
+  const report = G.report(s)
+  if (!report) return ''
+  const columns = [
+    ['dealt', L('Damage', 'ดาเมจ'), 1],
+    ['healed', L('Healing', 'ฮีล'), 1],
+    ['taken', L('Taken', 'รับดาเมจ'), 1],
+    ['kills', L('Defeats', 'ล้มศัตรู')],
+    ['best', L('Best hit', 'แรงสุด')],
+    ['crits', L('Criticals', 'คริติคอล')],
+    ['breaks', L('Breaks', 'ทำเสียหลัก')],
+  ]
+  const top = Object.fromEntries(columns.map(([key]) => [key, Math.max(...report.rows.map((row) => row[key]))]))
+  const cell = (row, [key, , bar]) => {
+    const n = row[key]
+    return '<td class="' + key + (n && n === top[key] ? ' top' : n ? '' : ' none') + '"><b>' + (n || '–') + '</b>' +
+      (bar ? '<i style="--fill:' + (top[key] ? Math.round((n / top[key]) * 100) : 0) + '%"></i>' : '') + '</td>'
+  }
+  return '<table class="report"><thead><tr><th>' + L('Battle report', 'สรุปการต่อสู้') + '</th>' +
+    columns.map(([, name]) => '<th>' + name + '</th>').join('') + '</tr></thead><tbody>' +
+    report.rows.map((row) =>
+      '<tr class="' + (row.fallen ? 'fallen' : '') + (row.id === report.mvp ? ' mvp' : '') + '"><th>' + Story.portrait(row.k, null) +
+      '<span>' + tr(G.cast[row.k][0]) +
+      (row.id === report.mvp ? '<em>★ MVP</em>' : row.fallen ? '<em>' + L('Fallen', 'ล้มลง') + '</em>' : '') + '</span></th>' +
+      columns.map((column) => cell(row, column)).join('') + '</tr>').join('') +
+    '</tbody></table>' +
+    (report.wild ? '<div class="wild">' + L('Fire, traps and seals dealt another ', 'ไฟ กับดัก และตราเวทในสนามทำดาเมจใส่ศัตรูอีก ') + report.wild + L(' damage', '') + '</div>' : '')
+}
 function rewardBox({ points, stones }) {
   const item = (icon, n, name) => (n ? '<span class="prize"><img src="art/' + icon + '.webp" alt=""><b>+' + n + '</b>' + name + '</span>' : '')
   return (
@@ -2112,6 +2141,7 @@ function towerResult(silent) {
     won ? L('Floor ' + floor + ' cleared', 'ผ่านชั้น ' + floor) : L('The climb ends on floor ' + floor, 'หยุดที่ชั้น ' + floor),
     tr(map().name) + ' · ' + s.turn + L(' turns · Best floor ', ' เทิร์น · สถิติชั้น ') + Heroes.towerBest() +
       (won && s.record ? L(' · New record!', ' · สถิติใหม่!') : '') +
+      battleReport(s) +
       (won && s.reward?.stones ? rewardBox(s.reward) : '') +
       '<br><br>' +
       (won
@@ -2200,8 +2230,8 @@ async function finish(silent = false) {
         ? L('Victory', 'ชัยชนะ')
         : L('The sky falls', 'ฟ้าถล่ม'),
     summary +
-      (won ? starList(s.level, earned) : '') +
-      (reward ? rewardBox(reward) : '') +
+      battleReport(s) +
+      (won ? '<div class="spoils">' + starList(s.level, earned) + (reward ? rewardBox(reward) : '') + '</div>' : '') +
       (won && s.level === 11
         ? L('<br><br>The throne of ice drips once, then again. By morning there is mud on the road, and everyone is delighted about it.', '<br><br>บัลลังก์น้ำแข็งหยดลงหนึ่งครั้ง แล้วก็อีกครั้ง พอเช้ามาถนนก็เต็มไปด้วยโคลน และทุกคนดีใจกับโคลนนั้น')
         : '') +

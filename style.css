@@ -2598,3 +2598,40 @@ html:lang(th) .skyTitle {
 .statuses img{width:26px;height:26px;flex:none}
 .statuses b{color:#ffe7ae}
 @media (orientation:landscape) and (max-height:460px){.acts button{min-height:34px;padding:.15em .7em;font-size:1.35vw}}
+
+/* Battle report on the result screen: one row per hero, bars share each column's scale. */
+#dialog:has(.report) {width:1120px;max-height:850px;padding:24px 42px 30px}
+#dialog:has(.report) p {margin-block:.3em}
+.report {width:100%;margin:14px 0 6px;border-collapse:collapse;font-size:20px;color:#dbe6f2}
+.report thead th {padding:0 8px 8px;font:400 17px Lato,Thonburi,sans-serif;color:#9fb6cf;border-bottom:1px solid #d5a65766}
+.report thead th:first-child {text-align:left;font:700 21px var(--serif);color:#ffe2a0}
+.report tbody th {display:flex;align-items:center;gap:12px;padding:6px 8px;text-align:left;font:700 20px/1.15 var(--serif);color:#fff1cb}
+.report tbody tr {border-bottom:1px solid #ffffff14}
+.report .mvp {background:linear-gradient(90deg,#d79b3340,#d79b330d 70%,transparent)}
+.report tbody th>:first-child {flex:none;width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px #b98d47}
+.report .mvp th>:first-child {box-shadow:0 0 0 2px #ffdf8a,0 0 14px #ffc34d99}
+.report .fallen th>:first-child {filter:grayscale(1) brightness(.7)}
+.report em {display:block;font:700 15px Lato,Thonburi,sans-serif;color:#ffcf5e}
+.report .fallen em {color:#ff9c8c}
+.report .mvp em {color:#ffcf5e}
+.report td {padding:4px 8px;text-align:center;min-width:74px}
+.report td b {display:block;font:700 22px/1.2 Lato,Thonburi,sans-serif;color:#dbe6f2}
+.report .none b {color:#5d7189}
+.report .top b {color:#ffe08a}
+.report td i {display:block;width:118px;height:6px;margin:3px auto 0;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--fill),#ffffff14 var(--fill))}
+.report .dealt {--ink:#ff8a4f} .report .healed {--ink:#4fe0a0} .report .taken {--ink:#6fa8ff}
+#dialog .wild {font-size:17px;color:#9fb6cf}
+.spoils {display:flex;align-items:center;justify-content:center;gap:34px;margin-top:10px}
+.spoils .starList {margin:0;white-space:nowrap}
+.spoils .prizes {flex:1;margin:0}
+.spoils .prize img {width:58px;height:58px}
+#dialog:has(.report) #choices:not(.row) {display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+#dialog:has(.report) .choice {margin:0;width:auto}
+:is(.spoils,.wild,.report,#dialog:has(.report) .prizes)+br,:is(.spoils,.wild,.report,#dialog:has(.report) .prizes)+br+br {display:none}
+#dialog:has(.report) .spoils,#dialog:has(.report) .prizes {margin-bottom:12px}
+@media(max-height:460px),(max-width:560px){
+  #dialog:has(.report){width:1330px;max-height:880px}
+  .report thead th{font-size:25px}.report thead th:first-child,.report tbody th{font-size:29px}
+  .report td b{font-size:32px}.report em{font-size:22px}#dialog .wild{font-size:24px}
+  .report tbody th>:first-child{width:62px;height:62px}.report td i{height:8px}
+}

@@ -222,9 +222,9 @@ const Game = (() => {
         gain(u, amount)
         if (amount) fx.push({ p: u.p, num: '+' + amount, kind: 'guard', id: u.id, name: u.name })
       }
-      if (u.k === 7) for (const v of alive(s, false)) if (dist(u.p, v.p) <= 1) heal(s, v, 8, fx)
+      if (u.k === 7) for (const v of alive(s, false)) if (dist(u.p, v.p) <= 1) credited(u, () => heal(s, v, 8, fx))
       if (u.k === 12 && (beside(s, u.p, 'brush') || alive(s, false).some((v) => v.k === 13 && v.owner === u.id)))
-        heal(s, u, 10, fx)
+        credited(u, () => heal(s, u, 10, fx))
     }
   }
   const cooldown = (s, u, a) => Math.max(0, (u.readyOn?.[a] || 0) - s.turn)
@@ -447,6 +447,7 @@ const Game = (() => {
           if (v.hp) heal(s, v, 80, fx)
           else if (open(s, v.p)) {
             v.hp = Math.ceil(v.max / 2)
+            count(s, u, 'healed', v.hp)
             v.acted = v.moved = !s.practice
             fx.push({ p: v.p, id: v.id, name: v.name, num: '+' + v.hp, kind })
           }
@@ -517,6 +518,7 @@ const Game = (() => {
           const delta = old.hp - v.hp
           v.hp = old.hp
           v.p = old.p
+          if (delta > 0 && !v.enemy) count(s, u, 'healed', delta)
           if (delta)
             fx.push({ p: v.p, id, name: v.name, num: (delta > 0 ? '+' : '−') + Math.abs(delta), kind })
         }
@@ -1492,10 +1494,51 @@ const Game = (() => {
     if (s.log.length > 60) s.log.splice(1, 1)
   }
   const gain = (u, n) => (u.mp = Math.min(u.maxMp, u.mp + n))
+  // Battle report. Whoever is acting is credited with everything their action sets off.
+  let author = null
+  function credited(u, run) {
+    const last = author
+    author = u
+    try {
+      return run()
+    } finally {
+      author = last
+    }
+  }
+  // Spirits count for the hero who called them.
+  const heroOf = (s, u) => (!u || u.enemy ? null : u.k === 13 ? (s.units[u.owner] ?? null) : u)
+  function count(s, u, key, n = 1) {
+    const hero = heroOf(s, u)
+    if (s.practice || !hero || !(n > 0)) return
+    s.tally ??= {}
+    const row = (s.tally[hero.id] ??= { dealt: 0, healed: 0, taken: 0, kills: 0, crits: 0, breaks: 0, best: 0 })
+    row[key] = key === 'best' ? Math.max(row.best, n) : row[key] + n
+  }
+  function wound(s, t, n, critical, by = author) {
+    if (!t.enemy) return t.k === 13 ? undefined : count(s, t, 'taken', n)
+    const hero = heroOf(s, by)
+    if (!hero) {
+      if (!s.practice && n > 0) s.wild = (s.wild || 0) + n
+      return
+    }
+    count(s, hero, 'dealt', n)
+    count(s, hero, 'best', n)
+    if (critical) count(s, hero, 'crits')
+    if (!t.hp) count(s, hero, 'kills')
+  }
+  // One row per hero of the party, the most valuable first in `mvp`. Saves from before the report have none.
+  function report(s) {
+    if (!s.tally) return null
+    const rows = s.party.map((k, id) => ({ id, k, fallen: !s.units[id].hp, dealt: 0, healed: 0, taken: 0, kills: 0, crits: 0, breaks: 0, best: 0, ...s.tally[id] }))
+    const worth = (r) => r.dealt + r.healed + r.taken * 0.3 + r.kills * 15 + r.breaks * 10
+    const mvp = rows.reduce((a, b) => (worth(b) > worth(a) ? b : a))
+    return { rows, mvp: worth(mvp) > 0 ? mvp.id : null, wild: s.wild || 0 }
+  }
   function heal(s, u, n, fx) {
     const amount = Math.min(n, u.max - u.hp)
     if (amount > 0 && u.hp > 0) {
       u.hp += amount
+      if (!u.enemy) count(s, author, 'healed', amount)
       fx.push({ p: u.p, num: '+' + amount, kind: 'heal', id: u.id, name: u.name })
       note(s, u.name + ' recovered ' + amount + ' HP.')
     }
@@ -1656,7 +1699,10 @@ const Game = (() => {
     const name = t ? t.name : props[o.kind][0]
     const energy = !s.practice && t && !t.enemy && (source?.enemy || seal)
       ? damageCharge(t, n) : 0
-    victim.hp = Math.max(0, victim.hp - n)
+    const lost = Math.min(n, victim.hp)
+    victim.hp -= lost
+    if (t) wound(s, t, lost, critical, source || areaSource || author)
+    else if (o.kind === 4) count(s, source || areaSource || author, 'dealt', lost)
     const risen = t && !t.enemy && t.k !== 13 && !t.hp && s.perks.includes(9) && !s.practice && !s.risen
     if (risen) {
       s.risen = true
@@ -1685,6 +1731,7 @@ const Game = (() => {
       t.strain = Math.min(t.limit, t.strain + Math.ceil(n * (detail?.ward || 1) * (s.perks.includes(15) ? 1.5 : 1)))
       if (t.strain >= t.limit) {
         t.broken = t.stopped = t.bound = true
+        count(s, source || areaSource || author, 'breaks')
         fx.push({ p, kind: 'gold', num: 'BREAK', offset: 46 })
       }
     }
@@ -1895,6 +1942,7 @@ const Game = (() => {
       if (v.hp && !v.broken) {
         v.strain = v.limit
         v.broken = v.stopped = v.bound = true
+        count(s, author, 'breaks')
         fx.push({ p: v.p, kind: 'gold', num: 'BREAK', offset: 46 })
       }
       return
@@ -1910,7 +1958,9 @@ const Game = (() => {
       kind: 'gold',
       num: '−' + v.hp,
     })
+    const lost = v.hp
     v.hp = 0
+    wound(s, v, lost)
     if (v.enemy) feat(s, 'fall')
     note(s, v.name + ' fell into the abyss.')
   }
@@ -2016,6 +2066,9 @@ const Game = (() => {
     return { reason: 'position' }
   }
   function assist(s, chain) {
+    return credited(s.units[chain.id], () => assistNow(s, chain))
+  }
+  function assistNow(s, chain) {
     const fx = [],
       v = s.units[chain.id],
       t = s.units[chain.target],
@@ -2030,7 +2083,10 @@ const Game = (() => {
     const kind =
       skills[chain.action]?.kind || { 4: 'arc', 8: 'fire', 12: 'arc', 13: 'fire' }[chain.action] || 'gold'
     hit(s, t.p, chain.amount, fx, kind, v)
-    if (chain.effect === 'poison' && t.hp) t.poison = 2
+    if (chain.effect === 'poison' && t.hp) {
+      t.poison = 2
+      t.poisonBy = v.id
+    }
     if (chain.effect === 'bind' && t.hp) t.bound = true
     if (chain.effect === 'guard') leader.guard = true
     if (chain.effect === 'mana') gain(leader, 10)
@@ -2050,6 +2106,9 @@ const Game = (() => {
     return { id: t.id, target: u.id, ...outcomes(s,u,counter) }
   }
   function respond(s, r) {
+    return credited(s.units[r.id], () => respondNow(s, r))
+  }
+  function respondNow(s, r) {
     const t = s.units[r.id],
       u = s.units[r.target],
       fx = []
@@ -2098,12 +2157,15 @@ const Game = (() => {
         heal(s, u, 18 * hits.size, fx)
         for (const v of targets)
           if (!mark(s, v.p)) {
-            s.marks.push({ p: v.p, n: 24, friendly: true })
+            s.marks.push({ p: v.p, n: 24, friendly: true, by: u.id })
             fx.push({ p: v.p, kind: 'arc' })
           }
     }
   }
   function act(s, u, a, p, first = null, options = {}) {
+    return credited(u, () => actNow(s, u, a, p, first, options))
+  }
+  function actNow(s, u, a, p, first, options) {
     if (!u.hp || u.enemy || s.result || !a || !targets(s, u, a, first).includes(p)) return false
     if (a === 6 && (first === null || !targets(s, u, a).includes(first))) return false
 
@@ -2192,7 +2254,7 @@ const Game = (() => {
         flashFire(s, p, fx, t)
         break
       case 10:
-        s.marks.push({ p, n: 55, fire: true })
+        s.marks.push({ p, n: 55, fire: true, by: u.id })
         break
       case 11:
         u.guard = true
@@ -2206,7 +2268,10 @@ const Game = (() => {
     if ([14, 16, 43].includes(a)) {
       for (const e of fx) {
         const victim = s.units[e.id]
-        if (victim?.enemy && victim.hp && e.num?.startsWith('−')) victim.poison = 2
+        if (victim?.enemy && victim.hp && e.num?.startsWith('−')) {
+          victim.poison = 2
+          victim.poisonBy = u.id
+        }
       }
     }
     if (info) info = fx.find(e => e.id === t.id && e.detail)?.detail || info
@@ -2248,7 +2313,7 @@ const Game = (() => {
         u.bound = false
       }
     }
-    for (const m of s.marks) {
+    for (const m of s.marks) credited(s.units[m.by] ?? null, () => {
       note(s, (m.fire ? 'Starfall' : 'Rift seal') + ' erupted.')
       for (const p of area(m.p)) {
         const t = at(s, p)
@@ -2257,7 +2322,7 @@ const Game = (() => {
         else hit(s, p, m.n, fx, m.fire ? 'fire' : 'arc', null, true, false, !m.fire && !m.friendly)
         if (m.fire) flashFire(s, p, fx, t)
       }
-    }
+    })
     for (const p of cells) {
       const b = s.board[p],
         v = at(s, p)
@@ -2269,14 +2334,14 @@ const Game = (() => {
         b.flame = Math.max(0, b.flame - (maps[s.level].rain ? 2 : 1))
       }
       if (b.eden) {
-        if (v && !v.enemy) heal(s, v, 24, fx)
+        if (v && !v.enemy) credited(alive(s, false).find((u) => u.actions.includes(44)) ?? null, () => heal(s, v, 24, fx))
         b.eden--
       }
     }
     for (const v of alive(s, true)) {
       if (!v.poison) continue
       v.poison--
-      hit(s, v.p, s.perks.includes(12) ? 14 : 6, fx, 'venom', null, true, true)
+      credited(s.units[v.poisonBy] ?? null, () => hit(s, v.p, s.perks.includes(12) ? 14 : 6, fx, 'venom', null, true, true))
     }
     s.marks = []
     strikes(s, fx)
@@ -2518,6 +2583,9 @@ const Game = (() => {
   }
   const eclipseReady = (s, u) => u.k === 5 && !u.silent && !u.stopped && s.turn >= (u.eclipseTurn || 1)
   function attack(s, u, target, report) {
+    return credited(u, () => attackNow(s, u, target, report))
+  }
+  function attackNow(s, u, target, report) {
     const fx = [],
       t = s.units[target]
     if (!u.stopped && t && t.hp && dist(t.p, u.p) <= reach(u, s)) {
@@ -2731,6 +2799,7 @@ const Game = (() => {
     bonus,
     targets,
     coverage,
+    report,
     affected,
     move,
     act,
