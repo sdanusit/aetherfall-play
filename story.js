@@ -1,56 +1,51 @@
-// Coordinates are percentages of the painted atlas. The scout view uses actual board tiles.
+// Coordinates are percentages of the painted atlas. Each trail follows the road in the painting, leg by leg.
 const Story = (() => {
   const chapters = [
     {
       art: 'story', name: ['The Stolen Sky', 'ท้องฟ้าที่ถูกขโมย'],
-      sites: [[14, 78], [57, 66], [84, 40], [53, 35], [22, 21], [85, 13]],
-      trail: 'M14 78 C31 88 34 60 57 66 S73 50 84 40 Q67 48 53 35 Q26 50 22 21 Q43 3 85 13',
+      sites: [[19, 86], [47, 68.5], [80, 47.5], [55, 46.5], [24, 22], [83, 18]],
+      trail: [
+        [[25, 83], [32, 80], [34, 77], [32, 75.5], [37, 73.5], [44, 71.5]],
+        [[56, 64], [65, 60.5], [74, 58], [77, 56], [83, 52], [78, 49.5]],
+        [[73, 46], [66, 43.5], [60, 45]],
+        [[47, 43], [43, 36], [37, 30], [30, 25]],
+        [[40, 27], [52, 30], [62, 32.5], [68, 31], [74, 29], [76, 26.5], [71.5, 23.5], [78, 20.5]],
+      ],
     },
     {
       art: 'story2', name: ['The Long Winter', 'ฤดูหนาวไม่สิ้นสุด'],
-      sites: [[20, 78], [63, 74], [84, 50], [55, 47], [24, 29], [77, 18]],
-      trail: 'M20 78 C32 70 42 78 63 74 S92 66 84 50 Q68 68 55 47 Q34 52 24 29 Q50 40 77 18',
+      sites: [[16, 89], [55, 77.5], [85, 56], [51, 57.5], [32, 36], [74, 25]],
+      trail: [
+        [[20, 85], [24, 81], [29, 78], [34, 74.5], [40, 73.5], [45, 77.5], [50, 79]],
+        [[69, 71], [79, 70], [86, 70], [87, 66], [81, 61]],
+        [[76, 58], [70, 55], [64, 57], [57, 58.5]],
+        [[44, 56], [38, 55], [33, 52.5], [26, 50], [29, 45], [27, 41.5], [33, 39]],
+        [[42, 38], [52, 39], [62, 43.5], [71, 40], [71, 37], [67, 33], [76, 29], [72, 26.5]],
+      ],
     },
     {
       art: 'story3', name: ['The Drowned Season', 'ฤดูกาลที่จมน้ำ'],
-      sites: [[21, 76], [62, 76], [87, 53], [48, 46], [26, 26], [77, 20]],
-      trail: 'M21 76 C32 62 48 66 62 76 S96 74 87 53 Q66 44 48 46 Q22 54 26 26 Q52 40 77 20',
+      sites: [[11, 85], [57, 70.5], [93, 63], [40, 62], [27, 40.5], [74, 29.5]],
+      trail: [
+        [[18, 80], [25, 76], [29, 72], [36, 71], [44, 71], [50, 69.5]],
+        [[64, 72.5], [70, 76.5], [77, 77], [82, 75], [89, 74.5], [94, 69]],
+        [[90, 56], [82, 51.5], [71, 49], [63, 54], [55, 58], [48, 63]],
+        [[31, 60], [31, 54], [21.5, 50], [24, 46], [28, 44]],
+        [[36, 39], [46, 38], [55, 36.5], [60, 37], [64, 38.5], [65, 35], [72, 32], [69, 30.5]],
+      ],
     },
   ]
-  function scout(s) {
-    const tiles = [],
-      tokens = []
-    const spawns = Game.deploymentTiles(s.level)
-    for (const p of Game.cells) {
-      const b = s.board[p],
-        x = 230 + (Game.X(p) - Game.Y(p)) * 20
-      const y = 24 + (Game.X(p) + Game.Y(p) - 3) * 13 - b.h * 7
-      const fill =
-        { gap: '#080d21', water: '#168cb8', brush: '#247647', snow: ['#dcebf7', '#eef6fc', '#ffffff'][b.h], ice: '#8fd6f2' }[b.ground] ||
-        ['#607475', '#999560', '#e5be6b'][b.h]
-      tiles.push(
-        `<path transform="translate(${x} ${y})" d="M-20 0L0 -13 20 0 0 13Z" fill="${fill}" stroke="#132436" stroke-width="1"/>`,
-      )
-      const foe = Game.at(s, p)?.enemy
-      if (foe || spawns.includes(p))
-        tokens.push(
-          `<circle cx="${x}" cy="${y}" r="9" fill="${foe ? '#ef3854' : '#29bfff'}" stroke="white" stroke-width="2"/>`,
-        )
-      else if (b.obj?.kind === 4)
-        tokens.push(
-          `<path transform="translate(${x} ${y})" d="M0 -14L9 0 0 14 -9 0Z" fill="#bf48fe" stroke="white" stroke-width="2"/>`,
-        )
-      else if (b.obj?.kind === 6)
-        tokens.push(
-          `<path transform="translate(${x} ${y})" d="M-9 6L0 -10 9 6Z" fill="#ffffff" stroke="#3d6ea5" stroke-width="2.5"/>`,
-        )
-      else if (b.rune)
-        tokens.push(
-          `<path transform="translate(${x} ${y})" d="M-7 0H7M0 -7V7" stroke="${b.rune === 'mana' ? '#72eaff' : '#8dff78'}" stroke-width="5"/>`,
-        )
-    }
-    return `<svg class="scout" viewBox="0 0 460 212" role="img" aria-label="${L('Battlefield', 'สนามรบ')}">${tiles.join('')}${tokens.join('')}</svg>`
+  // One smooth curve through every point of a leg.
+  function curve(points) {
+    const at = (i) => points[Math.max(0, Math.min(points.length - 1, i))]
+    const mix = (a, b, c, side) => [0, 1].map((i) => +(b[i] + (side * (c[i] - a[i])) / 6).toFixed(2)).join(' ')
+    return 'M' + points[0].join(' ') + points.slice(1).map((p, i) =>
+      ' C' + mix(at(i - 1), at(i), p, 1) + ' ' + mix(at(i), p, at(i + 2), -1) + ' ' + p.join(' ')).join('')
   }
+  // A cut crystal in a gold claw, floating over its own light.
+  const beacon = `<svg viewBox="0 0 40 58" aria-hidden="true"><ellipse class="pool" cx="20" cy="51" rx="15" ry="5"/>
+    <g class="gem"><path class="gold" d="M20 1L35 21 20 46 5 21Z"/><path class="body" d="M20 5L31.5 21 20 41 8.500 21Z"/>
+    <path class="lit" d="M20 5L8.500 21 15 21Z"/><path class="pale" d="M20 5L15 21H25Z"/><path class="deep" d="M31.500 21L20 41 25 21Z"/><path class="glint" d="M18.500 9L13 18"/></g></svg>`
   function portrait(k, job) {
     return Game.raiders[job]
       ? `<i class="raider ${job}" aria-hidden="true"></i>`
@@ -82,43 +77,35 @@ const Story = (() => {
     const cleared = Game.maps.map((_, j) => read('aetherfall.heroes.1.clear.' + j) === true)
     const part = Math.floor(i / Game.CHAPTER), first = part * Game.CHAPTER
     const { art, sites, trail } = chapters[part], total = Game.maps.length
+    const reached = cleared.slice(first, first + Game.CHAPTER)
+    const kinds = i - first === Game.CHAPTER - 1 ? L('Boss', 'บอส') : L('Stage ', 'ด่าน ') + (i - first + 1)
     return `<section class="journey">
       <header><button id="homeBack">‹ ${L('Home', 'หน้าหลัก')}</button>
         <strong>${L('Story Map', 'แผนที่เนื้อเรื่อง')}</strong> <small>✦ ${cleared.filter(Boolean).length} / ${total} · ★ ${Heroes.starTotal()} / ${total * 3}</small></header>
-      <div class="atlas" style="--map:url(art/${art}.webp)">
+      <div class="atlas act${part + 1}" style="--map:url(art/${art}.webp)">
+        <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${trail
+          .map((leg, k) => `<path class="${reached[k] ? 'walked' : ''}" d="${curve([sites[k], ...leg, sites[k + 1]])}"/>`)
+          .join('')}</svg>
+        ${sites
+          .map(([x, y], k, all, j = first + k) => `<button class="site${cleared[j] ? ' done' : ''}${k === Game.CHAPTER - 1 ? ' boss' : ''}${y > 80 ? ' low' : x < 20 ? ' east' : x > 80 ? ' west' : ''}" data-node="${j + 1}" aria-pressed="${j === i}" style="left:${x}%;top:${y}%">
+          ${beacon}<span><i>${L('Stage ', 'ด่าน ')}${k + 1}${cleared[j] ? ' ✓' : ''}</i>${tr(Game.maps[j].name)}${cleared[j] ? `<em class="stars">${[1, 2, 4].map((n) => (Heroes.starMask(j) & n ? '★' : '☆')).join('')}</em>` : ''}</span></button>`)
+          .join('')}
         <div class="acts" role="group">${chapters
           .map((c, j) => `<button data-chapter="${j}" aria-pressed="${j === part}"><b>${L('Chapter ', 'บท ') + (j + 1)}</b><span>${L(...c.name)}</span></button>`)
           .join('')}</div>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path id="trail" d="${trail}" stroke="#271708" stroke-width=".77"/>
-          <path d="${trail}" stroke="#ffea99" stroke-width=".44" stroke-dasharray=".65 .85"/>
-        </svg>
-        ${sites
-          .map(
-            (
-              [x, y],
-              k,
-              all,
-              j = first + k,
-            ) => `<button class="site" data-node="${j + 1}" aria-pressed="${j === i}" style="left:${x}%;top:${y}%">
-          <b>${k + 1}</b><span>${cleared[j] ? '✓ ' : ''}${tr(Game.maps[j].name)}${cleared[j] ? ` <em class="stars">${[1, 2, 4].map((n) => (Heroes.starMask(j) & n ? '★' : '☆')).join('')}</em>` : ''}</span></button>`,
-          )
-          .join('')}
       </div>
-      <article class="mission">
+      <article class="mission" style="--map:url(art/${art}.webp)">
         <div class="brief">
-          <small>✦ ${L('CHAPTER ', 'บท ')}${part + 1} · ${L('STAGE ', 'ด่าน ')}${i - first + 1} ${cleared[i] ? L(' · Cleared', ' · ผ่านแล้ว') : ''}</small>
+          <small class="eyebrow">${L('Chapter ', 'บท ')}${part + 1} · ${kinds}${cleared[i] ? L(' · Cleared', ' · ผ่านแล้ว') : ''}</small>
           <h2>${tr(map.name)}</h2>
-          <p>${tr(map.story)}</p>
-          <strong>⚔ ${tr(map.goal)}</strong>
-          ${scout(s)}
-          <div class="legend"><span>🔵 ${L('Deploy', 'จัดทัพ')}</span><span>🔴 ${L('Enemies', 'ศัตรู')}</span>${Game.rifts(s) ? L('◆ Crystals', '◆ ผลึก') : ''}<span>✚ HP / MP</span></div>
-          <div class="roster">${Array.from(enemies, ([name, { u, count }]) => `<div>${portrait(u.k, u.job)}<span>${name} ×${count}<small>HP ${u.max} · ${L('Range', 'ระยะ')} ${Game.reach(u, s)} ${trait(u.job)}</small></span></div>`).join('')}</div>
-          <p>✧ ${Locale.route(i)}</p>
-          <p>★ ${questText(i)} · ★ ${L('No hero falls', 'ไม่มีฮีโร่ล้ม')}</p>
+          <figure class="scout"><img src="art/stage${i + 1}.webp" width="720" height="405" alt="${L('Battlefield', 'สนามรบ')}"><figcaption>${tr(map.goal)}</figcaption></figure>
+          <p class="tale">${tr(map.story)}</p>
+          <div class="roster">${Array.from(enemies, ([name, { u, count }]) => `<div><u>${portrait(u.k, u.job)}</u><span>${name} ×${count}<small>HP ${u.max} · ${L('Range', 'ระยะ')} ${Game.reach(u, s)} ${trait(u.job)}</small></span></div>`).join('')}</div>
+          <ul class="hints"><li>✧ ${Locale.route(i)}</li><li>★ ${questText(i)} · ★ ${L('No hero falls', 'ไม่มีฮีโร่ล้ม')}</li></ul>
         </div>
-        <footer>${saved ? `<button data-resume="${i + 1}">${L('Continue', 'เล่นต่อ')} · ${status(saved)}</button>` : ''}
-        <button data-stage="${i + 1}">${L('Start battle', 'เริ่มด่าน')} ›</button></footer>
+        <footer>${saved
+          ? `<button data-stage="${i + 1}">${L('Restart', 'เริ่มใหม่')}</button><button class="go" data-resume="${i + 1}">${L('Continue', 'เล่นต่อ')}<small>${status(saved).split(' · ').pop()}</small></button>`
+          : `<button class="go" data-stage="${i + 1}">${L('Start battle', 'เริ่มด่าน')}</button>`}</footer>
       </article></section>`
   }
   return { render, trait, portrait }
