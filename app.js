@@ -63,6 +63,7 @@ function passiveInfo(k) {
 function skillIcon(k) {
   const redrawn = [0, 14, 15, 16, 43].indexOf(k)
   if (redrawn >= 0) return talentCell(10 + redrawn)
+  if (k === 18) return 'background:center/cover url(art/grace.webp)'
   if (k === 37) return 'background:center/cover url(art/wings.svg)'
   if (k < 14) return icons(k)
   if (k === 44) return 'background:#093931 url(art/eden.webp) center/contain no-repeat'

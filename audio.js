@@ -350,6 +350,12 @@ const AudioScene = (() => {
       sample('crack', 0.52, 1.35, 0.35, 0.18)
       return
     }
+    if (k === 'ray') {
+      // A bright, steady hum that swells and burns out with the beam.
+      sweep(900, 5200, 0.62, 0.3, 0, 0, 0.05, 1.6)
+      for (const [f, v] of [[220, 0.12], [440, 0.09], [659, 0.06], [880, 0.05]]) tone(f, 0.66, v, 'triangle', 0, f * 1.02, 0.03)
+      return
+    }
     if (k === 'shatter') {
       sample('crack', 0.84, 1.32)
       sample('boom', 0.52, 0.91, 0, 0.024)

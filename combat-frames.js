@@ -19,6 +19,11 @@ const CombatFrames = (() => {
       const r = a.t / a.hit
       return r < 0.12 ? 8 : r < 0.25 ? 9 : r < 0.4 ? 10 : r < 0.94 ? 11 : 10
     }
+    // Aurelia blesses with the staff held high and her wings open, unlike the forward thrust of Sun Ray.
+    if (k === 7 && (a.a === 18 || a.a === 19)) {
+      const lift = a.t < a.release ? a.t / a.release : 1 - Math.max(0, (a.t - a.hit) / (1 - a.hit))
+      return lift < 0.15 ? 0 : lift < 0.38 ? 1 : lift < 0.62 ? 2 : 3
+    }
     const start = strip(k, a) * 8
     // Match the fifth pose to contact for melee, or to release for projectiles.
     const impact = a.melee || a.leap ? a.hit : a.release

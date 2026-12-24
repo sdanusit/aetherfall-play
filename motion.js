@@ -51,6 +51,10 @@ const Motion = (() => {
     const travel =
       u.job === 'bomber'
         ? 375
+        : a === 17
+          ? 170
+          : a === 18
+            ? 300
         : a === 22
           ? 390
           : ultimate
@@ -65,6 +69,10 @@ const Motion = (() => {
     const recover =
       a === 14
         ? 480
+        : a === 17
+          ? 600
+          : a === 18
+            ? 640
         : a === 22
           ? 590
           : ultimate

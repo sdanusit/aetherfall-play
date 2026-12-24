@@ -2090,7 +2090,7 @@ const View = (() => {
       if (!a.released && a.t >= a.release) {
         a.released = true
         if (a.ultimate) AudioScene.ultimate(a.a, 'launch', a.fast)
-        else if (a.a !== 22 && !a.melee && !a.guard) AudioScene.play(a.bow ? 'loose' : a.kind)
+        else if (a.a !== 22 && !a.melee && !a.guard) AudioScene.play(a.bow ? 'loose' : a.a === 17 ? 'ray' : a.kind)
       }
       if (a.passes) advanceDance(a)
       if (!a.done && a.t >= a.hit) {
@@ -2152,7 +2152,7 @@ const View = (() => {
               a.a,
               false,
             )
-          if (!a.dash && a.a !== 44 && a.a !== 14 && !Spectacle.has(a))
+          if (!a.dash && ![14, 17, 18, 44].includes(a.a) && !Spectacle.has(a))
             effects.push({
               burst: true,
               p: a.target,
@@ -3312,6 +3312,113 @@ const View = (() => {
     glow(0,0,32,'#d6ff83',.55*fade*Motion.span(dt,-42,20))
     c.restore()
   }
+  // A solid shaft of sunlight held on the target until the wound is burned in.
+  function sunRay(a, sx, sy, tx, ty, dir) {
+    const { span } = Motion
+    const v = Math.max(0, (a.t - a.hit) / (1 - a.hit))
+    if (a.t < a.release || v > 0.8) return
+    const size = sizes[7] / 200, still = reducedMotion.matches
+    const x = sx + dir * 80 * size, y = sy + 10 - 146 * size
+    const head = span(a.t, a.release, a.release + (a.hit - a.release) * 0.75)
+    const hold = 1 - span(v, 0.42, 0.8), throb = still ? 1 : 1 + 0.1 * Math.sin(now / 24)
+    const far = Math.hypot(tx - x, ty - 42 - y), length = far * head
+    c.save()
+    c.translate(x, y)
+    c.rotate(Math.atan2(ty - 42 - y, tx - x))
+    const shaft = (half, stops, alpha) => {
+      const g = c.createLinearGradient(0, -half, 0, half)
+      stops.forEach(([at, ink]) => g.addColorStop(at, ink))
+      c.globalAlpha = alpha
+      c.fillStyle = g
+      c.beginPath()
+      c.moveTo(0, -half * 0.45)
+      c.lineTo(Math.min(26, length), -half)
+      c.lineTo(length, -half)
+      c.quadraticCurveTo(length + half * 0.9, 0, length, half)
+      c.lineTo(Math.min(26, length), half)
+      c.lineTo(0, half * 0.45)
+      c.closePath()
+      c.fill()
+    }
+    shaft(34 * hold * throb, [[0, '#ff9a1a00'], [0.5, '#ffb52ecc'], [1, '#ff9a1a00']], 0.75)
+    shaft(17 * hold * throb, [[0, '#ffc83a00'], [0.25, '#ffd75e'], [0.5, '#fff3b8'], [0.75, '#ffd75e'], [1, '#ffc83a00']], 1)
+    shaft(7 * hold, [[0, '#ffffff'], [1, '#ffffff']], 0.95)
+    // Light runs down the shaft towards the target.
+    c.globalAlpha = hold
+    for (let i = 0; i < 11; i++) {
+      const f = still ? i / 11 : (now / 300 + i / 11) % 1
+      const at = f * length, side = ((i % 5) - 2) * 5
+      if (at > 12) poly([[at - 26, side], [at, side]], null, i % 2 ? '#ffffff' : '#ffe27a', 2, false)
+    }
+    c.restore()
+    c.save()
+    c.globalAlpha = hold
+    const star = (px, py, r, spin, n) => {
+      for (let i = 0; i < n; i++) {
+        const q = spin + (i * tau) / n, l = r * (i % 2 ? 0.62 : 1)
+        poly([[px + Math.cos(q - 0.1) * 9, py + Math.sin(q - 0.1) * 9], [px + Math.cos(q) * l, py + Math.sin(q) * l],
+          [px + Math.cos(q + 0.1) * 9, py + Math.sin(q + 0.1) * 9]], '#ffe58acc')
+      }
+    }
+    const spin = still ? 0 : now / 420
+    glow(x, y, 48, '#ffc93f', hold)
+    star(x, y, 40 * hold, spin, 12)
+    if (head > 0.92) {
+      glow(tx, ty - 42, 78 * throb, '#ffb52e', hold)
+      glow(tx, ty - 42, 30, '#ffffff', hold)
+      star(tx, ty - 42, 62 * hold * throb, -spin, 14)
+      ellipse(tx, ty, 30 + 46 * v, 13 + 20 * v, null, '#ffdc7a', 3.5 * hold)
+      for (let i = 0; i < 16; i++) {
+        const f = (v * 1.5 + rand(i)) % 1, q = rand(i + 40) * tau
+        ellipse(tx + Math.cos(q) * f * 78, ty - 42 + Math.sin(q) * f * 52 + 34 * f * f, 2.4 * (1 - f) + 0.6, 2.4 * (1 - f) + 0.6, '#fff2b0')
+      }
+    }
+    c.restore()
+  }
+  // Grace never flies across the field: it wells up around the one being healed.
+  function graceLight(a, tx, ty) {
+    const { span } = Motion
+    const v = Math.max(0, (a.t - a.hit) / (1 - a.hit)), still = reducedMotion.matches
+    const rise = span(a.t, a.release * 0.55, a.hit), fade = 1 - span(v, 0.5, 1), light = rise * fade
+    if (light <= 0) return
+    const turn = still ? 0 : now / 900
+    c.save()
+    // A soft column, widest and brightest at the ground.
+    for (const [half, ink, alpha] of [[50, '#1fbf6e', 0.24], [30, '#3fd98a', 0.16]]) {
+      const g = c.createLinearGradient(0, ty - 250, 0, ty)
+      g.addColorStop(0, ink + '00')
+      g.addColorStop(1, ink)
+      c.globalAlpha = alpha * light
+      poly([[tx - half * 0.7, ty - 250], [tx + half * 0.7, ty - 250], [tx + half, ty], [tx - half, ty]], g)
+    }
+    // A flower of light opens on the ground.
+    c.globalAlpha = light
+    for (let i = 0; i < 8; i++) {
+      const q = turn + (i * tau) / 8, r = 64 * rise
+      const at = (d, w) => [tx + Math.cos(q + w) * d, ty + Math.sin(q + w) * d * 0.45]
+      poly([at(16, 0), at(r * 0.66, -0.24), at(r, 0), at(r * 0.66, 0.24)], '#2fd07a30', '#5fe79c', 1.4)
+    }
+    ellipse(tx, ty, 70 * rise, 31 * rise, null, '#ffe79a', 2.4)
+    // Two ribbons wind upward around the hero.
+    for (const side of [0, pi]) {
+      const ribbon = Array.from({ length: 48 }, (_, i) => {
+        const f = (i / 47) * rise
+        return [tx + Math.cos(side + f * 6.6 + turn * 3) * (48 - 12 * f), ty - f * 126 + Math.sin(side + f * 6.6 + turn * 3) * 17]
+      })
+      poly(ribbon, null, side ? '#c9942e' : '#1fae62', 6, false)
+      poly(ribbon, null, side ? '#ffe08a' : '#86ffbd', 2, false)
+    }
+    // Healing crosses drift up.
+    for (let i = 0; i < 9; i++) {
+      const f = ((still ? 0 : now / 1100) + i / 9) % 1, s = (4 + 4 * rand(i)) * Math.sin(pi * f)
+      const px = tx + (rand(i + 9) - 0.5) * 92, py = ty - 8 - f * 138
+      c.globalAlpha = light * Math.sin(pi * f)
+      c.fillStyle = i % 3 ? '#a8ffcf' : '#fff0ae'
+      c.fillRect(px - s, py - s * 0.32, s * 2, s * 0.64)
+      c.fillRect(px - s * 0.32, py - s, s * 0.64, s * 2)
+    }
+    c.restore()
+  }
   function choreography(a) {
     if (a?.a === 22) return
     if (a && !a.walk && model.s.units[a.id].job === 'bomber') {
@@ -3450,7 +3557,9 @@ const View = (() => {
         }
         c.globalAlpha = 1
       }
-      if (t >= a.release && v < 0.44) {
+      if (a.a === 17) sunRay(a, sx, sy, tx, ty, dir)
+      else if (a.a === 18) graceLight(a, tx, ty)
+      else if (t >= a.release && v < 0.44) {
         const flight = clamp((t - a.release) / (a.hit - a.release))
         const x0 = sx + dir * 46,
           y0 = sy - 67
@@ -3508,9 +3617,8 @@ const View = (() => {
           )
           c.restore()
           glow(x, y, 16, col)
-        } else if (a.a === 17 || a.a === 35) {
-          // Sun Ray converges into a single beam. Spirit breath fans out.
-          const breath = a.a === 35
+        } else if (a.a === 35) {
+          // Spirit breath fans out.
           const reach = span(flight, 0, 1)
           const angle = Math.atan2(ty - 45 - y0, tx - x0)
           const length = Math.hypot(ty - 45 - y0, tx - x0) * reach
@@ -3518,7 +3626,7 @@ const View = (() => {
           c.translate(x0, y0)
           c.rotate(angle)
           c.globalAlpha = (1 - span(v, 0, 0.4)) * 0.82
-          const breadth = breath ? 36 : 8
+          const breadth = 36
           poly(
             [
               [0, -3],
@@ -3531,7 +3639,7 @@ const View = (() => {
           for (let j = -2; j <= 2; j++) {
             const points = Array.from({ length: 18 }, (_, i) => {
               const d = i / 17
-              const curl = breath ? Math.sin(d * 11 - t * 26 + j) * 12 : 0
+              const curl = Math.sin(d * 11 - t * 26 + j) * 12
               return [d * length, (j * breadth * 0.38 + curl) * d]
             })
             poly(points, null, j ? col : '#fffada', j ? 2 : 4, false)
@@ -3555,9 +3663,10 @@ const View = (() => {
           }
         } else if (hero.k >= 6 && a.target !== a.from) {
           const rig = rigs[hero.k - 6]
-          const tint = rig.tint
-          const startX = sx + (dir * (rig.reach[0] - 100) * sizes[hero.k]) / 200
-          const startY = sy - ((200 - rig.reach[1]) * sizes[hero.k]) / 200
+          const tint = a.a === 19 ? '#58c4ff' : rig.tint
+          const reach = a.a === 19 ? [165, 30] : rig.reach
+          const startX = sx + (dir * (reach[0] - 100) * sizes[hero.k]) / 200
+          const startY = sy - ((200 - reach[1]) * sizes[hero.k]) / 200
           const arc = hero.k === 12 ? 54 : hero.k === 9 ? 0 : 28
           c.globalAlpha = 1 - span(v, 0, 0.38)
           for (let i = 12; i >= 0; i--) {
