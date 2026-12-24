@@ -1462,6 +1462,14 @@ const Game = (() => {
       )
     })
   }
+  // Every tile a skill can reach from here, whether or not a target stands on it.
+  function coverage(s, u, a, first = null) {
+    if (a <= 0 || !skills[a]?.range) return []
+    if (a === 6 && first !== null) return area(first, 6).filter((p) => floor(s, p))
+    return area(u.p, range(s, u, a)).filter(
+      (p) => (floor(s, p) || [27, 47, 48].includes(a)) && (a !== 2 || X(p) === X(u.p) || Y(p) === Y(u.p)),
+    )
+  }
   // Thorn trails carry fire, never camouflage. Water underneath still conducts.
   function flammable(tile) {
     return tile.ground === 'brush' || !!tile.thornsUntil
@@ -2723,6 +2731,7 @@ const Game = (() => {
     range,
     bonus,
     targets,
+    coverage,
     affected,
     move,
     act,

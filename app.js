@@ -540,6 +540,7 @@ function refresh() {
     u = s.units[m.id],
     a = m.action
   m.legal = m.busy || s.result || a < 0 ? [] : G.targets(s, u, a, m.first)
+  m.reach = m.busy || s.result ? [] : G.coverage(s, u, a, m.first)
   if (G.multi(a)) m.legal = m.legal.filter((p) => !m.first?.includes(p))
   $('party').disabled = m.busy
   $('chapter').textContent = s.tower
@@ -2134,6 +2135,7 @@ async function finish(silent = false) {
   clear()
   $('hint').style.display = 'none'
   m.legal = []
+  m.reach = []
   const s = m.s,
     won = s.result === 'won',
     final = won && s.level === G.maps.length - 1

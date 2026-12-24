@@ -1687,6 +1687,21 @@ const View = (() => {
   ]
   // Every reachable tile is tinted on its own surface, exactly where a tap selects it.
   // The border follows the real height; parts hidden behind a hill are dashed.
+  const helpful = [5, 6, 11, 16, 18, 19, 25, 27, 31, 34, 37, 44]
+  const moveInk = { dash: '#a5e4ffb0', shade: '#052b5299', line: '#4ecbff' }
+  const reachInk = (a) => helpful.includes(a)
+    ? { low: '#2fe0b030', high: '#5fffd03d', edge: '#a8ffe44d', dash: '#b4ffe8b0', shade: '#04382f99', line: '#4dffcb' }
+    : { low: '#ff5a3c30', high: '#ff7a523d', edge: '#ffc2a04d', dash: '#ffcfa8b0', shade: '#4a0d0899', line: '#ff8a4f' }
+  // The whole area a skill can reach, tinted even where nobody stands.
+  function reachTint(s, tiles, ink) {
+    for (const p of tiles) {
+      if (model.legal.includes(p)) continue
+      c.save()
+      topClip(p, ...coord(p))
+      poly(diamond(p, 0.9), s.board[p].h ? ink.high : ink.low, ink.edge, 1)
+      c.restore()
+    }
+  }
   function movementTint(s, legal) {
     for (const p of legal) {
       c.save()
@@ -1695,9 +1710,9 @@ const View = (() => {
       c.restore()
     }
   }
-  function movementOutline(s, legal) {
+  function movementOutline(s, legal, ink = moveInk) {
     const tiles = new Set(legal)
-    tiles.add(s.units[model.id].p)
+    if (ink === moveInk) tiles.add(s.units[model.id].p)
     const border = (p) => {
       const corners = diamond(p)
       c.beginPath()
@@ -1711,7 +1726,7 @@ const View = (() => {
     c.save()
     c.lineCap = 'round'
     c.setLineDash([5, 7])
-    c.strokeStyle = '#a5e4ffb0'
+    c.strokeStyle = ink.dash
     c.lineWidth = 1.6
     for (const p of tiles) {
       // A reachable hill in front already shows its own tile, so dashes there would only add noise.
@@ -1725,10 +1740,10 @@ const View = (() => {
       c.save()
       topClip(p, ...coord(p))
       border(p)
-      c.strokeStyle = '#052b5299'
+      c.strokeStyle = ink.shade
       c.lineWidth = 4.6
       c.stroke()
-      c.strokeStyle = '#4ecbff'
+      c.strokeStyle = ink.line
       c.lineWidth = 2.6
       c.stroke()
       c.restore()
@@ -1757,11 +1772,15 @@ const View = (() => {
       if (threat?.includes(p)) poly(diamond(p, 0.96), '#e224334a', '#ff947d', 1.5)
       if (!busy && !moving && legal.includes(p)) {
         const move = action === 0,
-          good = [5, 6, 11].includes(action)
+          good = helpful.includes(action),
+          // A real target among empty tiles in range beats brighter than the area around it.
+          lone = !s.deploying && legal.length < (model.reach?.length || 0),
+          beat = reducedMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 260)
         const g = c.createLinearGradient(x, y - h, x, y + h)
         g.addColorStop(0, move ? '#0c90ff88' : good ? '#04a99070' : '#eb424975')
         g.addColorStop(1, move ? '#00ccff70' : good ? '#66ffcc62' : '#f4ae7350')
-        poly(diamond(p, 0.966), g, move ? '#87edffda' : good ? '#a1ffe7' : '#ffb19a', 1.8)
+        poly(diamond(p, 0.966), g, move ? '#87edffda' : good ? '#a1ffe7' : '#ffb19a', lone ? 3 : 1.8)
+        if (lone) poly(diamond(p, 0.78 + 0.08 * beat), null, good ? '#eafff8' : '#fff0c8', 2)
       }
       if (preview?.includes(p)) poly(diamond(p, 0.95), '#ffeb9499', '#fff3ad', 2.5)
       if ((hover === p || first === p) && !busy) {
@@ -4728,6 +4747,12 @@ const View = (() => {
         if (outlining && !G.at(model.s, p)) floorRune(p, true)
       }
     if (outlining) movementOutline(model.s, model.legal)
+    const reach = model.busy || model.s.deploying ? [] : model.reach || []
+    if (reach.length) {
+      const ink = reachInk(model.action)
+      reachTint(model.plan || model.s, reach, ink)
+      movementOutline(model.plan || model.s, reach, ink)
+    }
     if (anim && !anim.walk) {
       const [x, y] = coord(anim.target)
       const weight = Motion.span(anim.t, 0, anim.hit) * (1 - Motion.span(anim.t, anim.hit, 1))
