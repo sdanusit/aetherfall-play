@@ -451,7 +451,9 @@ const View = (() => {
       ['#075176', '#0e9fa8', '#74dac2', '#47603a', '#b3d764'],
       ['#142f68', '#1367a0', '#56c4df', '#2e5052', '#7fceb0'],
       ['#193e57', '#217884', '#67b8a3', '#715335', '#e5b559'],
-    ][level % 3]
+      ['#123d6d', '#2a86b8', '#a5e6f2', '#8fa9bd', '#f4fbff'],
+      ['#0d2f4c', '#1f6680', '#6fb7bd', '#33544a', '#7fae62'],
+    ][G.theme(level)]
     let seed = 721
     const r = () => rand(++seed)
     c.save()
@@ -615,7 +617,9 @@ const View = (() => {
       ['#3049c7', '#6ceeff', '#525867', '#bebdaf', '#587346'],
       ['#5026b6', '#cdb4ff', '#424361', '#9ca4bf', '#37726a'],
       ['#a11639', '#ff9441', '#51363e', '#bd8964', '#844830'],
-    ][model.s.level % 3]
+      ['#3f6fc4', '#a9ecff', '#5d6c86', '#e6f1fb', '#b9d3e8'],
+      ['#2f3f8a', '#9fb4ff', '#39465a', '#8b9caf', '#3f6a55'],
+    ][G.theme(model.s.level)]
     abyss = { outline, cells, light, mist }
     let seed = 91
     const r = () => rand(++seed)
@@ -810,7 +814,9 @@ const View = (() => {
         ['#082e28', '#125038', '#267044', '#49984b', '#7fbf53', '#b7de77'],
         ['#071f31', '#073d42', '#116257', '#25876c', '#5cb88c', '#9ce4bc'],
         ['#201e26', '#343e29', '#56672e', '#819139', '#a9b649', '#e6d673'],
-      ][model.s.level % 3]
+        ['#12303c', '#2b5a5c', '#5c9088', '#a4c9c6', '#dcecee', '#ffffff'],
+        ['#0a2528', '#123f3c', '#1f6350', '#378664', '#6bb07b', '#b2dba0'],
+      ][G.theme(model.s.level)]
       function leaf(x, y, dx, dy, width, tone) {
         const len = Math.hypot(dx, dy)
         g.save()
@@ -1178,6 +1184,40 @@ const View = (() => {
     }
     c.restore()
   }
+  // A soft drift with an uneven rim, so single tiles read as fallen snow and not as a white square.
+  function snowTile(p, x, y) {
+    c.save()
+    const deep = (dx, dy) => { const q = G.offset(p, dx, dy); return q != null && model.s.board[q].ground === 'snow' }
+    poly(diamond(p, 0.9), '#e6f1fbd0')
+    for (const [dx, dy] of edgeSteps) {
+      const q = G.offset(p, dx, dy)
+      if (q == null) continue
+      const [a, b] = coord(q), mx = (a - x) / 2, my = (b - y) / 2, reach = deep(dx, dy) ? 1 : 0.72
+      for (let i = 0; i < 5; i++) {
+        const f = (i - 2) / 2.5, ex = x + mx * reach - my * 2 * f * 0.72, ey = y + my * reach + (mx / 2) * f * 0.72
+        ellipse(ex, ey, 15 + rand(p * 13 + i + dx * 5) * 8, 7 + rand(p * 7 + i + dy * 3) * 4, '#e9f3fcd8')
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = x + (rand(p * 31 + i) - 0.5) * 78, b = y + (rand(p * 17 + i) - 0.5) * 32
+      ellipse(a, b + 3, 17 + rand(p + i) * 12, 6 + rand(p * 3 + i) * 3, '#a8c6e35c')
+      ellipse(a, b, 16 + rand(p + i) * 12, 5 + rand(p * 3 + i) * 3, '#ffffffc8')
+    }
+    c.restore()
+  }
+  // The painted shelf leans left. Mirror it so that it always hangs over the lane it will fall into.
+  function cornice(p, x, y, dir) {
+    const q = G.offset(p, ...dir), right = q != null && coord(q)[0] > x
+    c.save()
+    c.translate(x, y + 17)
+    c.scale(right ? -1 : 1, 1)
+    sprite(art.prop6, 0, 0, 96)
+    c.restore()
+    for (let i = 0; i < 4 && !reducedMotion.matches; i++) {
+      const t = (now / 1700 + rand(p + i)) % 1
+      ellipse(x + (right ? 1 : -1) * (18 + i * 8), y - 34 + t * 34, 1.7, 1.7, 'rgba(255,255,255,' + (1 - t) + ')')
+    }
+  }
   // Build a continuous ridge. Shared edges are level seams, exposed edges get
   // broken rock, hanging turf and tiny flowers. Seed by position so cliffs don't
   // change shape when a spell invalidates the terrain cache.
@@ -1190,12 +1230,16 @@ const View = (() => {
       ['#394735', '#62823e', '#98b653', '#e4dc89', '#ffb7cb'],
       ['#213c47', '#386e68', '#69aa93', '#c1e6b7', '#b6afff'],
       ['#563d30', '#88613c', '#b69042', '#ffd77b', '#ff7450'],
-    ][level % 3]
+      ['#4c6079', '#9db8cf', '#dcebf6', '#ffffff', '#bfe4ff'],
+      ['#25353b', '#3b5f52', '#5f8a68', '#a9cc9b', '#9fb4ff'],
+    ][G.theme(level)]
     const stone = [
       ['#242938', '#444348', '#777264', '#bbb19a'],
       ['#171c34', '#303851', '#526479', '#93afbe'],
       ['#2d212d', '#4d3741', '#795450', '#c3916d'],
-    ][level % 3]
+      ['#26354d', '#445a78', '#7893b0', '#c9dcec'],
+      ['#19222f', '#2f3c4c', '#536475', '#8ea2ad'],
+    ][G.theme(level)]
     const corners = diamond(p)
     const drops = edgeNeighbors(p).map((q) => tile.h - (model.s.board[q]?.h || 0))
     const edges = corners.map(([a, b], i) => {
@@ -1523,7 +1567,7 @@ const View = (() => {
     c = cache.getContext('2d')
     c.imageSmoothingQuality = 'high'
     c.drawImage(img, 0, -H * 0.055, W, H * 1.055)
-    c.fillStyle = ['#081c3133', '#07182724', '#1e0d212a'][s.level % 3]
+    c.fillStyle = ['#081c3133', '#07182724', '#1e0d212a', '#17355a2e', '#0610202e'][G.theme(s.level)]
     c.fillRect(0, 0, W, H)
     c.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr)
     // Draw the valley first, then the foothills and summits over it.
@@ -1551,6 +1595,7 @@ const View = (() => {
             }
         }
         if (t.ground === 'ice') iceTile(p, x, y)
+        if (t.ground === 'snow') snowTile(p, x, y)
         if (t.ground === 'water') {
           water.add(p)
           continue
@@ -1746,6 +1791,7 @@ const View = (() => {
         poly([[x + a, y + b], [x + d, y + e]], null, '#1c0a05', 4, false)
       c.restore()
     }
+    weatherSigns(s)
     // Open starting tiles carry a faint summoning circle etched into the ground.
     if (s.deploying)
       for (const p of model.legal) {
@@ -1796,20 +1842,81 @@ const View = (() => {
       c.restore()
     }
   }
+  const arrow = (p, dir, color, shift = 0, size = 1) => {
+    const q = G.offset(p, ...dir) ?? p, [x, y] = coord(p), [a, b] = coord(q)
+    const flat = [dir[0] - dir[1], (dir[0] + dir[1]) * 0.5], n = Math.hypot(...flat) || 1
+    const ux = q === p ? flat[0] / n : (a - x) / (Math.hypot(a - x, b - y) || 1), uy = q === p ? flat[1] / n : (b - y) / (Math.hypot(a - x, b - y) || 1)
+    const at = (f, g) => [x + ux * (f * size + shift) - uy * g * size, y + uy * (f * size + shift) + ux * g * size * 0.6]
+    poly([at(14, 0), at(-2, 11), at(1, 4), at(-15, 4), at(-15, -4), at(1, -4), at(-2, -11)], color, '#0a1c34aa', 1.5)
+  }
+  // Everything the field announces: falling rocks, lightning, the current, the wind and avalanche lanes.
+  function weatherSigns(s) {
+    const map = G.maps[s.level], still = reducedMotion.matches
+    const beat = still ? 0.6 : 0.5 + 0.5 * Math.sin(now / 240)
+    if (map.flow)
+      for (const p of G.cells) {
+        const q = G.offset(p, ...map.flow)
+        if (s.board[p].ground !== 'water' || q == null || !['water', 'gap'].includes(s.board[q].ground)) continue
+        const fall = s.board[q].ground === 'gap'
+        c.save()
+        c.globalAlpha = fall ? 0.65 + 0.3 * beat : 0.42
+        arrow(p, map.flow, fall ? '#ff8a62' : '#d9fbff', still ? 0 : ((now / 45 + p) % 14) - 7, fall ? 1 : 0.8)
+        c.restore()
+      }
+    if (s.deploying) return
+    for (const m of s.strikes || []) {
+      const bolt = m.kind === 'bolt', col = bolt ? '#cdb4ff' : '#ffb765'
+      const pool = bolt && s.board[m.p].ground === 'water' ? G.flood(s, m.p, 'water') : [m.p]
+      for (const p of pool) {
+        c.save()
+        topClip(p, ...coord(p))
+        poly(diamond(p, 0.95), bolt ? 'rgba(150,110,255,' + (0.2 + 0.3 * beat) + ')' : 'rgba(255,120,30,' + (0.2 + 0.3 * beat) + ')', col, 2.6)
+        c.restore()
+      }
+      const [x, y] = coord(m.p)
+      glow(x, y, 62, col, 0.4 + 0.3 * beat)
+      ellipse(x, y, 36 - 8 * beat, 17 - 4 * beat, null, col, 2)
+    }
+    const o = hover != null && s.board[hover]?.obj
+    if (o?.kind === 6)
+      for (const p of G.slidePath(s, hover)) {
+        c.save()
+        topClip(p, ...coord(p))
+        poly(diamond(p, 0.94), '#d9f2ff70', '#ffffff', 2)
+        c.restore()
+      }
+    if (G.gusty(s))
+      for (const u of s.units) if (u.hp > 0 && !G.sheltered(s, u)) arrow(u.p, map.gale, '#ffffff', 30 + 6 * beat, 1.7)
+  }
+  // Signs that must stay above the figures standing on the tile.
+  function weatherIcons(s) {
+    if (s.deploying) return
+    for (const m of s.strikes || []) {
+      const [x, y0] = coord(m.p), t = G.at(s, m.p)
+      const y = y0 - (t ? sizes[t.k] + 46 : 62) + (reducedMotion.matches ? 0 : 4 * Math.sin(now / 260))
+      glow(x, y, 34, m.kind === 'bolt' ? '#a27bff' : '#ff8c32', 0.7)
+      if (m.kind === 'bolt') poly([[x + 3, y - 20], [x - 11, y + 3], [x - 1, y + 3], [x - 5, y + 20], [x + 12, y - 5], [x + 2, y - 5], [x + 8, y - 20]], '#fff3a8', '#4b2a91', 2.4)
+      else {
+        poly([[x - 14, y + 2], [x - 9, y - 13], [x + 5, y - 16], [x + 15, y - 3], [x + 9, y + 11], [x - 7, y + 12]], '#a98a6b', '#3a2416', 2.4)
+        poly([[x - 9, y - 13], [x + 1, y - 4], [x + 15, y - 3]], null, '#e9d0ad', 2, false)
+      }
+    }
+  }
   function prop(p, o) {
     const [x, y] = coord(p),
       k = o.kind,
-      size = [102, 82, 0, 73, 105, 91][k]
+      size = [102, 82, 0, 73, 105, 91, 88][k]
     shadow(x + 4, y + 5, 62)
     if (k === 1 || k === 4) glow(x, y - 40, 72, k === 1 ? '#00ffe6' : '#dc27ff', 0.47)
     if (k === 5) iceWall(p, x, y, o.hp < o.max)
+    else if (k === 6) cornice(p, x, y, o.dir)
     else sprite(art['prop' + k], x, y + 13, size)
     if (k === 1 || k === 4)
       for (let i = 0; i < 6; i++) {
         const v = (now * 0.0006 + rand(i)) % 1
         glow(x + rand(i + p) * 65 - 32, y - v * 100, 5, '#fffabc', Math.sin(v * pi))
       }
-    if (o.hp < o.max || k === 4 || hover === p)
+    if (o.hp < o.max || k === 4 || (hover === p && k !== 6))
       health(x, y - size - 1, o.hp / o.max, k === 4 ? '#ed75ff' : '#ffdd87')
   }
   function health(x, y, f, color, len = 44) {
@@ -1895,6 +2002,7 @@ const View = (() => {
   }
   async function play(clip, resolveHit) {
     if ((clip.ultimate || clip.a === 50) && !loaded['ultimate' + clip.a]) await fetchArt('ultimate' + clip.a)
+    if (clip.a === 47 && !loaded.pillar) await fetchArt('pillar')
     if (anim) throw new Error('Overlapping unit turns')
     return new Promise((resolve, reject) => {
       anim = { ...clip, t: 0, elapsed: 0, resolve, resolveHit, reject }
@@ -1922,7 +2030,7 @@ const View = (() => {
     return G.cells
       .map((p) => {
         const b = model.s.board[p]
-        return b.h + b.ground[0]
+        return b.h + b.ground.slice(0, 2)
       })
       .join('')
   }
@@ -3578,6 +3686,9 @@ const View = (() => {
     c.save()
     if (u.job === 'sentinel') tint('hue-rotate(195deg) saturate(.6) brightness(1.45)')
     if (u.job === 'siphon') tint('hue-rotate(-105deg) brightness(1.3)')
+    if (G.raiders[u.job]?.tint) tint(G.raiders[u.job].tint)
+    if (u.job === 'rime') tint('hue-rotate(195deg) saturate(.75) brightness(1.5)')
+    if (u.job === 'gale') tint('hue-rotate(235deg) saturate(1.2) brightness(1.2)')
     if (u.job === 'eater') tint('hue-rotate(55deg) brightness(1.35)')
     if (anim?.id !== u.id) impactPose(u,x,bottom,size)
     drawActor(u, x, bottom, size)
@@ -3641,6 +3752,43 @@ const View = (() => {
     else overhead()
   }
   function ambient() {
+    const theme = G.theme(model.s.level), still = reducedMotion.matches
+    const gale = G.gusty(model.s) && !model.s.deploying
+    if (theme === 3) {
+      const blow = gale ? 0.34 : 0.03
+      for (let i = 0; i < (gale ? 170 : 110); i++) {
+        const near = rand(i + 5), t = still ? 0 : now
+        const x = ((((rand(i) * 2100 + t * (blow + near * 0.03)) % 2100) + 2100) % 2100) - 250
+        const y = ((rand(i * 9) * 1300 + t * (0.03 + near * 0.06)) % 1300) - 200
+        ellipse(x + (still ? 0 : Math.sin(now / 900 + i) * 14), y, gale ? 6 + near * 10 : 1.4 + near * 2.8, 1.3 + near * 1.9, 'rgba(255,255,255,' + (0.35 + near * 0.5) + ')')
+      }
+      return
+    }
+    if (theme === 4) {
+      c.save()
+      c.lineCap = 'round'
+      for (const far of [0, 1]) {
+        c.beginPath()
+        for (let i = 0; i < 90; i++) {
+          const v = far ? 0.75 : 1.15, t = still ? 0 : now
+          const y = ((rand(i * 9 + far) * 1400 + t * v) % 1400) - 250
+          const x = rand(i + far * 200) * 2100 - 200 - (y + 250) * (gale ? 0.5 : 0.18), len = far ? 20 : 34
+          c.moveTo(x, y)
+          c.lineTo(x - len * (gale ? 0.5 : 0.18), y + len)
+        }
+        c.strokeStyle = far ? 'rgba(170,205,235,.26)' : 'rgba(210,235,255,.4)'
+        c.lineWidth = far ? 1.2 : 1.8
+        c.stroke()
+      }
+      // A soft, slow glow far behind the clouds. Never a hard flash.
+      const beat = (now % 9000) / 9000
+      if (!still && beat < 0.09) {
+        c.fillStyle = 'rgba(190,190,255,' + 0.1 * Math.sin((pi * beat) / 0.09) + ')'
+        c.fillRect(-500, -500, 2700, 1900)
+      }
+      c.restore()
+      return
+    }
     for (let i = 0; i < 70; i++) {
       const x = ((rand(i) * 2100 + now * (0.013 + rand(i * 6) * 0.021)) % 2100) - 250
       const y =
@@ -3656,7 +3804,7 @@ const View = (() => {
           0,
           3 + rand(i + 1) * 6,
           2 + Math.sin(now / 300 + i) * 1.5,
-          ['#ffbaceea', '#d2acffdb', '#ffc268dc'][model.s.level % 3],
+          ['#ffbaceea', '#d2acffdb', '#ffc268dc'][theme],
         )
         c.restore()
       } else glow(x, y, rand(i) * 5 + 2, '#ffee8c', 0.5 + 0.45 * Math.sin(now * 0.002 + i))
@@ -4277,8 +4425,61 @@ const View = (() => {
     if (e.caption) label('✦ ' + Locale.element('shatter'), 0, -19 - v * 30, '#85f6ff', 23)
     c.restore()
   }
+  // Weather strikes: a bolt, a boulder, an avalanche sweeping its lane, a gust across the field.
+  function nature(e, v) {
+    const [x, y] = coord(e.p), fade = 1 - v, still = reducedMotion.matches
+    c.save()
+    if (e.element === 'bolt') {
+      c.globalAlpha = Math.min(1, fade * 2.2)
+      c.globalCompositeOperation = 'lighter'
+      glow(x, y - 10, 120 * (1 - v * 0.4), '#a98bff', 0.8 * fade)
+      if (v < 0.4) {
+        const pts = Array.from({ length: 10 }, (_, i) => [x + (i === 9 ? 0 : (rand(e.p + i * 13) - 0.5) * 62), y - 560 + i * 62])
+        poly(pts, null, '#8f6bff', 13, false)
+        poly(pts, null, '#f7f1ff', 4.5, false)
+        poly([pts[5], [pts[5][0] + 46, pts[5][1] + 52], [pts[5][0] + 60, pts[5][1] + 104]], null, '#cdbcff', 3, false)
+      }
+      ellipse(x, y, 30 + v * 70, 14 + v * 33, null, '#d9ccff', 3 * fade)
+    } else if (e.element === 'rock') {
+      const land = still ? 1 : Math.min(1, v / 0.22), yy = y - 430 * (1 - land ** 2)
+      if (land < 1) poly([[x - 26, yy], [x - 18, yy - 30], [x + 9, yy - 36], [x + 28, yy - 9], [x + 17, yy + 12], [x - 13, yy + 14]], '#8d7158', '#33211a', 3)
+      else {
+        c.globalAlpha = fade
+        for (let i = 0; i < 12; i++) {
+          const a = i * 2.4, d = 16 + (v - 0.22) * (60 + rand(i) * 70), up = Math.sin(pi * Math.min(1, (v - 0.22) / 0.6)) * (20 + rand(i + 3) * 50)
+          const px = x + d * Math.cos(a), py = y + d * Math.sin(a) * 0.5 - up, z = 4 + rand(i) * 7
+          poly([[px - z, py], [px, py - z], [px + z, py + 1], [px, py + z]], i % 2 ? '#a88b6c' : '#6f5642', '#33211a', 1)
+        }
+        glow(x, y, 80, '#cdb08a', 0.5 * fade)
+      }
+    } else if (e.element === 'slide') {
+      const reach = still ? 5 : Math.min(1, v / 0.55) * 6
+      for (const [i, p] of [e.p, ...e.path].entries()) {
+        const step = G.dist(p, e.p), [a, b] = coord(p), t = (reach - step * 0.8) / 2
+        if (t <= 0) continue
+        c.globalAlpha = Math.min(1, t * 2) * Math.min(1, fade * 2.4)
+        for (let j = 0; j < 7; j++) {
+          const dx = (rand(i * 9 + j) - 0.5) * 118, lift = Math.sin(pi * Math.min(1, t)) * (26 + rand(j + i) * 60)
+          ellipse(a + dx, b + (rand(i + j * 5) - 0.5) * 38 - lift, 17 + rand(j + i * 3) * 20, 12 + rand(j) * 15, j % 3 ? '#ffffffd8' : '#bcd8f0c8')
+        }
+      }
+    } else {
+      // The wind crosses the whole screen in long curls.
+      c.globalAlpha = Math.sin(pi * v) * 0.85
+      const flat = [e.dir[0] - e.dir[1], (e.dir[0] + e.dir[1]) * 0.5], n = Math.hypot(...flat)
+      for (let i = 0; i < 22; i++) {
+        const go = (still ? 0.5 : v) * 1100 - 500 + rand(i) * 260, side = (rand(i + 60) - 0.5) * 1250
+        const px = 800 + (flat[0] * go - flat[1] * side) / n, py = 450 + (flat[1] * go + flat[0] * side) / n
+        const len = 90 + rand(i + 9) * 150
+        poly(Array.from({ length: 7 }, (_, k) => [px - (flat[0] / n) * len * (k / 6), py - (flat[1] / n) * len * (k / 6) + Math.sin(k * 0.9 + i) * 9]), null, '#f2fbff', 2 + rand(i) * 2.4, false)
+      }
+    }
+    if (e.caption && e.element !== 'gust') label('✦ ' + Locale.element(e.element), x, y - 88 - v * 24, e.element === 'rock' ? '#ffd29a' : '#e9f4ff', 22)
+    c.restore()
+  }
   function elementalBurst(e, v) {
     if (e.element === 'shatter' && !reducedMotion.matches) return iceBreak(e, v)
+    if (['bolt', 'rock', 'slide', 'gust'].includes(e.element)) return nature(e, v)
     const [x, y] = coord(e.p)
     const tint = palette[e.kind]
     const f = 1 - v
@@ -4693,6 +4894,7 @@ const View = (() => {
       c.restore()
     }
     for (const bars of lateBars.splice(0)) bars()
+    if (!anim) weatherIcons(model.s)
     if (risingTide) tidalWave(anim)
     if (isolate || risingTide) drawUnit(model.s.units[anim.id])
     if (model.s.deploying) {
@@ -4931,7 +5133,7 @@ const View = (() => {
       }
     if (sounded.size) list = list.filter((e) => !e.resource)
     let counts = {}
-    if (!anim && list.length) {
+    if (!anim && list.some((e) => !e.drift && !e.shift)) {
       const kind = list.find((f) => f.num?.startsWith('−'))?.kind || list[0].kind || 'arc'
       if (list.some((e) => e.num?.startsWith('−'))) {
         sealShock = now
@@ -4972,10 +5174,11 @@ const View = (() => {
         const caption = !sounded.has(e.element)
         if (caption) AudioScene.play(e.element)
         sounded.add(e.element)
-        effects.push({ ...e, caption, start: now + 80, ms: 950 })
+        effects.push({ ...e, caption, start: now + 80, ms: e.element === 'slide' ? 1300 : e.element === 'gust' ? 1200 : 950 })
         continue
       }
       const start = now
+      if (e.drift || e.shift) continue
       if (e.fall) {
         if (!reducedMotion.matches)
           effects.push({ p: e.p, from: e.from, unit: e.unit, actor: model.s.units[e.id], plunge: true, start, ms: 660 })
@@ -5035,6 +5238,7 @@ const View = (() => {
   const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
     const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
+    if ((G.maps[level].tiles || []).some(([, t]) => t.obj?.kind === 6)) list.add('prop6')
     // Rift crystals can call either basic foe.
     const called = G.maps[level].objective === 'crystals' ? [{ k: 3 }, { k: 4 }] : []
     const cast = [...party.map((k) => ({ k })), ...foes, ...called]
@@ -5058,6 +5262,7 @@ const View = (() => {
   // Finishers are large. Fetch them behind the battle, and let play() wait if one is early.
   function warm(s) {
     const keys = s.units.map((u) => ultimateKey(u.k)).filter((k) => k !== 'ultimate0')
+    if (s.units.some((u) => u.k === 10)) keys.push('pillar')
     load([...new Set(keys)]).catch(() => {})
   }
   async function init(m, progress) {

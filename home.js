@@ -10,7 +10,10 @@ function homeScreen() {
     .outerHTML.replace(/<defs>[\s\S]*?<\/defs>/, '')
     .replaceAll('url(#gold)', '#f8dc9a')
   let campaign = location.hash === '#campaign'
-  let selected = 0
+  // Open the map on the first stage that is not cleared yet.
+  // The active player's first stage still to be cleared.
+  const frontier = () => Math.max(0, Game.maps.findIndex((_, j) => read('aetherfall.heroes.1.clear.' + j) !== true))
+  let selected = frontier()
   function render() {
     document.documentElement.lang = Locale.code
     document.title = L('Aetherfall • The Stolen Sky', 'เอเธอร์ฟอลล์ • ท้องฟ้าที่ถูกขโมย')
@@ -18,6 +21,7 @@ function homeScreen() {
     const slots = Game.maps.map((_,i) => read(journeyKey(i+1))?.s)
     const last = read('aetherfall.last')
     const latest = slots[last - 1] ? last : slots.findIndex(Boolean) + 1
+    const climb = read(journeyKey('tower'))?.s
     const status = (s) =>
       tr(Game.maps[s.level].name) +
       ' · ' +
@@ -50,6 +54,9 @@ function homeScreen() {
             '<div class="homeLinks">' +
             (latest ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1])) : '') +
             homeButton('campaignGame', L('Campaign', 'แคมเปญ'), L('Choose a chapter', 'เลือกด่านที่ต้องการเล่น')) +
+            homeButton('towerGame', L('Endless Tower', 'หอคอยไร้ยอด'), climb && climb.result !== 'lost'
+              ? L('Continue · Floor ', 'ปีนต่อ · ชั้น ') + climb.tower.floor
+              : Heroes.towerBest() ? L('Best · Floor ', 'สถิติ · ชั้น ') + Heroes.towerBest() : L('Random floors · One life', 'สุ่มด่าน · พลาดแล้วเริ่มใหม่')) +
             homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare() ? '<img src="art/point.webp" alt=""><img src="art/stone.webp" alt=""> ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
             homeButton(
               'practiceGame',
@@ -72,7 +79,7 @@ function homeScreen() {
     }
     $('homeMusic').onclick = () => $('music').click()
     const resume = (n) => {
-      store('aetherfall.last', n)
+      if (n !== 'tower') store('aetherfall.last', n)
       location.href = 'index.html?play=' + n
     }
     if (hall) return Heroes.render(root, Number(hero[1]), render)
@@ -81,9 +88,11 @@ function homeScreen() {
       $('player').onclick = () => (location.hash = 'players')
       $('heroGame').onclick = () => (location.hash = 'hero-0')
       $('campaignGame').onclick = () => {
+        selected = frontier()
         location.hash = 'campaign'
       }
       $('practiceGame').onclick = enterLab
+      $('towerGame').onclick = () => resume('tower')
       if (latest) $('resumeGame').onclick = () => resume(latest)
     } else {
       $('homeBack').onclick = () => {
@@ -95,6 +104,12 @@ function homeScreen() {
           render()
           root.querySelector('[aria-pressed="true"]').focus({preventScroll:true})
         }
+      for (const b of root.querySelectorAll('[data-chapter]'))
+        b.onclick = () => {
+          selected = Number(b.dataset.chapter) * Game.CHAPTER
+          render()
+          root.querySelector('.acts [aria-pressed="true"]').focus({ preventScroll: true })
+        }
       for (const b of root.querySelectorAll('[data-resume]'))
         b.onclick = () => resume(Number(b.dataset.resume))
       for (const b of root.querySelectorAll('[data-stage]'))
@@ -102,7 +117,7 @@ function homeScreen() {
           const n = Number(b.dataset.stage)
           if (
             slots[n - 1] &&
-            !confirm(L('Replace the saved journey starting at chapter ', 'แทนที่เซฟที่เริ่มจากด่าน ') + n + '?')
+            !confirm(L('Replace the saved journey that starts at ', 'แทนที่เซฟที่เริ่มจากด่าน ') + tr(Game.maps[n - 1].name) + '?')
           )
             return
           const state = { s: Game.deploy(Game.start(n - 1)), id: 0, history: [] }

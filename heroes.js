@@ -86,7 +86,15 @@ const Heroes = (() => {
   // Later wins in a cleared chapter still pay one stone, up to three times.
   const againKey = (level) => key + '.again.' + level
   const again = (level) => Math.max(0, Math.min(3, Number(read(againKey(level))) || 0))
-  const stoneBudget = () => 6 + 3 * clears() + starTotal() + G.maps.reduce((sum, _, i) => sum + again(i), 0)
+  // The tower pays one stone for each new record floor, up to thirty.
+  const towerKey = 'aetherfall.tower.best'
+  const towerBest = () => Math.max(0, Math.floor(Number(read(towerKey)) || 0))
+  function towerReward(floor) {
+    const before = stoneBudget()
+    if (floor > towerBest()) store(towerKey, floor)
+    return { points: 0, stones: stoneBudget() - before }
+  }
+  const stoneBudget = () => 6 + Math.min(30, towerBest()) + 3 * clears() + starTotal() + G.maps.reduce((sum, _, i) => sum + again(i), 0)
   // Pay out a victory and report exactly what every hero gained.
   function reward(level, mask) {
     const before = [budget(), stoneBudget()]
@@ -175,7 +183,7 @@ const Heroes = (() => {
     }).join('') + '</div>'
   }
   function render(root, k, refresh) {
-    const from = /^[1-6]$/.test(query.get('from')) ? query.get('from') : ''
+    const from = query.get('from') === 'tower' || G.maps[Number(query.get('from')) - 1] ? query.get('from') : ''
     cancelAnimationFrame(frame)
     const b = get(k),
       v = values(k, b),
@@ -304,5 +312,7 @@ const Heroes = (() => {
       .filter(Boolean)
       .join(' · ')
   }
-  return { starMask, starTotal, render, apply, reward, spare, equipment, labSword, statGrid }
+  return {
+    towerBest,
+    towerReward, starMask, starTotal, render, apply, reward, spare, equipment, labSword, statGrid }
 })()

@@ -173,6 +173,62 @@ const AudioScene = (() => {
     } else sweep(8800, 1500, 0.33, 0.36, pan, 0, 0.003, 3)
     if (big) sweep(1200, 65, 0.66, 0.48, pan, 0.114, 0.025)
   }
+  // What each fighter hits with. Every weapon has its own bite, its own ring and its own weight.
+  const arms = { 0: 'sword', 2: 'arrow', 3: 'cleaver', 5: 'greatsword', 6: 'daggers', 8: 'axe', 10: 'hammer', 13: 'claws' }
+  // The shared body of a blow: a fast drop you feel, then a dull slap that small speakers can still carry.
+  function thud(weight, pan, at = 0) {
+    tone(150 - 34 * weight, 0.2 + 0.24 * weight, 0.24 + 0.22 * weight, 'sine', at, 38, 0.002)
+    tone(310 - 90 * weight, 0.09 + 0.05 * weight, 0.2 + 0.1 * weight, 'triangle', at, 74, 0.001)
+    sweep(1500 - 500 * weight, 110, 0.09 + 0.1 * weight, 0.4 + 0.25 * weight, pan, at, 0.001, 0.8)
+  }
+  function strike(arm, pan, big) {
+    const more = big ? 1.18 : 1
+    // Never play the same blow twice in exactly the same pitch.
+    const vary = 0.96 + Math.random() * 0.08
+    if (arm === 'sword') {
+      thud(0.45, pan)
+      sample(slice % 2 ? 'clash1' : 'clash2', 0.66 * more, 1.08 * vary, pan)
+      sweep(9000, 1900, 0.2, 0.34, pan, 0, 0.002, 2.4)
+      for (const [i, f] of [2350, 3560].entries()) tone(f * vary, 0.5, 0.032 / (i + 1), 'sine', 0.01, f * 0.99, 0.002)
+    } else if (arm === 'greatsword' || arm === 'cleaver') {
+      const huge = arm === 'greatsword'
+      thud(huge ? 1 : 0.6, pan)
+      sample('clash1', 0.7 * more, (huge ? 0.6 : 0.8) * vary, pan)
+      sample('crack', huge ? 0.62 : 0.4, huge ? 0.55 : 0.86, pan, 0.012)
+      if (huge) sample('boom', 0.5, 0.74, 0, 0.018)
+    } else if (arm === 'axe') {
+      // Bite first, then the split.
+      thud(0.95, pan)
+      sample('crack', 0.8 * more, 0.6 * vary, pan)
+      sample('clash1', 0.36, 0.56, pan, 0.008)
+      sample('boom', 0.42, 0.82, 0, 0.02)
+      for (let i = 0; i < 4; i++) sweep(760 - i * 90, 120, 0.12, 0.36 / (1 + i * 0.4), pan, 0.05 + i * 0.034, 0.002, 1.5)
+    } else if (arm === 'hammer') {
+      // All mass: a floor-shaking drop with an anvil ring on top.
+      thud(1.15, pan)
+      sample('boom', 0.72 * more, 0.6 * vary, 0)
+      for (const [i, f] of [412, 733, 1126, 1871].entries()) tone(f * vary, 0.62 - i * 0.09, 0.085 / (1 + i * 0.7), 'triangle', 0.004, f * 0.985, 0.001)
+      for (let i = 0; i < 5; i++) sweep(900 + Math.random() * 1300, 260, 0.14, 0.26, pan * 0.5 + 0.4 * Math.cos(i * 5), 0.07 + i * 0.036, 0.003, 1.4)
+    } else if (arm === 'daggers') {
+      // Light and doubled, with almost no weight.
+      for (const i of [0, 1]) {
+        const at = i * 0.078
+        sweep(9800, 1500, 0.11, 0.52, pan * 0.6 + (i ? -0.34 : 0.34), at, 0.001, 2.2)
+        sample('clash2', 0.3, (1.5 + i * 0.22) * vary, i ? -pan : pan, at + 0.004)
+        thud(0.12, pan, at)
+      }
+    } else if (arm === 'arrow') {
+      // A whistle that stops dead in wood and leather.
+      sweep(5400, 2600, 0.06, 0.3, pan, 0, 0.001, 4)
+      thud(0.3, pan, 0.012)
+      tone(520 * vary, 0.11, 0.2, 'triangle', 0.012, 170, 0.001)
+      for (let i = 0; i < 4; i++) tone((196 - i * 7) * vary, 0.05, 0.075 / (1 + i * 0.5), 'square', 0.05 + i * 0.03, 184, 0.002)
+    } else if (arm === 'claws') {
+      thud(0.8, pan)
+      for (let i = 0; i < 3; i++) sweep(5200 - i * 900, 420, 0.15, 0.44, pan + (i - 1) * 0.25, i * 0.034, 0.002, 1.7)
+      tone(128 * vary, 0.42, 0.12, 'sawtooth', 0.03, 52, 0.02)
+    }
+  }
   function impact(kind, pan = 0, big = false, actor = null, bow = false, id = 0, collapse = false) {
     if (!ctx || !enabled) return
     if (id === 43) {
@@ -183,6 +239,7 @@ const AudioScene = (() => {
     }
     if (collapse || [26, 27, 28, 38, 47].includes(id)) {
       stone(pan, big || collapse)
+      if (actor === 10 && id === 26) strike('hammer', pan, big)
       if (collapse) fracture(pan, true)
       return
     }
@@ -193,11 +250,13 @@ const AudioScene = (() => {
       return
     }
     if (id === 40) return // The ultimate owns its contact mix.
+    const arm = bow ? 'arrow' : id < 40 && !collapse ? arms[actor] : null
+    if (arm) strike(arm, pan, big)
     const steel = [1, 2, 3, 13, 14, 16, 20, 21, 22, 45, 50].includes(id)
     if (steel) {
       const heavy = [5, 8].includes(actor) || big
-      sample(slice % 2 ? 'clash1' : 'clash2', 0.84, heavy ? 0.68 : 1.02, pan)
-      sample('crack', heavy ? 0.73 : 0.44, heavy ? 0.52 : 0.79, pan, 0.012)
+      if (!arm) sample(slice % 2 ? 'clash1' : 'clash2', 0.84, heavy ? 0.68 : 1.02, pan)
+      if (!arm) sample('crack', heavy ? 0.73 : 0.44, heavy ? 0.52 : 0.79, pan, 0.012)
       if ([14, 16].includes(id)) sample('clash2', 0.65, 1.22, -pan, 0.094)
       if (!big || kind !== 'fire') return
     }
@@ -214,12 +273,12 @@ const AudioScene = (() => {
       sweep(580, 3800, 0.88, 0.12, pan, 0, 0.21, 2)
       return
     }
-    if (actor != null) contact(actor, pan, big, bow)
+    if (actor != null && !arm) contact(actor, pan, big, bow)
     const bright = ['heal', 'leaf', 'guard'].includes(kind)
     const bass = big ? 0.39 : bright ? 0.1 : 0.25
     tone(big ? 165 : 124, big ? 0.88 : 0.52, bass, 'sine', 0, 35, 0.004)
     sweep(430, 61, big ? 1.3 : 0.6, big ? 0.86 : 0.47, pan)
-    if (big || [0, 3, 5, 8].includes(actor)) {
+    if (big && !arm) {
       // Short, audible mid-bass punch even on small speakers.
       tone(335, 0.14, 0.275, 'triangle', 0, 78, 0.001)
       tone(123, 0.38, 0.245, 'sine', 0.028, 57, 0.006)
@@ -301,6 +360,25 @@ const AudioScene = (() => {
     if (k === 'frost') return fracture(0, false)
     if (k === 'mist' || k === 'melt') return sweep(5400, 830, 0.76, 0.28, 0, 0.04, 0.12)
     if (k === 'shock' || k === 'wildfire') return
+    if (k === 'bolt') {
+      // A sharp crack, then thunder rolling away.
+      sample('crack', 0.95, 1.18)
+      sweep(8200, 420, 0.22, 0.7, 0, 0, 0.001, 1.2)
+      sample('boom', 1.05, 0.62, 0, 0.05)
+      for (let i = 0; i < 5; i++) sweep(260 - i * 30, 60, 0.7, 0.55 / (1 + i * 0.4), i % 2 ? 0.5 : -0.5, 0.18 + i * 0.21, 0.08)
+      return
+    }
+    if (k === 'rock') return stone(0, true)
+    if (k === 'slide') {
+      sample('crack', 0.7, 0.7)
+      tone(58, 1.7, 0.3, 'sine', 0.05, 36, 0.3)
+      for (let i = 0; i < 7; i++) sweep(420 + i * 190, 130, 0.85, 0.5, Math.sin(i * 3) * 0.5, i * 0.13, 0.12)
+      return
+    }
+    if (k === 'gust') {
+      for (const [at, pan] of [[0, -0.6], [0.28, 0.5]]) sweep(320, 1500, 0.75, 0.42, pan, at, 0.36, 2.2)
+      return sweep(1500, 260, 0.8, 0.3, 0, 0.62, 0.1, 2)
+    }
     if (k === 'miss') {
       sweep(1800, 420, 0.37, 0.24, -0.4)
       return
@@ -380,9 +458,43 @@ const AudioScene = (() => {
   ]
   // Extra layers timed to the large set pieces drawn in spectacle.js.
   function setPieceSound(id, phase, s, pan) {
-    if (![45, 48, 49].includes(id)) return
+    if (![42, 43, 45, 47, 48, 49].includes(id)) return
     const flight = (Ultimate.profile(id).flight * s) / 1000
-    if (id === 45) {
+    if (id === 42) {
+      if (phase === 'charge') sweep(70, 520, 1.2 * s, 0.34, 0, 0, 0.95 * s, 0.9)
+      else if (phase === 'launch') {
+        // The rain starts as single whistles and ends as one long hiss.
+        for (let i = 0; i < 16; i++)
+          sweep(6200 - i * 130, 900, 0.16 * s, 0.17 + i * 0.008, Math.sin(i * 2.1) * 0.7, flight * (0.34 + 0.6 * (i / 16) ** 0.75), 0.01, 2.4)
+      } else {
+        for (let i = 0; i < 3; i++) sample('blast', 0.72 - i * 0.07, 0.62, (i - 1) * 0.55, i * 0.075 * s)
+        sample('boom', 0.95, 0.5, 0, 0.03)
+        sweep(420, 60, 1.3 * s, 0.4, 0, 0.1 * s, 0.05, 0.8)
+      }
+    } else if (id === 43) {
+      if (phase === 'charge') tone(98, 1.1 * s, 0.13, 'sine', 0, 49, 0.4 * s)
+      else if (phase === 'impact') {
+        for (const side of [-1, 1]) sweep(9200, 700, 0.3 * s, 0.6, side * 0.7, side > 0 ? 0.055 * s : 0, 0.003, 1.6)
+        sample('crack', 1.25, 0.6, 0, 0.05 * s)
+        sample('boom', 0.8, 0.48, 0, 0.08 * s)
+        for (const [i, r] of [1, 1.5, 2.67].entries()) tone(330 * r, 1.3 * s, 0.05 / (i + 1), 'sine', 0.1 * s, 322 * r, 0.004)
+      }
+    } else if (id === 47) {
+      if (phase === 'charge') sweep(40, 150, 1.15 * s, 0.42, 0, 0, 0.9 * s, 1.1)
+      else if (phase === 'launch') {
+        // Two pillars land before the skill resolves. The third lands with it.
+        for (let i = 0; i < 2; i++) {
+          const at = flight * (0.5 + (0.5 * (i + 1)) / 3)
+          sweep(1500, 90, 0.2 * s, 0.32, i ? 0.4 : -0.4, at - 0.2 * s, 0.17 * s, 1.2)
+          sample('boom', 0.9 - i * 0.08, 0.6, i ? 0.4 : -0.4, at)
+          sample('crack', 0.6, 0.42, i ? 0.4 : -0.4, at + 0.02)
+        }
+      } else {
+        sample('boom', 0.68, 0.72, 0)
+        sample('crack', 0.5, 0.62, 0.2, 0.03)
+        sweep(260, 34, 1.5 * s, 0.5, 0, 0.05, 0.02, 0.9)
+      }
+    } else if (id === 45) {
       if (phase === 'charge') sweep(48, 190, 1.2 * s, 0.4, 0, 0, 0.9 * s, 1.2)
       else if (phase === 'launch') {
         sample('swing2', 1, 0.5, -0.4, flight * 0.45)

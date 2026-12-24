@@ -70,7 +70,7 @@ const Profiles = (() => {
   const saveKeyOf = (n) => 'aetherfall.save.' + n
   const slot = (n) => {
     const v = read(saveKeyOf(n))
-    return v?.s && Number.isInteger(v.journey) ? v : null
+    return v?.s && (Number.isInteger(v.journey) || v.journey === 'tower') ? v : null
   }
   const slots = () => Array.from({ length: SLOTS }, (_, i) => slot(i + 1))
   const keep = (n, journey, s, id) => store(saveKeyOf(n), { journey, s, id, at: Date.now() })
@@ -82,7 +82,7 @@ const Profiles = (() => {
     return true
   }
   const place = (s) =>
-    L('Chapter ', 'ด่าน ') + (s.level + 1) + ' ' + tr(Game.maps[s.level].name) + ' · ' +
+    (s.tower ? L('Tower · Floor ', 'หอคอย · ชั้น ') + s.tower.floor + ' ' : L('Chapter ', 'บท ') + (Math.floor(s.level / Game.CHAPTER) + 1) + L(' · Stage ', ' · ด่าน ') + ((s.level % Game.CHAPTER) + 1) + ' ') + tr(Game.maps[s.level].name) + ' · ' +
     (s.result ? L('Result', 'ผลการต่อสู้') : s.deploying ? L('Deployment', 'จัดทีม') : L('Turn ', 'เทิร์น ') + s.turn)
   const when = (at) =>
     new Date(at).toLocaleString(Locale.code === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })

@@ -1757,6 +1757,29 @@ html:lang(th) .skyTitle {
 #practiceGame {
   --row: 100%;
 }
+#towerGame {
+  --row: 33.333333%;
+}
+#home .homeLinks:has(#resumeGame) {
+  width: min(35vw, 53vh);
+  gap: .4vh;
+  margin-top: 1.4vh;
+}
+#towerGame {
+  position: relative;
+}
+#towerGame::before {
+  content: '';
+  position: absolute;
+  left: 4.6%;
+  top: 11%;
+  height: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #d9a653;
+  box-shadow: 0 0 0 1px #2b1a0a, inset 0 0 8px #000a;
+  background: url(art/story.webp) 88% 2% / 700% auto;
+}
 .homeLinks button {
   width: 100%;
   aspect-ratio: 5.6;
@@ -2335,7 +2358,7 @@ html:lang(th) .skyTitle {
 .journey header strong {font-size:1.45em}
 .journey #homeBack,#home:has(.journey) .homeTools {top:5.5%;transform:translateY(-50%)}
 .atlas {
-  position:relative; background:linear-gradient(#06214316,#0709162e),url(art/story.webp) center/100% 100%;
+  position:relative; background:linear-gradient(#06214316,#0709162e),var(--map,url(art/story.webp)) center/100% 100%;
   box-shadow:inset 0 0 5vw #050d22;
 }
 .atlas svg {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}
@@ -2371,6 +2394,15 @@ html:lang(th) .skyTitle {
 .sentinel {filter:hue-rotate(195deg) saturate(.6) brightness(1.45)}
 .siphon {filter:hue-rotate(-105deg) brightness(1.3)}
 .eater {filter:hue-rotate(55deg) brightness(1.35)}
+.rime {filter:hue-rotate(195deg) saturate(.75) brightness(1.5)}
+.gale {filter:hue-rotate(235deg) saturate(1.2) brightness(1.2)}
+.raider.howler {filter:hue-rotate(150deg) saturate(.45) brightness(1.75)}
+.raider.stormer {filter:hue-rotate(205deg) saturate(1.5) brightness(1.1)}
+.journey .acts {height:auto;right:auto;position:absolute;z-index:2;bottom:1.6%;left:50%;transform:translateX(-50%);display:flex;gap:.45em}
+.acts button {white-space:nowrap;display:grid;gap:.05em;min-height:44px;padding:.3em .95em;border:1px solid #bd9455;border-radius:8px;background:#071a32d9;color:#cfe0f3;font-size:.8em;text-align:center}
+.acts button b {color:#ffdf9f}
+.acts button[aria-pressed=true] {background:linear-gradient(#fff0b9,#dca455);color:#2c160a}
+.acts button[aria-pressed=true] b {color:#2c160a}
 .mission footer {margin-top:auto;display:grid;gap:.5em;padding:.6em 1em .9em;border-top:1px solid #ddb47677}
 .mission button {background:#12375a;border:1px solid #ffdd9c;border-radius:6px;padding:.4em;color:#ffecb7}
 .mission [data-stage] {background:linear-gradient(#fff0b9,#dca455);font-weight:bold;color:#2c160a;font-size:1.12em}
@@ -2388,6 +2420,7 @@ html:lang(th) .skyTitle {
   .mission{border:0}
   .site span{font-size:2vw}
   .site b{font-size:2.6vw}
+  .acts button{font-size:2.3vw;padding:.3em .6em}
   .site span{top:85%}
 }
 .journey :is(header,footer){position:static;height:auto}
@@ -2396,17 +2429,17 @@ html:lang(th) .skyTitle {
 .journey .site:not(:disabled):active{transform:translate(-50%,-50%) scale(.96)}
 .journey .scout{height:auto}
 .raider {display:inline-block;flex:none}
-.raider.fang,.raider.winter,.raider.bomber {
+.raider {
   background-image:url(art/raiders.webp);
   background-size:400% 300%;
   background-repeat:no-repeat;
 }
-.raider.fang{background-position:0 0}
-.raider.winter{background-position:0 46%}
+.raider.fang,.raider.howler{background-position:0 0}
+.raider.winter,.raider.stormer{background-position:0 46%}
 .raider.bomber{background-position:0 100%}
 .brief .roster .raider{width:2.7em;height:2.7em}
-.labGrid.foe{grid-template-columns:repeat(6,1fr)}
-.labGrid.foe :is(img,.raider){width:80px;height:80px}
+.labGrid.foe{grid-template-columns:repeat(8,1fr)}
+.labGrid.foe :is(img,.raider){width:62px;height:62px}
 .labGrid.foe b{font-size:16px}
 
 .stars{letter-spacing:.12em;color:#ffd978}
@@ -2523,3 +2556,4 @@ html:lang(th) .skyTitle {
 .statuses li{display:flex;align-items:center;gap:8px;font-size:.92em;line-height:1.3}
 .statuses img{width:26px;height:26px;flex:none}
 .statuses b{color:#ffe7ae}
+@media (orientation:landscape) and (max-height:460px){.acts button{min-height:34px;padding:.15em .7em;font-size:1.35vw}}

@@ -229,7 +229,7 @@ const Game = (() => {
     }
   }
   const cooldown = (s, u, a) => Math.max(0, (u.readyOn?.[a] || 0) - s.turn)
-  const feat = (s, id, n = 1) => { if (s.feats) s.feats[id] += n }
+  const feat = (s, id, n = 1) => { if (s.feats) s.feats[id] = (s.feats[id] || 0) + n }
   for (const id of [14, 15, 16, 43]) skills[id].kind = 'venom'
   for (const id of [29, 30, 31, 48]) skills[id].kind = 'time'
   skills[35].kind = 'spirit'
@@ -243,6 +243,7 @@ const Game = (() => {
   // The ground decides which ancient answers Orion's call.
   function spiritOf(b) {
     if (b.flame) return 'fire'
+    if (b.ground === 'snow') return 'ice'
     if (['ice', 'water', 'brush'].includes(b.ground)) return b.ground
     return b.h ? 'peak' : 'stone'
   }
@@ -356,7 +357,7 @@ const Game = (() => {
       case 33:
         for (const q of list) {
           const v = at(s, q)
-          if (a === 24 && s.board[q].ground === 'water') {
+          if (a === 24 && ['water', 'snow'].includes(s.board[q].ground)) {
             clearGround(q)
             fx.push({ p: q, kind: 'guard', element: 'frost' })
           }
@@ -563,6 +564,8 @@ const Game = (() => {
     fang: {name:'Duskfang', row:0, steps:5, range:1, power:18, stats:[22,8,2,2,0,108,14,24,155]},
     winter: {name:'Frostbinder', row:1, steps:2, range:4, power:13, stats:[10,17,1,6,0,102,4,10,145]},
     bomber: {name:'Cinder Goblin', row:2, steps:3, range:4, power:20, stats:[24,9,1,3,1,100,6,12,155]},
+    howler: {name:'Snow Howler', row:0, steps:5, range:1, power:17, stats:[22,8,2,3,0,106,12,20,150], tint:'hue-rotate(150deg) saturate(.45) brightness(1.75)'},
+    stormer: {name:'Stormcaller', row:1, steps:3, range:4, power:14, stats:[10,18,1,5,0,102,6,14,150], tint:'hue-rotate(205deg) saturate(1.5) brightness(1.1)'},
   }
   const maps = [
     {
@@ -610,6 +613,7 @@ const Game = (() => {
       extra: [[3, 74, 'fang'], [3, 82]],
       waves: [{ turn: 3, foes: [[3, 65], [4, 52]] }, { turn: 5, foes: [[3, 74, 'reaver']] }],
       quest: { kind: 'shock', n: 4 },
+      flow: [0, 1],
       gaps: [40, 41, 43, 44, 47, 48, 49, 53, 77, 87, 97],
       tactic: 'ข้ามท่อส่งน้ำทางเหนือ หรือบุกผ่านลำน้ำกลางแผนที่ไปทำลายคริสตัล',
       high: [22, 67, 4, 5, 14, 15, 20, 21, 30, 31, 65, 66, 75, 76, 84, 85, 94, 95],
@@ -667,10 +671,11 @@ const Game = (() => {
       extra: [[3,72,'fang'],[4,83,'bomber']],
       waves: [{turn:2,foes:[[3,57]]},{turn:3,foes:[[3,72,'reaver'],[4,82,'winter']]},{turn:4,foes:[[3,57,'fang'],[4,68]]},{turn:5,foes:[[3,73,'sentinel'],[3,72]]}],
       quest: { kind: 'fall', n: 2 },
+      rocks: [[26,36,43,53,66],[25,35,47,67,57],[17,27,54,66,43]],
       gaps: [40,41,42,45,46,48,49,50,51,52,55,56,58,59,64,65,75],
       high: [22,23,31,32,33,37,38,67,68,69,72,81,82,83,91,92],
       water: [12,13,14,24,34,44,54,53,63,73,74,84,85,86,96],
-      props: [[35,1],[61,1],[78,1],[36,2],[43,2],[47,2],[66,2],[71,2],[93,2]],
+      props: [[35,1],[61,1],[36,2],[43,2],[47,2],[66,2],[71,2],[93,2]],
     },
     {
       name: 'Mirrorwater Shrine', art: 'moon', objective: 'crystals', goal: 'Break both rift crystals',
@@ -685,7 +690,7 @@ const Game = (() => {
       gaps: [40,41,48,49,54,55,64,65,74,75,84,85,94,95],
       high: [20,21,30,31,32,37,38,67,68,77,78,82,83,91,92,93],
       water: [13,23,33,43,53,63,73,83,93,34,35,36,46,56,66,76,86,96,44,45],
-      props: [[61,4],[87,4],[24,1],[62,1],[58,1],[22,2],[47,2],[52,2],[57,2],[81,2]],
+      props: [[61,4],[87,4],[24,1],[62,1],[22,2],[47,2],[52,2],[57,2],[81,2]],
     },
     {
       name: 'Citadel of the Last Sun', art: 'dusk', objective: 'boss', goal: 'Defeat Veyron, the Sun Eater',
@@ -693,7 +698,7 @@ const Game = (() => {
       tactic: 'กำจัดนักสูบเวทก่อน แล้วรุมโจมตีเวย์รอนขณะเสียหลักเพื่อหยุดการฟื้นเลือด',
       heroes: [15,16,17], peaks: [33,68,83],
       foes: [[5,83,'eater'],[3,44,'sentinel'],[4,62,'siphon'],[4,68,'bomber'],[3,76,'fang']],
-      bossHp: 120,
+      bossHp: 150,
       extra: [[3,64,'reaver'],[4,79,'sniper']],
       waves: [{turn:3,foes:[[3,69]]},{turn:5,foes:[[4,72,'winter']]}],
       collapse: [[21,23,34,33,22],[62,53,72,43,74],[52],[79,88,78,76,86],[47,48,28,29,49]],
@@ -701,9 +706,354 @@ const Game = (() => {
       gaps: [30,31,35,36,38,39,45,46,50,51,58,59,63,66,73,77,87,97],
       high: [22,23,32,33,34,47,57,67,68,72,74,75,81,82,83,84,85,92,93,94],
       water: [12,13,14,24,34,44,54,55,56,65,75,76,86,96],
-      props: [[37,1],[61,1],[85,1],[21,2],[43,2],[48,2],[53,2],[71,2],[78,2]],
+      props: [[61,1],[85,1],[21,2],[43,2],[48,2],[53,2],[71,2],[78,2]],
     },
   ]
+  // Chapters 2 and 3 are drawn as text. Columns run x = -2…11, rows y = -2…11.
+  // . stone, ^ hill, A summit, ~ water, # ravine, " brush, s snow, i ice, L life rune, M mana rune,
+  // C crystal, and v u > < a snow cornice on a hill whose avalanche runs that way.
+  const CHAPTER = 6
+  const theme = (level) => ({ court: 0, moon: 1, dusk: 2, snow: 3, storm: 4 })[maps[level].art]
+  function sketch({ grid, foes, extra, waves, ...rest }) {
+    const tiles = [], props = [], peaks = []
+    const legend = {
+      '.': {}, '^': { h: 1 }, A: { h: 2 }, '~': { ground: 'water' }, '#': { ground: 'gap' }, '"': { ground: 'brush' },
+      s: { ground: 'snow' }, i: { ground: 'ice' }, L: { rune: true }, M: { rune: 'mana' }, C: {},
+      v: { h: 1, dir: [0, 1] }, u: { h: 1, dir: [0, -1] }, '>': { h: 1, dir: [1, 0] }, '<': { h: 1, dir: [-1, 0] },
+    }
+    grid.forEach((row, j) => [...row].forEach((mark, i) => {
+      if (mark === ' ') return
+      const p = tileId(i - 2, j - 2), { dir, ...tile } = legend[mark]
+      if (!valid.has(p)) throw Error(rest.name + ' has a tile off the board at ' + (i - 2) + ',' + (j - 2))
+      const made = { h: 0, ground: 'stone', ...tile }
+      if (mark === 'C') {
+        props.push([p, 4])
+        made.obj = { kind: 4, hp: rest.crystal || 150, max: rest.crystal || 150 }
+      }
+      if (dir) made.obj = { kind: 6, hp: 1, max: 1, dir }
+      tiles.push([p, made])
+    }))
+    if (tiles.length !== cells.length) throw Error(rest.name + ' covers ' + tiles.length + ' tiles')
+    const place = (list = []) => list.map(([k, x, y, job]) => (job ? [k, tileId(x, y), job] : [k, tileId(x, y)]))
+    return {
+      heroes: [15, 16, 17], peaks, high: [], water: [], gaps: [], props, tiles,
+      foes: place(foes), extra: place(extra), waves: waves.map((w) => ({ turn: w.turn, foes: place(w.foes) })), ...rest,
+    }
+  }
+  maps.push(
+    ...[
+      {
+        name: 'Whitefall Gate', art: 'snow', goal: 'Defeat all enemies',
+        story: 'The sky came home, but the seasons did not. Snow has fallen on the northern gate for a hundred days, and something is howling inside it.',
+        tactic: 'ยิงชะง่อนหิมะให้ถล่มใส่ศัตรู หรือใช้ธนูไฟละลายหิมะเป็นน้ำแล้วช็อตด้วยสายฟ้า',
+        quest: { kind: 'slide', n: 3 },
+        foes: [[3, 6, 3], [3, 7, 4, 'howler'], [4, 9, 2], [3, 6, 1, 'howler']],
+        extra: [[3, 8, 4], [4, 8, 2]],
+        waves: [{ turn: 3, foes: [[3, 8, 6], [3, 8, 3, 'howler']] }],
+        grid: [
+          '       s.ss',
+          '      s^..^s',
+          '     .^v^.ss.',
+          '    ..^..s.^^.',
+          '   s~~..sss.^.',
+          '  ^.~~.sss..<^',
+          ' s^..~.ss.sL^.',
+          's...."~~#ss...',
+          'ss...."##M.s.',
+          '.s...^^#s..s',
+          '..s..^.s.^.',
+          ' ..ss..s^.',
+          '  ..."...',
+          '   .s...',
+        ],
+      },
+      {
+        name: 'Howling Ledge', art: 'snow', goal: 'Defeat all enemies', gale: [1, 0],
+        story: 'The cliff road is open to the wind. Every few breaths it tries to throw the whole world off the edge.',
+        tactic: 'ลมพัดทุก 3 เทิร์น หลบหลังเนินหรือเพื่อน แล้วต้อนศัตรูไปริมเหวให้ลมทำงานแทน',
+        quest: { kind: 'fall', n: 3 },
+        foes: [[3, 6, 2, 'howler'], [4, 9, 4], [3, 7, 4], [4, 6, 0, 'winter'], [3, 8, 6, 'sentinel']],
+        extra: [[3, 5, 2], [4, 9, 6]],
+        waves: [{ turn: 3, foes: [[3, 7, 2, 'howler'], [3, 8, 3]] }, { turn: 5, foes: [[4, 9, 4, 'sniper']] }],
+        grid: [
+          '       ..s.',
+          '      .s.^#.',
+          '     ..^..s#.',
+          '    .s.#.^.##.',
+          '   ..M#..s.#.^',
+          '  ^...#..sL.#.',
+          ' s^..^.s..^.#.',
+          '.....s.#..^.#.',
+          '.s...^.#".s.#',
+          '.....s.#.s^.',
+          '..s..^.s.M.',
+          ' .^...#s..',
+          '  .s..#..',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Avalanche Pass', art: 'snow', objective: 'survive', turns: 6, goal: 'Hold out for 6 turns',
+        story: 'The last sleds are leaving the valley. Above the pass, a century of snow is waiting for one loud noise.',
+        tactic: 'รอให้ศัตรูเข้าแนวแล้วค่อยยิงชะง่อนหิมะ หนึ่งก้อนกวาดได้ทั้งแถว',
+        quest: { kind: 'slide', n: 5 },
+        foes: [[3, 7, 3, 'howler'], [3, 6, 3], [4, 9, 2], [3, 8, 6, 'sentinel'], [4, 9, 5, 'winter']],
+        extra: [[3, 8, 1, 'howler'], [4, 10, 5]],
+        waves: [
+          { turn: 2, foes: [[3, 8, 3]] },
+          { turn: 3, foes: [[3, 9, 4, 'howler'], [4, 9, 2]] },
+          { turn: 4, foes: [[3, 8, 1], [3, 8, 6]] },
+          { turn: 5, foes: [[3, 9, 5, 'howler'], [3, 8, 3, 'reaver']] },
+        ],
+        grid: [
+          '       .^v^',
+          '      ..s.s.',
+          '     ^..ss.^.',
+          '    >^.s..s...',
+          '   ^..#.s..s.^',
+          '  ...^#..ss.^<',
+          ' ....M..#ss..s',
+          '......^.#.s.s.',
+          '......^.#ss..',
+          '.....L.s.s..',
+          '.s.^.#.s.^u',
+          ' ..s.#..s.',
+          '  ...s...',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Frozen Mirror Lake', art: 'snow', objective: 'crystals', goal: 'Break both rift crystals', crystal: 110,
+        story: 'Two crystals sleep on the lake and keep it frozen. Under the ice, spring is knocking.',
+        tactic: 'บนน้ำแข็งผลักได้ไกล 4 ช่อง ผลักศัตรูให้ไถลลงช่องน้ำแข็งแตก',
+        quest: { kind: 'fall', n: 2 },
+        foes: [[4, 9, 0, 'winter'], [3, 8, 3, 'howler'], [3, 8, 4], [4, 9, 6]],
+        extra: [[3, 9, 2, 'sentinel'], [4, 9, 3]],
+        waves: [{ turn: 4, foes: [[3, 7, 5, 'howler']] }, { turn: 7, foes: [[4, 9, 3]] }],
+        grid: [
+          '       .s..',
+          '      .s..s.',
+          '     .siiii^.',
+          '    s.iii^C^..',
+          '   ..ii#iii.^.',
+          '  .^.iiiiii.s.',
+          ' s.^.ii#iiiM.s',
+          '.....siiii#i..',
+          's....iiiiiis.',
+          '.....^i#ii^.',
+          '.s.L..iiC^.',
+          ' ..s..i.^.',
+          '  .s.....',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Hall of Lost Seasons', art: 'snow', goal: 'Defeat all enemies', gale: [0, 1],
+        story: 'Spring, summer and autumn hang here in frozen glass. The Winter King’s guard stands between you and the doors.',
+        tactic: 'ลมพัดทุก 3 เทิร์นและมีชะง่อนหิมะ 2 ก้อน เลือกจังหวะให้ดีแล้วใช้ทั้งสองอย่างพร้อมกัน',
+        quest: { kind: 'chain', n: 4 },
+        foes: [[3, 6, 1, 'sentinel'], [4, 10, 1, 'sniper'], [3, 7, 3, 'howler'], [3, 5, 1, 'howler'], [4, 9, 4, 'siphon']],
+        extra: [[4, 8, 3, 'bomber'], [3, 9, 5]],
+        waves: [{ turn: 3, foes: [[3, 9, 6], [4, 10, 3, 'winter']] }, { turn: 5, foes: [[3, 7, 2, 'howler'], [3, 8, 1, 'reaver']] }],
+        grid: [
+          '       .ss.',
+          '      s.^.s.',
+          '     .>^..s^.',
+          '    s...s...^.',
+          '   ..#..ss.M.s',
+          '  .s##...s..^.',
+          ' ..^.~~.^#..s.',
+          '....."~~##.s..',
+          '.s...^.~.#s..',
+          '.....s.~.s^<',
+          '..s.^.s.L.^',
+          ' ..#..s...',
+          '  .s.#...',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Throne of the Winter King', art: 'snow', objective: 'boss', goal: 'Defeat Hrimgar, the Winter King', gale: [0, 1], bossHp: 80,
+        story: 'Hrimgar did not steal winter. He stayed in it, alone, until it became a kingdom. Now he will not let it end.',
+        tactic: 'เก็บชะง่อนหิมะไว้ใช้ก่อนบอสเข้าช่วงที่ 3 เพราะเขาจะถล่มทุกก้อนที่เหลือใส่เรา',
+        quest: { kind: 'turns', n: 7 },
+        foes: [[5, 9, 2, 'rime'], [3, 7, 3, 'howler'], [3, 6, 1, 'sentinel'], [4, 10, 3, 'winter'], [3, 8, 5, 'howler']],
+        extra: [[3, 7, 1, 'reaver'], [4, 9, 5]],
+        waves: [{ turn: 3, foes: [[3, 6, 4]] }, { turn: 5, foes: [[4, 10, 4, 'winter']] }],
+        grid: [
+          '       ^A^.',
+          '      .^.^s.',
+          '     s.v.sss.',
+          '    ..s.s.s^^.',
+          '   s...ss.^A^.',
+          '  .^.#.s.s^^s.',
+          ' s.^.##~~.s.L.',
+          '......#~~.s..s',
+          '.s...^M~.s.^<',
+          '.....s.~.s..',
+          '.s.^..s~.^.',
+          ' ..#.s.s..',
+          '  .s.....',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Drowned Fields', art: 'storm', goal: 'Defeat all enemies', rain: true, bolts: 1,
+        story: 'A hundred winters melted in one night. The farms are lakes now, and the clouds are choosing targets.',
+        tactic: 'ฟ้าผ่าคนที่ยืนสูงที่สุดของแต่ละฝ่าย หลบออกจากวง แล้วสาดน้ำให้ศัตรูโดนพร้อมกัน',
+        quest: { kind: 'storm', n: 4 },
+        foes: [[3, 6, 3], [4, 9, 0, 'stormer'], [3, 8, 4], [3, 6, 1], [3, 7, 6]],
+        extra: [[4, 8, 2, 'stormer'], [3, 7, 4, 'fang']],
+        waves: [{ turn: 3, foes: [[3, 9, 4], [3, 7, 2, 'fang']] }],
+        grid: [
+          '       ....',
+          '      ."..^.',
+          '     ..~~.^^.',
+          '    .~~..~.^..',
+          '   ."~..~~..M.',
+          '  ^..~~~..~..^',
+          ' .^..~..".~.^.',
+          '.....~..^.~~..',
+          '......~~..#~.',
+          '.....^L~..##',
+          '....".~~."#',
+          ' ..^..~...',
+          '  .......',
+          '   .....',
+        ],
+      },
+      {
+        name: 'The Broken Dam', art: 'storm', goal: 'Defeat all enemies', rain: true, flow: [0, 1],
+        story: 'The old dam held back a river. It is holding back an ocean now, and it is losing.',
+        tactic: 'ใครจบเทิร์นในแม่น้ำจะถูกพัดลงไป 1 ช่อง ผลักศัตรูลงน้ำใกล้ปากเหวแล้วปล่อยให้น้ำพาไป',
+        quest: { kind: 'fall', n: 3 },
+        foes: [[3, 8, 3], [4, 9, 1, 'stormer'], [3, 7, 6, 'sentinel'], [3, 8, 0, 'reaver'], [4, 9, 5]],
+        extra: [[3, 7, 1, 'fang'], [4, 8, 7, 'bomber']],
+        waves: [{ turn: 3, foes: [[3, 8, 4, 'fang'], [3, 7, 2]] }, { turn: 5, foes: [[4, 9, 1, 'sniper'], [3, 8, 6]] }],
+        grid: [
+          '       ~~..',
+          '      .~~.^.',
+          '     ..~~.^^.',
+          '    .^.~~..^..',
+          '   ..".~~...L.',
+          '  .^...~~~..".',
+          ' ....^.~~~..^.',
+          '.......~~~.^..',
+          '.....^.~~..M.',
+          '.......~~.^.',
+          '..^...^##..',
+          ' ..."..##.',
+          '  .....##',
+          '   ....#',
+        ],
+      },
+      {
+        name: 'Thunder Causeway', art: 'storm', objective: 'survive', turns: 6, goal: 'Hold out for 6 turns', rain: true, bolts: 2,
+        story: 'The ferries can only cross between thunderclaps. Hold the causeway while they load.',
+        tactic: 'เทิร์นคู่ฟ้าผ่าฝั่งเรา 2 คน อย่ายืนในน้ำผืนเดียวกัน และลงจากเนินก่อนจบเทิร์น',
+        quest: { kind: 'storm', n: 5 },
+        foes: [[3, 7, 4, 'sentinel'], [3, 6, 3], [4, 9, 4, 'stormer'], [3, 8, 6, 'fang'], [4, 10, 3]],
+        extra: [[3, 8, 1, 'reaver'], [4, 9, 6, 'bomber']],
+        waves: [
+          { turn: 2, foes: [[3, 8, 5]] },
+          { turn: 3, foes: [[4, 9, 1, 'stormer'], [3, 8, 3, 'reaver']] },
+          { turn: 4, foes: [[3, 8, 7], [3, 9, 5, 'fang']] },
+          { turn: 5, foes: [[3, 8, 4, 'sentinel'], [4, 9, 4]] },
+        ],
+        grid: [
+          '       ....',
+          '      .~~...',
+          '     .~~.^...',
+          '    .~~..^....',
+          '   .~..~~..~..',
+          '  ..^.~.~~~..^',
+          ' ...^...~..^..',
+          '.......^......',
+          '.......M~..^.',
+          '.....^~~~...',
+          '...~.~.~L..',
+          ' ..~~.....',
+          '  ..~....',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Sunken Bells', art: 'storm', objective: 'crystals', goal: 'Break both rift crystals', rain: true, flood: 3,
+        story: 'Two crystal bells ring under the water, and with every note the water climbs. Reach them while there is still ground to stand on.',
+        tactic: 'น้ำเพิ่มขึ้นทุก 2 เทิร์นและไม่ลดลง ยึดที่สูงไว้ แล้วใช้สายฟ้าในน้ำผืนใหญ่ช่วงท้าย',
+        quest: { kind: 'shock', n: 6 },
+        foes: [[4, 6, 0, 'stormer'], [3, 5, 1], [4, 8, 8, 'winter'], [3, 6, 6], [4, 9, 4, 'siphon']],
+        extra: [[3, 8, 5, 'reaver'], [4, 7, 1]],
+        waves: [{ turn: 3, foes: [[3, 8, 2, 'fang']] }, { turn: 5, foes: [[3, 8, 6], [4, 9, 3]] }],
+        grid: [
+          '       ....',
+          '      ..^^..',
+          '     .^C^....',
+          '    ..^...~...',
+          '   .....~~..^.',
+          '  .^..M~..^^^.',
+          ' ....^.~~.^A^.',
+          '.......~~.^...',
+          '.....^.~..".L',
+          '.......~~...',
+          '..^..".~^C^',
+          ' .....~~^.',
+          '  ..^....',
+          '   .....',
+        ],
+      },
+      {
+        name: 'Eye of the Storm', art: 'storm', goal: 'Defeat all enemies', rain: true, bolts: 1, gale: [0, 1],
+        story: 'The stairs to the citadel hang in the open air. Wind on one side, lightning on the other, and Vorath’s best in between.',
+        tactic: 'เทิร์นคู่มีฟ้าผ่า ทุก 3 เทิร์นมีลม อ่านคำเตือนก่อนวางตำแหน่งทุกครั้ง',
+        quest: { kind: 'chain', n: 5 },
+        foes: [[3, 6, 3, 'sentinel'], [4, 9, 0, 'stormer'], [3, 8, 3, 'fang'], [4, 8, 6], [3, 5, 0, 'reaver']],
+        extra: [[4, 10, 3], [3, 7, 4]],
+        waves: [{ turn: 3, foes: [[3, 8, 1, 'fang']] }, { turn: 5, foes: [[3, 9, 4], [4, 9, 1, 'siphon']] }],
+        grid: [
+          '       .#..',
+          '      ..#.^.',
+          '     .^..#.^.',
+          '    ..~..#....',
+          '   .~~.^.#..^.',
+          '  ..~~...#..^.',
+          ' ...~~.^..#...',
+          '......~~..".#.',
+          '.....^.~~.^.M',
+          '......".#~..',
+          '..#..^.L#~.',
+          ' ...#..".#',
+          '  ....#..',
+          '   .....',
+        ],
+      },
+      {
+        name: 'The Storm Citadel', art: 'storm', objective: 'boss', goal: 'Defeat Vorath, the Tempest King', rain: true, bolts: 1, bossHp: 40,
+        story: 'Vorath remembers when the storm was worshipped. He means to be remembered again, by whoever is still above the water.',
+        tactic: 'ช่วงที่ 2 ฟ้าผ่าทุกเทิร์น ช่วงที่ 3 น้ำท่วมสนาม เตรียมที่สูงที่ไม่ใช่จุดสูงสุดไว้',
+        quest: { kind: 'turns', n: 7 },
+        foes: [[5, 9, 2, 'gale'], [4, 9, 0, 'stormer'], [3, 8, 4, 'sentinel'], [3, 9, 5]],
+        extra: [[4, 9, 4, 'siphon'], [4, 10, 4, 'bomber']],
+        waves: [{ turn: 4, foes: [[3, 10, 5, 'fang']] }, { turn: 6, foes: [[4, 10, 3]] }],
+        grid: [
+          '       ^^..',
+          '      .^^...',
+          '     .~.^^^..',
+          '    .~~..^^A^.',
+          '   ..~~..^AA^.',
+          '  ...~~...^^^.',
+          ' .^..~..~..^..',
+          '......~~~~....',
+          '......^~#~.".',
+          '.....M~##~L.',
+          '..^...~#~..',
+          ' ....."~..',
+          '  ..^....',
+          '   .....',
+        ],
+      },
+    ].map(sketch),
+  )
   // Flanking routes have different cover and choke points on each battlefield.
   const flanks = [
     {
@@ -788,6 +1138,7 @@ const Game = (() => {
     null, // Retired prop ID kept for save compatibility.
     ['Rift crystal', 90, 'Each crystal halves direct damage to Azhar. Seals and terrain bypass his ward.'],
     ['Ice Wall', 32, 'Blocks movement. Shatter it to reopen the route.'],
+    ['Snow cornice', 1, 'Hit it to start an avalanche: 45 damage to everyone in its path, then a one-tile shove.'],
   ]
   const perks = [
     ['Windstride', 'Heroes gain one extra step and cross water without penalty.', 0],
@@ -844,21 +1195,21 @@ const Game = (() => {
   }
   // Keep old campaign saves, undo snapshots and Time Fold on the same terrain rules.
   const manaSites = [
-    [35, 67, 62],
-    [32, 54, 66],
-    [32, 46, 63],
-    [34, 62, 76], [33, 56, 72], [32, 57, 82],
+    [35, 62],
+    [32, 66],
+    [32, 63],
+    [34, 76], [33, 72], [32, 82],
   ]
-  const extraLifeSites = [[37, 74], [23, 71], [53], [], [], []]
+  const extraLifeSites = [[74], [71], [], [], [], []]
   function addLifeSites(board, level) {
-    for (const p of extraLifeSites[level]) {
+    for (const p of extraLifeSites[level] || []) {
       const tile = board[p]
       if (tile && !tile.rune && tile.ground !== 'gap' && !tile.obj) tile.rune = true
     }
   }
   const manaBonus = 20
   function placeMana(board, level) {
-    for (const p of manaSites[level]) {
+    for (const p of manaSites[level] || []) {
       const t = board[p]
       if (t && !t.rune && t.ground !== 'gap' && !t.obj) t.rune = 'mana'
     }
@@ -909,18 +1260,20 @@ const Game = (() => {
     s.mountainMap = true
     delete s.spireMap
   }
-  function makeUnit([k, p, job], i, level, hard) {
-    const invaders = { sentinel: 'Iron Sentinel', siphon: 'Mana Reaper', eater: 'Veyron' }
+  // Later chapters lean on terrain and new foes, so health climbs more gently there.
+  const growth = (level) => (level < 6 ? level * 7 : 24 + (level - 6) * 2)
+  function makeUnit([k, p, job], i, level, hard, tower) {
+    const invaders = { sentinel: 'Iron Sentinel', siphon: 'Mana Reaper', eater: 'Veyron', rime: 'Hrimgar', gale: 'Vorath' }
 
       const [name, role, base, steps, actions] = cast[k],
         enemy = !heroes.includes(k),
         [maxMp, regen] = mana[heroes.indexOf(k)] || [60, 0]
-      const max = base + (enemy ? level * 7 + (hard ? 18 : 0) + (k === 5 ? maps[level].bossHp || 0 : 0) : 0)
+      const max = base + (!enemy ? 0 : tower ? Math.round((tower.floor - 1) * 5 + (tower.floor ** 2 * (tower.size - 2)) / 5) + (k === 5 ? tower.floor * 4 : 0) : growth(level) + (hard ? 18 : 0) + (k === 5 ? maps[level].bossHp || 0 : 0))
       return {
         id: i,
         k,
         name: raiders[job]?.name || invaders[job] || name,
-        role: job === 'fang' ? 'Pack Hunter' : job === 'winter' ? 'Ice Witch' : job === 'bomber' ? 'Bombardier' : job === 'eater' ? 'Sun Eater' : invaders[job] || (job === 'sniper' ? 'Rift Sniper' : job === 'reaver' ? 'Reaver' : role),
+        role: job === 'fang' ? 'Pack Hunter' : job === 'winter' ? 'Ice Witch' : job === 'bomber' ? 'Bombardier' : job === 'eater' ? 'Sun Eater' : job === 'howler' ? 'Snow Hunter' : job === 'stormer' ? 'Storm Witch' : job === 'rime' ? 'Winter King' : job === 'gale' ? 'Tempest King' : invaders[job] || (job === 'sniper' ? 'Rift Sniper' : job === 'reaver' ? 'Reaver' : role),
         ...(enemy ? { job, strain: 0, limit: stance(k) } : { gauge: 0 }),
         enemy,
         p,
@@ -937,7 +1290,50 @@ const Game = (() => {
         moved: false,
       }
   }
-  function start(level = 0, perks = [], hard = false, party = [0, 1, 2]) {
+  // The Endless Tower. Floor and seed decide the field, the foes and their places, so a saved climb never changes.
+  const BOSS_EVERY = 5
+  function dice(seed) {
+    let n = seed >>> 0
+    return (size) => {
+      n = (n + 0x6d2b79f5) >>> 0
+      let t = Math.imul(n ^ (n >>> 15), 1 | n)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * size)
+    }
+  }
+  function towerLevel({ floor, seed }) {
+    const boss = floor % BOSS_EVERY === 0
+    const pool = [...maps.keys()].filter((i) => (maps[i].objective === 'boss') === boss)
+    if (boss) return pool[(floor / BOSS_EVERY - 1) % pool.length]
+    // Walk a shuffled deck, so every field appears once before any returns.
+    const nth = floor - 1 - Math.floor(floor / BOSS_EVERY), deck = [], roll = dice(seed + Math.floor(nth / pool.length) * 977)
+    while (pool.length) deck.push(pool.splice(roll(pool.length), 1)[0])
+    return deck[nth % deck.length]
+  }
+  function towerFoes(map, { floor, seed }, size, board) {
+    if (map.objective === 'boss') return null
+    const roll = dice(seed ^ Math.imul(floor, 2654435761))
+    const kinds = [[3], [4], [3], [3, 'fang'], [3, 'howler'], [4, 'bomber'], [4, 'stormer'],
+      ...(floor > 2 ? [[4, 'winter'], [3, 'reaver'], [3, 'sentinel']] : []), ...(floor > 4 ? [[4, 'sniper'], [4, 'siphon']] : [])]
+    const spots = [...new Set([...map.foes, ...(map.extra || []), ...(map.waves || []).flatMap((w) => w.foes)].map(([, p]) => p))]
+      .filter((p) => board[p].ground !== 'gap' && !board[p].obj)
+    const n = Math.min(spots.length, 6, 3 + Math.floor(floor / 4) + size - 3)
+    return Array.from({ length: n }, () => {
+      const [k, job] = kinds[roll(kinds.length)]
+      return [k, spots.splice(roll(spots.length), 1)[0], job]
+    })
+  }
+  // Between floors everyone recovers a third of their health, and the fallen stand up again, barely.
+  const rested = (s) => s.party.map((_, i) => (s.units[i].hp > 0 ? Math.min(1, s.units[i].hp / s.units[i].max + 1 / 3) : 1 / 3))
+  function climb(tower, perks = [], party = [0, 1, 2]) {
+    return start(towerLevel(tower), perks, false, party, { ...tower, size: party.length })
+  }
+  function carry(s) {
+    if (s.tower?.health && s.deploying)
+      s.party.forEach((_, i) => (s.units[i].hp = Math.max(1, Math.ceil(s.units[i].max * (s.tower.health[i] ?? 1)))))
+    return s
+  }
+  function start(level = 0, perks = [], hard = false, party = [0, 1, 2], tower = null) {
     const map = maps[level],
       board = {}
     for (const p of cells)
@@ -954,6 +1350,7 @@ const Game = (() => {
       }
     }
     for (const p of map.gaps) board[p] = { h: 0, ground: 'gap' }
+    for (const [p, tile] of map.tiles || []) board[p] = structuredClone(tile)
     if (
       party.length < 3 ||
       party.length > 5 ||
@@ -967,8 +1364,8 @@ const Game = (() => {
       ...map.heroes,
       ...([[7, 25], [7, 38], [17, 26]][level] || [25, 26]),
     ]
-    const roster = [...map.foes, ...(map.extra || []).slice(0, party.length - 3)]
-    const units = [...party.map((k, i) => [k, spawn[i]]), ...roster].map((v, i) => makeUnit(v, i, level, hard))
+    const roster = (tower && towerFoes(map, tower, party.length, board)) || [...map.foes, ...(map.extra || []).slice(0, party.length - 3)]
+    const units = [...party.map((k, i) => [k, spawn[i]]), ...roster].map((v, i) => makeUnit(v, i, level, hard, tower))
     if (perks.includes(10)) for (const u of units) if (!u.enemy) u.gauge = 40
     return rememberTurn({
       mountainMap: true,
@@ -980,12 +1377,15 @@ const Game = (() => {
       level,
       perks,
       hard,
+      ...(tower ? { tower } : {}),
       turn: 1,
       critSeed: Math.floor(Math.random() * 4294967296),
       seed: Math.floor(Math.random() * 4294967296),
-      waves: structuredClone(map.waves || []),
+      // Tower floors are short: only a stage that must be held keeps its reinforcements.
+      waves: tower && !['survive', 'boss'].includes(map.objective) ? [] : structuredClone(map.waves || []),
       cracks: [],
-      feats: { shock: 0, fall: 0, chain: 0 },
+      feats: { shock: 0, fall: 0, chain: 0, slide: 0, storm: 0 },
+      strikes: [],
       marks: hard ? units.slice(0, party.length).map((u) => ({ p: u.p, n: 30 })) : [],
       log: [map.story],
       result: null,
@@ -1019,7 +1419,8 @@ const Game = (() => {
           (u.wings
             ? 0
             : Math.max(0, height(s, q) - height(s, p)) +
-              Number(s.board[q].ground === 'water' && (u.enemy || !s.perks.includes(0))))
+              Number(s.board[q].ground === 'water' && (u.enemy || !s.perks.includes(0))) +
+              Number(s.board[q].ground === 'snow' && u.job !== 'howler' && u.job !== 'rime' && (u.enemy || !s.perks.includes(0))))
         if (cost <= budget && (!out[q] || out[q].cost > cost)) {
           out[q] = { cost, path: [...out[p].path, q] }
           queue.push(q)
@@ -1057,7 +1458,7 @@ const Game = (() => {
         t?.enemy ||
         o ||
         (a === 4 && ground === 'water') ||
-        (a === 8 && (flammable(s.board[p]) || ['ice', 'water'].includes(ground)))
+        (a === 8 && (flammable(s.board[p]) || ['ice', 'water', 'snow'].includes(ground)))
       )
     })
   }
@@ -1073,6 +1474,7 @@ const Game = (() => {
     return [...set]
   }
   function affected(s, a, p) {
+    if (obj(s, p)?.kind === 6 && !at(s, p)) return [p, ...slidePath(s, p)]
     if (a >= 14) return footprint(s, a, p)
     if (a === 4 && s.board[p].ground === 'water') return flood(s, p, 'water')
     if (a === 8 && flammable(s.board[p])) return flood(s, p, 'brush')
@@ -1117,7 +1519,7 @@ const Game = (() => {
     if (raiders[u.job]) return raiders[u.job].stats
     if (u.job === 'sentinel') return [28,10,6,1,10,100,0,12,150]
     if (u.job === 'siphon') return [12,20,2,8,0,105,6,14,150]
-    if (u.job === 'eater') return [40,39,5,6,2,108,5,22,165]
+    if (['eater', 'rime', 'gale'].includes(u.job)) return [40,39,5,6,2,108,5,22,165]
     if (u.job === 'sniper') return [25,16,2,4,0,112,14,28,175]
     if (u.job === 'reaver') return [28,12,3,2,1,100,5,24,165]
     return profiles[u.k]
@@ -1286,7 +1688,142 @@ const Game = (() => {
     }
     note(s, name + ' took ' + n + ' damage' + (victim.hp ? '.' : ' and fell.'))
     if (o?.kind === 5 && !o.hp) fx.push({ p, iceBreak: true, kind: 'guard' })
-    if (o && !o.hp) delete s.board[p].obj
+    if (o && !o.hp) {
+      delete s.board[p].obj
+      if (o.kind === 6) avalanche(s, p, o.dir, fx)
+    }
+  }
+  // Snow rushes five tiles from the cornice and widens to three lanes after the first.
+  function slidePath(s, p, dir = s.board[p].obj?.dir) {
+    if (!dir) return []
+    const [dx, dy] = dir, out = []
+    for (let i = 1; i <= 5; i++)
+      for (const side of i > 1 ? [0, -1, 1] : [0]) {
+        const q = offset(p, dx * i + dy * side, dy * i + dx * side)
+        if (q != null && height(s, q) < Math.max(1, height(s, p))) out.push(q)
+      }
+    return out
+  }
+  function avalanche(s, p, dir, fx) {
+    const path = slidePath(s, p, dir)
+    fx.push({ p, kind: 'guard', element: 'slide', path, dir })
+    const caught = path.map((q) => at(s, q)).filter(Boolean)
+    for (const q of path) {
+      const tile = s.board[q], t = at(s, q)
+      if (t || tile.obj) hit(s, q, 45, fx, 'guard')
+      if (t?.enemy) feat(s, 'slide')
+      delete tile.flame
+      if (tile.ground === 'stone' || tile.ground === 'brush') tile.ground = 'snow'
+    }
+    // Farthest first, so a line of foes can all be carried along.
+    for (const v of caught.reverse()) if (v.hp) shift(s, v, dir, fx)
+  }
+  // One tile of forced movement by wind, water or snow. Guard, wings and bosses hold their ground.
+  function shift(s, v, [dx, dy], fx) {
+    if (v.guard || v.wings || v.k === 5) return false
+    const q = offset(v.p, dx, dy)
+    if (q == null) return false
+    if (!floor(s, q)) {
+      fall(s, v, q, fx)
+      return true
+    }
+    if (!open(s, q) || height(s, q) > height(s, v.p)) return false
+    v.p = q
+    fx.push({ p: q, kind: 'guard', drift: true, id: v.id })
+    return true
+  }
+  const downwind = ([dx, dy]) => (a, b) => (X(b.p) - X(a.p)) * dx + (Y(b.p) - Y(a.p)) * dy
+  // The current carries whoever ends the turn in the river one tile downstream.
+  function current(s, fx) {
+    const dir = maps[s.level].flow
+    if (!dir) return
+    for (const v of s.units.filter((v) => v.hp > 0).sort(downwind(dir))) {
+      if (s.board[v.p].ground !== 'water') continue
+      const q = offset(v.p, ...dir)
+      if (q != null && ['water', 'gap'].includes(s.board[q].ground)) shift(s, v, dir, fx)
+    }
+  }
+  // Gusts come every third turn. A hill, object or ally on the windward side gives shelter.
+  const gusty = (s) => !s.practice && !!maps[s.level].gale && s.turn % (s.fury ? 2 : 3) === 0
+  function sheltered(s, v) {
+    const [dx, dy] = maps[s.level].gale, q = offset(v.p, -dx, -dy)
+    return v.guard || v.wings || v.k === 5 || (q != null && (height(s, q) > height(s, v.p) || !!obj(s, q) || !!at(s, q)))
+  }
+  function gust(s, fx) {
+    if (!gusty(s)) return
+    const dir = maps[s.level].gale
+    fx.push({ p: 55, kind: 'guard', element: 'gust', dir })
+    const loose = s.units.filter((v) => v.hp > 0 && !sheltered(s, v)).sort(downwind(dir))
+    for (let i = 0; i < 2; i++) for (const v of loose) if (v.hp) shift(s, v, dir, fx)
+  }
+  // Announced falling rocks and lightning. Lightning runs through every connected pool.
+  function strikes(s, fx) {
+    const struck = new Set()
+    for (const m of s.strikes || []) {
+      const wet = m.kind === 'bolt' && s.board[m.p].ground === 'water'
+      const list = wet ? flood(s, m.p, 'water') : [m.p]
+      fx.push({ p: m.p, kind: m.kind === 'bolt' ? 'arc' : 'gold', element: m.kind })
+      for (const q of list) {
+        const t = at(s, q)
+        if (!t && q !== m.p) continue
+        // Two bolts in one pool still hurt each unit once.
+        if (t && struck.has(t.id)) continue
+        if (t) struck.add(t.id)
+        if (m.kind === 'bolt' && t?.enemy) feat(s, 'storm')
+        hit(s, q, m.n, fx, m.kind === 'bolt' ? 'arc' : 'gold', null, true, false, !!t && !t.enemy)
+      }
+    }
+    s.strikes = []
+  }
+  // Lightning seeks whoever stands highest on each side when the turn begins.
+  function aimStorm(s) {
+    const map = maps[s.level]
+    if (!map.bolts || (!s.fury && s.turn % 2)) return
+    for (const enemy of [false, true]) {
+      const list = alive(s, enemy).sort((a, b) => height(s, b.p) - height(s, a.p) || a.hp - b.hp || a.id - b.id)
+      for (const t of list.slice(0, enemy ? 1 : map.bolts)) s.strikes.push({ p: t.p, kind: 'bolt', n: 45 })
+    }
+  }
+  // Each boss reshapes the arena once when a new phase begins, at the start of the next player turn.
+  function bossShift(s, fx) {
+    for (const u of alive(s, true)) {
+      if (u.k !== 5 || s.practice) continue
+      while ((u.shown || 1) < phase(u)) {
+        u.shown = (u.shown || 1) + 1
+        const second = u.shown === 2
+        fx.push({ p: u.p, kind: 'arc', shift: u.job || 'azhar', stage: u.shown })
+        if (u.job === 'eater') {
+          // The black sun drinks the life runes, then drags every hero toward its hunger.
+          if (second) for (const p of cells) { if (s.board[p].rune === true) delete s.board[p].rune }
+          else
+            for (const v of alive(s, false).sort((a, b) => dist(a.p, u.p) - dist(b.p, u.p)))
+              for (let i = 0; i < 2; i++) {
+                const q = near(v.p).filter((q) => open(s, q) && dist(q, u.p) < dist(v.p, u.p)).sort((a, b) => a - b)[0]
+                if (q != null && dist(v.p, u.p) > 1) v.p = q
+              }
+        } else if (u.job === 'rime') {
+          s.fury = true
+          if (second) for (const p of cells) { if (s.board[p].ground === 'water') s.board[p].ground = 'ice' }
+          else for (const p of cells) { const o = obj(s, p); if (o?.kind === 6) hit(s, p, 1, fx, 'guard') }
+        } else if (u.job === 'gale') {
+          s.fury = true
+          if (!second) rise(s)
+        } else if (second) {
+          // Azhar's court catches fire under every hero.
+          for (const v of alive(s, false)) if (s.board[v.p].ground !== 'water') s.board[v.p].flame = 2
+        } else
+          s.cracks = [...new Set([...(s.cracks || []), ...cells.filter((p) => dist(p, u.p) === 2 && floor(s, p) && !obj(s, p) && (X(p) + Y(p)) % 4 !== 1)])]
+      }
+    }
+  }
+  // Water climbs one ring over low stone.
+  function rise(s) {
+    const wet = cells.filter((p) => {
+      const b = s.board[p]
+      return ['stone', 'brush'].includes(b.ground) && !b.h && !b.obj && near(p).some((q) => s.board[q].ground === 'water')
+    })
+    for (const p of wet) s.board[p].ground = 'water'
+    return wet
   }
   // Resolve elements from actual contacts, never from the animation palette.
   function steam(tile, p, fx) {
@@ -1323,6 +1860,10 @@ const Game = (() => {
     const tile = s.board[p]
     if (tile.ground === 'ice') {
       tile.ground = 'water'
+      fx.push({ p, kind: 'guard', element: 'melt' })
+    } else if (tile.ground === 'snow') {
+      // Fire turns a drift and the snow around it into one pool.
+      for (const q of area(p)) if (s.board[q].ground === 'snow') s.board[q].ground = 'water'
       fx.push({ p, kind: 'guard', element: 'melt' })
     } else if (tile.ground === 'water') steam(tile, p, fx)
     burn(s, p, fx)
@@ -1716,7 +2257,9 @@ const Game = (() => {
       if (b.flame) {
         ignite(s, p, fx, v)
         if (v && (v.enemy || !s.perks.includes(2))) hit(s, p, 22, fx, 'fire')
-        b.flame--
+        if (b.ground === 'snow') b.ground = 'water'
+        // Rain halves the life of every fire.
+        b.flame = Math.max(0, b.flame - (maps[s.level].rain ? 2 : 1))
       }
       if (b.eden) {
         if (v && !v.enemy) heal(s, v, 24, fx)
@@ -1729,7 +2272,12 @@ const Game = (() => {
       hit(s, v.p, s.perks.includes(12) ? 14 : 6, fx, 'venom', null, true, true)
     }
     s.marks = []
+    strikes(s, fx)
     crumble(s, fx)
+    if (!s.practice) {
+      current(s, fx)
+      gust(s, fx)
+    }
     check(s)
     return fx
   }
@@ -1755,7 +2303,7 @@ const Game = (() => {
     const land = ([k, home, job], rift) => {
       const p = landing(s, home)
       if (p == null) return
-      const u = makeUnit([k, p, job], s.units.length, s.level, s.hard)
+      const u = makeUnit([k, p, job], s.units.length, s.level, s.hard, s.tower)
       if (rift) weaken(u)
       s.units.push(u)
       fx.push({ p, kind: 'arc', arrival: true })
@@ -1800,7 +2348,7 @@ const Game = (() => {
       const p = landing(s, home, taken)
       if (p == null) return []
       taken.push(p)
-      const u = makeUnit([k, p, job], s.units.length + i, s.level, s.hard)
+      const u = makeUnit([k, p, job], s.units.length + i, s.level, s.hard, s.tower)
       if (rift) weaken(u)
       return [u]
     })
@@ -1816,9 +2364,13 @@ const Game = (() => {
       }))
   const incoming = (s) => reinforcements(s).map((u) => u.p)
   function shiftGround(s) {
+    s.strikes = []
     const map = maps[s.level]
     if (map.collapse && s.turn % 2 === 0)
       s.cracks = (map.collapse[s.turn / 2 - 1] || []).filter((p) => floor(s, p))
+    if (map.rocks && s.turn % 2 === 0)
+      for (const p of map.rocks[(s.turn / 2 - 1) % map.rocks.length]) if (floor(s, p)) s.strikes.push({ p, kind: 'rock', n: 40 })
+    if (map.flood && s.turn % 2 === 0 && s.turn <= map.flood * 2) rise(s)
     if (!map.tide) return
     if (s.turn % 4 === 3) {
       s.tide = cells.filter((p) => {
@@ -1844,7 +2396,7 @@ const Game = (() => {
   // The same save always offers the same three blessings.
   function offers(s) {
     const pool = perks.map((_, i) => i).filter((i) => !s.perks.includes(i))
-    let n = (s.seed ^ Math.imul(s.level + 1, 2654435761)) >>> 0
+    let n = (s.seed ^ Math.imul((s.tower?.floor ?? s.level) + 1, 2654435761)) >>> 0
     const out = []
     while (pool.length && out.length < 3) {
       n = (Math.imul(n, 1664525) + 1013904223) >>> 0
@@ -1864,7 +2416,7 @@ const Game = (() => {
     if (raiders[u.job]) base = raiders[u.job].power
     if (u.job === 'sniper') base = 21
     if (u.job === 'reaver' && u.hp <= u.max / 2) base += 14
-    return base + (s.hard ? 6 : 0)
+    return base + (s.hard ? 6 : 0) + (s.tower ? Math.floor((s.tower.floor * (s.party.length - 1)) / 4) : 0)
   }
   // Re-evaluate open runes after each ally moves. Only commit a legal endpoint this turn.
   function retreat(s, u, routes) {
@@ -1891,8 +2443,13 @@ const Game = (() => {
     }
   }
   function specialAttack(s,u,t) {
-    if (u.silent || !raiders[u.job]) return {}
-    if (u.job === 'winter') return {bind: !t.guard && !t.wings && s.turn >= (u.bindReady || 1)}
+    if (u.silent || !(raiders[u.job] || u.job === 'rime' || u.job === 'gale')) return {}
+    if (u.job === 'howler') return {isolated: ['snow', 'ice'].includes(s.board[t.p].ground)}
+    if (u.job === 'stormer' || u.job === 'gale') {
+      const pool = new Set(flood(s, t.p, 'water'))
+      return {splash: alive(s,false).filter(v => v !== t && pool.has(v.p)).map(v => ({id:v.id,p:v.p,damage:mitigate(s,v,16)}))}
+    }
+    if (u.job === 'winter' || u.job === 'rime') return {bind: !t.guard && !t.wings && s.turn >= (u.bindReady || 1)}
     const nearby = alive(s,false).filter(v => dist(v.p,t.p) === 1)
     if (u.job === 'fang') return {isolated: !nearby.length}
     return {splash: nearby.map(v => ({id:v.id,p:v.p,damage:mitigate(s,v,16)}))}
@@ -2100,6 +2657,8 @@ const Game = (() => {
     if (!s.practice) {
       fx.push(...arrive(s))
       shiftGround(s)
+      aimStorm(s)
+      bossShift(s, fx)
     }
     check(s)
     rememberTurn(s)
@@ -2107,6 +2666,16 @@ const Game = (() => {
     return fx
   }
   return {
+    CHAPTER,
+    BOSS_EVERY,
+    climb,
+    carry,
+    rested,
+    theme,
+    slidePath,
+    gusty,
+    sheltered,
+    flood,
     incoming,
     reinforcements,
     fallen,
