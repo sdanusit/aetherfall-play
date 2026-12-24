@@ -207,8 +207,7 @@ function unitInfo(u) {
     max +
     '</b></div>'
   const details = u.enemy
-    ? (u.poison ? badge('hit', L('Poison', 'พิษ'), '6 × ' + u.poison) : '') +
-      badge('hit', L('Power', 'พลัง'), G.power(m.s, u)) +
+    ? badge('hit', L('Power', 'พลัง'), G.power(m.s, u)) +
       badge('aim', L('Range', 'ระยะ'), G.reach(u, m.s)) +
       (u.k === 3 || G.raiders[u.job] || ['sniper','siphon'].includes(u.job) ? '' : badge('star', L('Seal', 'ตราเวท'))) +
       badge('hit', L('Break', 'เสียหลัก'), u.strain + '/' + u.limit)
@@ -219,26 +218,13 @@ function unitInfo(u) {
   const effects = [
     Heroes.equipment(u, m.s.practice?.sword),
     !u.enemy && G.passives[u.k] && '✧ ' + passiveText(u.k, 0) + ' · ' + passiveText(u.k, 2),
-    u.enemy && u.steady >= m.s.turn && L('Steady · Break bar holds this turn', 'ตั้งหลักได้แล้ว · เทิร์นนี้เกจเสียหลักไม่เพิ่ม'),
-    u.broken && L('Break · Skip action · Damage +25%', 'เสียหลัก · งดออกท่า · รับเพิ่ม 25%'),
     Story.trait(u.job),
     u.job === 'reaver' && L('At half HP or less · Power +14', 'เลือดไม่เกินครึ่ง · พลัง +14'),
     u.job === 'sniper' && L('Keeps distance · No seals', 'รักษาระยะ · ไม่วางตรา'),
     u.k === 5 && [null, L('I · Single seal', 'I · ตราเดี่ยว'), L('II · Second seal on distant hero', 'II · ตราที่สองใส่คนไกล'), L('III · Twin seals · Range 4', 'III · ตราคู่ · ระยะ 4')][G.phase(u)],
-    u.briar && L('Briar · No cover', 'หนามพันธนาการ · ไม่พรางตัว'),
     !u.briar &&
       (m.plan || m.s).board[u.p].mist &&
       L('Steam · Ranged damage −50%', 'หมอกไอน้ำ · ดาเมจระยะไกล −50%'),
-    !u.briar &&
-      (m.plan || m.s).board[u.p].ground === 'brush' &&
-      L('Cover · Ranged damage −50%', 'พรางตัว · ดาเมจระยะไกล −50%'),
-    u.wings && tr('Wings') + ' ' + u.wings,
-    u.guard && tr('Guard'),
-    u.bound && tr('Bound'),
-    u.frost === 'freeze' ? L('Frozen', 'แช่แข็ง') : u.stopped && tr('STOP'),
-    u.silent && tr('SILENCE'),
-    u.exposed && tr('EXPOSED'),
-    u.hidden && L('Hidden', 'ซ่อนตัว'),
   ].filter(Boolean)
   return (
     '<div class="heroCard"><img alt="" src="art/unit' +
@@ -254,6 +240,7 @@ function unitInfo(u) {
     details +
     badge('group', L('Chain', 'ประสาน'), u.chainTurn === m.s.turn ? '0/1' : '1/1') +
     '</div>' +
+    Status.html(Status.list(u, m.s, !u.briar && (m.plan || m.s).board[u.p].ground === 'brush'), m.s) +
     Heroes.statGrid(u, m.s) +
     (effects.length ? '<em>' + effects.join(' · ') + '</em>' : '') + intentInfo(u)
   )

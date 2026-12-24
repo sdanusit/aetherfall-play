@@ -2517,3 +2517,9 @@ html:lang(th) .skyTitle {
 .talent i { flex:none; width:3em; aspect-ratio:1; border:2px solid #e8cd8c; border-radius:50% }
 .talent b { display:block; color:#ffe5a4; font-family:var(--serif) }
 .talent small { display:block; color:#d9e8f8; line-height:1.4 }
+
+/* Status icons with names on the unit card */
+.statuses{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.statuses li{display:flex;align-items:center;gap:8px;font-size:.92em;line-height:1.3}
+.statuses img{width:26px;height:26px;flex:none}
+.statuses b{color:#ffe7ae}

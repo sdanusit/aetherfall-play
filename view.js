@@ -3599,24 +3599,14 @@ const View = (() => {
       Math.hypot(x - coord(u.p)[0], y - coord(u.p)[1]) < 6 &&
       lift < 10
     if (covered) shrub(u.p, x, y, true)
-    if (u.wings) label(tr('Wings') + ' ' + u.wings, x, y + 32, '#a9fbff', 17)
     if (u.guard) {
       ellipse(x, y - 40, 51, 61, '#a3ebff22', '#acffffba', 2)
     }
-    if (u.life || (u.stopped && !u.frost) || u.exposed || u.silent)
-      label(
-        u.stopped ? 'STOP' : u.life ? '✦ ' + u.life : u.exposed ? 'EXPOSED' : 'SILENCE',
-        x,
-        y + 28,
-        '#fff8c4',
-        15,
-      )
     if (u.poison) {
       for (let j = 0; j < 5; j++) {
         const t = (now / 960 + j / 5) % 1
         glow(x + Math.sin(j * 4 + t) * 34, y - 65 * t, 9, palette.venom, Math.sin(pi * t))
       }
-      label(tr('Poison') + ' ×' + u.poison, x, y + 26, palette.venom, 15)
     }
     if (u.bound && !u.frost && !u.briar) circle(x, y - 8, 45, '#b5ff67')
     // Briefly put the sprites in front of combat UI for a readable silhouette.
@@ -3634,22 +3624,17 @@ const View = (() => {
         c.fillRect(x - 22, by + 5.5, (44 * u.strain) / u.limit, 2.5)
         const tag = u.k === 5 ? ['','Ⅰ','Ⅱ','Ⅲ'][G.phase(u)] : u.job === 'sniper' ? '◎' : u.job === 'reaver' ? '⚔' : ''
         if (tag) label(tag, x + 33, by + 8, '#ffe09c', 15)
-        if (u.broken) label('BREAK', x, by + 25, '#ffda75', 15)
       }
       const gem = (r) => [[x - 28, by + 3 - r], [x - 28 + r, by + 3], [x - 28, by + 3 + r], [x - 28 - r, by + 3]]
       poly(gem(5.5), '#0b172b', active ? '#ffe89b' : color, 1.3)
       poly(gem(2.6), active ? '#ffd76b' : color)
-      const statusOffset = u.briar || u.frost || u.bound || u.guard ? 23 : 0
-      if (covered) camouflage(x, by - 18 - statusOffset)
+      // Icons grow on small screens, where a stage unit covers fewer pixels.
+      const row = Status.paint(c, Status.list(u, model.s, covered), x, by - 4, scale < 0.6 ? 27 : 22)
       if (active) {
-        const yy = by - 10 - (covered ? 33 : 0) - statusOffset + Math.sin(now * 0.004) * 4
+        const yy = by - 10 - row + Math.sin(now * 0.004) * 4
         poly([[x - 11, yy - 9], [x, yy - 5], [x + 11, yy - 9], [x, yy + 3]], '#ffda61', '#714517', 2)
         poly([[x - 8, yy - 8], [x, yy - 4], [x + 8, yy - 8]], null, '#fffacc', 1.6, false)
       }
-      if (u.briar) label(L('Briar', 'หนามตรึง'), x, by - 7, '#ffbd88', 15)
-      else if (u.frost)
-        label(u.frost === 'freeze' ? L('❄ Frozen', '❄ แช่แข็ง') : L('❄ Bound', '❄ ตรึง'), x, by - 7, '#affaff', 15)
-      else if (u.bound || u.guard) label(u.bound ? 'Bound' : 'Guard', x, by - 7, '#d9ffdc', 15)
     }
     // Always above the head. Drawn after every sprite, so nobody in front can hide it.
     if (!anim || anim.walk) lateBars.push(overhead)
