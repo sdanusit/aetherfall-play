@@ -2,6 +2,10 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.9', '2026-12-25', [
+      ['Six attributes replace the thirteen stats · Each point raises several values at once', 'ค่าสถานะใหม่ 6 ค่า แทน 13 ค่าเดิม แต้มเดียวเพิ่มหลายอย่างพร้อมกัน'],
+      ['Every point you had spent is back to spend again', 'แต้มที่เคยอัปไปแล้วคืนให้ครบทุกตัว เลือกอัปใหม่ได้เลย'],
+    ]],
     ['1.8', '2026-12-25', [
       ['New hero: Ignis, a fire mage wrapped in living flame · his skills set each other off', 'ฮีโร่ใหม่ อิกนิส จอมเวทไฟ มีเปลวไฟวนรอบตัว สกิลของเขาต่อคอมโบกันเองได้'],
       ['Every chapter, the home page, victory and defeat have their own song', 'แต่ละบท หน้าแรก ตอนชนะ และตอนแพ้ มีเพลงของตัวเอง'],

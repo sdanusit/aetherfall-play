@@ -2094,7 +2094,7 @@ html:lang(th) .skyTitle {
 .kit p { margin: .6em 0 0 }
 .rank {
   display: grid;
-  grid-template-columns: 2em 1fr auto 2.35em 3.5em 2.35em;
+  grid-template-columns: 2em 1fr 2.35em 9em 2.35em;
   align-items: center;
   gap: .4em;
   min-height: 3em;
@@ -2103,7 +2103,14 @@ html:lang(th) .skyTitle {
   background: linear-gradient(90deg, transparent, #e9bd7055, transparent) bottom / 100% 1px no-repeat;
 }
 .rank span { text-align: left; line-height: 1.25 }
-#home .rank small { display: inline; color: #83e6fd }
+#home .rank small { display: block; color: #83e6fd }
+.rank em { font: 700 .68em Lato, Thonburi, sans-serif; color: #ffe1a0; border: 1px solid #b98d45; border-radius: 1em; padding: .1em .6em; white-space: nowrap }
+.vitals { display: flex; gap: .5em; margin: .5em 0 .2em }
+.vitals span { flex: 1; display: flex; align-items: center; gap: .35em; color: #bddefa; font-size: .86em }
+.vitals b { color: #ffe2a4; font: 700 1.2em var(--serif); margin-left: auto; padding-right: .5em }
+.growth:has(.returned) .rank { min-height: 0; padding: .08em 0 }
+.growth:has(.returned) #refund { margin-top: .4em }
+.returned { margin: .5em 0 0; padding: .45em .8em; color: #d8fbe4; font-size: .86em; background: #1b5b4066; border: 1px solid #6fd3a0; border-radius: .6em }
 .rank strong { color: #ffe2a4; font: 700 1.12em var(--serif) }
 .rank button {
   width: 2.35em;
@@ -2117,7 +2124,8 @@ html:lang(th) .skyTitle {
   box-shadow: 0 0 0 2px #2b1a0b, 0 2px 5px #000a;
 }
 .rank [data-minus] { color: #e2f1ff; background: radial-gradient(circle at 38% 28%, #9fc4e8, #31577f 55%, #10233d); border-color: #b9d9f5 }
-.pips { display: flex; justify-content: space-between; padding: 0 .3em }
+.pips { display: flex; align-items: center; justify-content: space-between; padding: 0 .3em }
+.pips strong { min-width: 1.3em }
 .pips i { width: .5em; height: .5em; transform: rotate(45deg); background: #0b1a30; border: 1px solid #8b744c }
 .pips .lit { background: linear-gradient(135deg, #fff, #54d7ff); border-color: #d3f6ff; box-shadow: 0 0 7px #54d7ff }
 .growth button:disabled { opacity: .32 }
@@ -2131,8 +2139,10 @@ html:lang(th) .skyTitle {
   border-radius: .7em .15em;
 }
 @media (max-width: 850px) {
-  .rank { grid-template-columns: 2em 1fr auto 40px 3.5em 40px }
+  .rank { grid-template-columns: 2em 1fr 40px 2em 40px }
   .rank button { width: 40px; height: 40px }
+  .pips { justify-content: center }
+  .pips i { display: none }
   .build { grid-template: 'art kit' auto 'art growth' auto / 1fr 1.15fr }
   .heroArt { position: sticky; top: .5em; align-self: start }
   .hall .roster { grid-template-columns: repeat(6, 1fr) }
@@ -2354,10 +2364,6 @@ html:lang(th) .skyTitle {
 }
 .hall .combatStats span::before { content:''; grid-row:span 2 }
 .hall .combatStats b { font-family:var(--serif) }
-.statTabs { display:flex; gap:.4em; margin:.6em 0 .3em }
-.statTabs button { flex:1; min-height:40px; border:1px solid #7e6a45; border-radius:.8em .8em 0 0; color:#bddefa; background:#0a1a30; font:700 .95em var(--serif) }
-.statTabs [aria-pressed=true] { background:linear-gradient(#6b4a1d,#2a1a12); border-color:#ffd98a; color:#ffe9b4 }
-.growth:has(#battleStats[aria-pressed=true]) .rank { padding:.2em 0; font-size:.92em }
 .critOdds { background:#f6b14312; color:#ffda87; border-left:2px solid #ffc679; padding:4px 8px }
 
 /* Campaign atlas */

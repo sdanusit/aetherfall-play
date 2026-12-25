@@ -15,19 +15,29 @@ const Heroes = (() => {
     ['Gauntlets', 'ปลอกแขน'],
   ]
   const stats = [
-    ['max', 'HP', 'พลังชีวิต', 10],
-    ['maxMp', 'MP', 'มานา', 15],
-    ['power', 'Direct damage', 'โจมตีตรง', 2],
-    ['armor', 'Armor', 'เกราะ', 1],
-    ['regen', 'MP per turn', 'มานาต่อเทิร์น', 2],
-    ['atk','Attack','โจมตีกายภาพ',3],
-    ['matk','Magic attack','โจมตีเวท',3],
-    ['def','Defense','ป้องกันกายภาพ',2],
-    ['mdef','Magic defense','ป้องกันเวท',2],
-    ['aim','Accuracy','แม่นยำ',4],
-    ['evade','Evasion','หลบหลีก',3],
-    ['crit','Crit chance','โอกาสคริ',4],
-    ['mult','Crit damage','แรงคริ',10],
+    ['max', 'HP', 'พลังชีวิต'],
+    ['maxMp', 'MP', 'มานา'],
+    ['power', 'Direct damage', 'โจมตีตรง'],
+    ['armor', 'Armor', 'เกราะ'],
+    ['regen', 'MP per turn', 'มานาต่อเทิร์น'],
+    ['atk','Attack','โจมตีกายภาพ'],
+    ['matk','Magic attack','โจมตีเวท'],
+    ['def','Defense','ป้องกันกายภาพ'],
+    ['mdef','Magic defense','ป้องกันเวท'],
+    ['aim','Accuracy','แม่นยำ'],
+    ['evade','Evasion','หลบหลีก'],
+    ['crit','Crit chance','โอกาสคริ'],
+    ['mult','Crit damage','แรงคริ'],
+  ]
+  // Six attributes, each feeding several of the stats above. One point adds everything listed.
+  const cap = 10
+  const attrs = [
+    ['Strength', 'พลัง', 5, { atk: 2, max: 4 }],
+    ['Intellect', 'ปัญญา', 6, { matk: 2, maxMp: 5 }],
+    ['Vitality', 'อึด', 0, { max: 8, def: 1 }],
+    ['Spirit', 'จิต', 4, { mdef: 1, regen: 1 }],
+    ['Agility', 'ว่องไว', 10, { evade: 2, aim: 1 }],
+    ['Finesse', 'ชำนาญ', 11, { aim: 2, crit: 1, mult: 3 }],
   ]
   const armor = [
     ['Field garb', 'ชุดเดินทาง', {}, 'Standard', 'พื้นฐาน'],
@@ -131,8 +141,11 @@ const Heroes = (() => {
   const total = (b) => b.ranks.reduce((a, n) => a + n, 0)
   function get(k) {
     const b = data()[k]
-    if (Array.isArray(b?.ranks) && b.ranks.length === 5)
-      b.ranks.push(...Array(stats.length - 5).fill(0))
+    // Older saves spent points on 5 or 13 separate stats. All of them come back to spend again.
+    if (Array.isArray(b?.ranks) && [5, 13].includes(b.ranks.length)) {
+      b.returned = b.ranks.some((n) => n > 0)
+      b.ranks = attrs.map(() => 0)
+    }
     const empty = weapons(k).map(() => 0)
     if (b && typeof b === 'object' && (!Array.isArray(b.forge) || b.forge.length !== empty.length ||
         !b.forge.every(n => Number.isInteger(n) && n >= 0 && n <= 15))) b.forge = empty
@@ -141,19 +154,21 @@ const Heroes = (() => {
       weapons(k)[b.weapon] &&
       armor[b.outfit] &&
       Array.isArray(b.ranks) &&
-      b.ranks.length === stats.length &&
-      b.ranks.every((n) => Number.isInteger(n) && n >= 0 && n <= 4) &&
+      b.ranks.length === attrs.length &&
+      b.ranks.every((n) => Number.isInteger(n) && n >= 0 && n <= cap) &&
       total(b) <= budget()
     )
       return b
-    return { weapon: 0, outfit: 0, forge: empty, ranks: stats.map(() => 0) }
+    return { weapon: 0, outfit: 0, forge: empty, ranks: attrs.map(() => 0) }
   }
   function values(k, b) {
     const [maxMp, regen] = G.mana[G.heroes.indexOf(k)]
     const v = { max: G.cast[k][2], maxMp, regen, power: 0, armor: 0 }
     for (const item of [weapons(k)[b.weapon], armor[b.outfit]])
       for (const [id, n] of Object.entries(item[2])) v[id] = (v[id] || 0) + n
-    stats.forEach(([id, , , step], i) => (v[id] = (v[id] || 0) + step * b.ranks[i]))
+    attrs.forEach(([, , , gives], i) => {
+      for (const [id, n] of Object.entries(gives)) if (b.ranks[i]) v[id] = (v[id] || 0) + n * b.ranks[i]
+    })
     v.enhance = b.forge[b.weapon]
     v.power += v.enhance
     return v
@@ -189,7 +204,7 @@ const Heroes = (() => {
     const id = key + '.clear.' + level
     return !read(id) && store(id, true)
   }
-  let frame, advanced = false, tab = new URLSearchParams(location.search).get('tab') === 'growth' ? 'growth' : 'kit'
+  let frame, tab = new URLSearchParams(location.search).get('tab') === 'growth' ? 'growth' : 'kit'
   // Cells of art/stat-icons.webp: the 13 stats in order, then sword, coat and laurel.
   const cell = (i) => `--x:${((i % 4) * 100) / 3}%;--y:${(Math.floor(i / 4) * 100) / 3}%`
   const icon = (i) => `<i class="ico" style="${cell(i)}"></i>`
@@ -233,11 +248,10 @@ const Heroes = (() => {
       L('Radiant opal','โอปอลเรืองรอง'), L('Starlit opal','โอปอลแสงดาว')
     ][level-5]
     const combat = G.attributes({k,...v})
-    const canTrain = id => {
-      if (id === 'atk') return !combat.spell
-      if (id === 'matk') return combat.spell || [0, 2, 10].includes(k)
-      return true
-    }
+    // The attack attribute this hero's skills actually use; a few use both.
+    const suits = (i) => (i === 0 ? !combat.spell : i === 1 && (combat.spell || [0, 2, 10].includes(k)))
+    const statName = (id) => { const row = stats.find((x) => x[0] === id); return L(row[1], row[2]) }
+    const percent = (id) => (['aim', 'evade', 'crit', 'mult'].includes(id) ? '%' : '')
     const text = (item) => L(item[0], item[1])
     const gear = (id, label, list, art) =>
       `<div class="gear" role="group" aria-label="${label}"><h4>${icon(art)}${label}</h4><div class="gearList">` +
@@ -269,8 +283,9 @@ const Heroes = (() => {
  </div><div>${gear('outfit', L('Armor', 'ชุดเกราะ'), armor, 14)}
  <p>${k === 0 && b.weapon ? L('Sword effect on first hit each battle.', 'พลังดาบทำงานเมื่อโจมตีโดนครั้งแรกของแต่ละด่าน') : L('Armor blocks physical damage. Magic bypasses it.', 'เกราะลดดาเมจกายภาพ เวททะลุเกราะ')}</p><p class="hallNote">${L('Autosaved · Applies at deployment · First clear: 2 status points for every hero and 3 stones for the shared pool · Each star adds 1 stone · Up to 3 later wins add 1 stone each', 'บันทึกอัตโนมัติ · มีผลเมื่อจัดทีมลงสนาม · ชนะครั้งแรกในแต่ละด่าน ฮีโร่ทุกคนได้ 2 แต้ม และหินเข้ากองกลาง 3 ก้อน · ดาวดวงละ 1 ก้อน · ชนะซ้ำได้ครั้งละ 1 ก้อน สูงสุด 3 ครั้งต่อด่าน')}</p></div></div>
  <div class="growth" ${tab === 'growth' ? '' : 'hidden'}><h3>${L('Attributes', 'ค่าสถานะ')} <b class="purse"><img src="art/point.webp" alt="${L('Status points','แต้มสเตตัส')}">${free} / ${budget()}</b></h3>
- <div class="statTabs"><button id="coreStats" aria-pressed="${!advanced}">${L('Core','พื้นฐาน')}</button><button id="battleStats" aria-pressed="${advanced}">${L('Combat','การต่อสู้')}</button></div>
- ${stats.map(([id, en, th, n], i) => (i >= 5) !== advanced || (!canTrain(id) && !b.ranks[i]) ? '' : `<div class="rank">${icon(i)}<span>${L(en, th)} <small>+${n}${i >= 9 ? '%' : ''}</small></span><strong>${id === 'power' ? '+' : ''}${combat[id] ?? v[id]}${i >= 9 ? '%' : ''}</strong><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b class="pips" role="img" aria-label="${b.ranks[i]} / 4">${[0,1,2,3].map(n => `<i class="${n < b.ranks[i] ? 'lit' : ''}"></i>`).join('')}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= 4 ? 'disabled' : ''}>+</button></div>`).join('')}
+ ${b.returned ? `<p class="returned">${L('Attributes are new: every point you had spent is back. Spend them again as you like.', 'ค่าสถานะเป็นแบบใหม่ แต้มที่เคยอัปคืนให้ครบแล้ว เลือกอัปใหม่ได้เลย')}</p>` : ''}
+ <div class="vitals">${[0, 1, 4].map((i) => `<span>${icon(i)}${L(stats[i][1], stats[i][2])} <b>${v[stats[i][0]]}</b></span>`).join('')}</div>
+ ${attrs.map(([en, th, art, gives], i) => `<div class="rank">${icon(art)}<span>${L(en, th)}${suits(i) ? ` <em>${L('Suits this hero', 'เหมาะกับตัวนี้')}</em>` : ''}<small>${Object.entries(gives).map(([id, n]) => statName(id) + ' +' + n + percent(id)).join(' · ')}</small></span><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b class="pips" role="img" aria-label="${b.ranks[i]} / ${cap}"><strong>${b.ranks[i]}</strong>${Array.from({ length: cap }, (_, n) => `<i class="${n < b.ranks[i] ? 'lit' : ''}"></i>`).join('')}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= cap ? 'disabled' : ''}>+</button></div>`).join('')}
  <button id="refund" ${total(b) ? '' : 'disabled'}>${L('Refund points', 'คืนแต้มทั้งหมด')}</button>
  </div>${skillBook(k)}</div></div>
 
@@ -287,6 +302,7 @@ const Heroes = (() => {
     for (const el of root.querySelectorAll('[data-hero]'))
       el.onclick = () => (location.hash = 'hero-' + el.dataset.hero)
     function commit() {
+      delete b.returned
       const ok = store(key, { ...data(), [k]: b })
       if (!ok) alert(L('Could not save changes', 'บันทึกการเปลี่ยนแปลงไม่ได้'))
       refresh()
@@ -302,8 +318,6 @@ const Heroes = (() => {
         b.ranks[i] += btn.dataset.plus != null ? 1 : -1
         commit()
       }
-    $('coreStats').onclick = () => { advanced = false; refresh() }
-    $('battleStats').onclick = () => { advanced = true; refresh() }
     $('forge').onclick = () => {
       if (stones < cost || level >= 15) return
       b.forge[b.weapon]++
