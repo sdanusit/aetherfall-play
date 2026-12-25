@@ -2,15 +2,15 @@
 const Soundtrack = (() => {
   // Every place in the game has its own song. The player can still pin one song for everywhere.
   const cues = {
-    home: 'Home_Skyward.mp3',
-    chapter1: 'Chapter_1_Stolen_Sky.mp3',
-    chapter2: 'Chapter_2_Long_Winter.mp3',
-    chapter3: 'Chapter_3_Drowned_Season.mp3',
+    home: 'A_Map_of_the_Stolen_Sky.mp3',
+    chapter1: 'Siege_of_the_Azure_Garden.mp3',
+    chapter2: 'Iron_Against_The_Frost.mp3',
+    chapter3: 'Thunder_Against_the_Flood.mp3',
     tower: 'The_Iron_Gambit.mp3',
     boss: 'Boss Crown_of_the_Broken_Spire.mp3',
     practice: 'Vanguard_at_the_Precipice.mp3',
-    won: 'Victory.mp3',
-    lost: 'Defeat.mp3',
+    won: 'Flags_of_the_High_Valley.mp3',
+    lost: 'Where_the_Banners_Fell.mp3',
   }
   const tracks = [
     ...['home', 'chapter1', 'chapter2', 'chapter3'].map((id) => cues[id]),

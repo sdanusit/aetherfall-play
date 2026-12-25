@@ -2,6 +2,11 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.10', '2026-12-25', [
+      ['Seren · Heaven’s Judgment deals 90 instead of 120', 'เซเรน · ท่าไม้ตายดาบสวรรค์ลดจาก 120 เหลือ 90'],
+      ['New songs for the home page, all three chapters, victory and defeat', 'เพลงใหม่ทั้งหน้าแรก ทั้งสามบท ตอนชนะ และตอนแพ้'],
+      ['Seren · Dawnfall leaps up to 3 tiles instead of 4', 'เซเรน · ท่ากระโดดไปได้ไกลสุด 3 ช่อง จากเดิม 4'],
+    ]],
     ['1.9', '2026-12-25', [
       ['Six attributes replace the thirteen stats · Each point raises several values at once', 'ค่าสถานะใหม่ 6 ค่า แทน 13 ค่าเดิม แต้มเดียวเพิ่มหลายอย่างพร้อมกัน'],
       ['Every point you had spent is back to spend again', 'แต้มที่เคยอัปไปแล้วคืนให้ครบทุกตัว เลือกอัปใหม่ได้เลย'],

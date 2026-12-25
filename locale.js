@@ -149,7 +149,7 @@ const Locale = (() => {
     39: 'A dragon of fire pierces every foe on 4 tiles in a straight line for 30. Allies are safe. 12 more to foes already ablaze.',
     51: 'Deal 80 to foes within 2 tiles and set them ablaze at once, brand or not.',
     52: 'Needs a branded or burning foe. Branded: 40 and sets it ablaze. Ablaze: 60, puts the fire out and brands again. Sparks deal 25 to adjacent foes.',
-    40: 'Strike a cross for 120. Push foes out and raise the center.',
+    40: 'Strike a cross for 90. Push foes out and raise the center.',
     41: 'Push foes within 2 tiles one step away from Lyra. Shock connected water for 75 and heal allies for 45.',
     42: 'Choose 3 tiles. Deal 65 each, +10 per height level. Burn the ground for 2 rounds.',
     43: 'Pick a landing tile. Backstab up to 5 nearby enemies for 68 each without counters.',

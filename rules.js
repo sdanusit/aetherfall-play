@@ -42,7 +42,7 @@ const Game = (() => {
     [
       'Dawnfall',
       3,
-      4,
+      3,
       'Leap to a free tile. Deal 48 to adjacent foes and objects, then raise the landing into high ground.',
     ],
     ['Arc Bolt', 0, 4, 'Deal 30. Electrify all connected water for 30 to other foes. Gain 10 MP.'],
@@ -126,7 +126,7 @@ const Game = (() => {
   define(35, 'Breath', 0, 3, 'arc', 'ลมหายใจอสูร · ผลตามธาตุของอสูร', 40)
   define(36, 'Potion', 0, 0, 'heal', 'ฟื้น 30% MP ใช้แอ็กชัน · คนละครั้งต่อด่าน')
   define(37, 'Sky Wings', 25, 4, 'heal', 'ติดปีกให้เพื่อน 2 เทิร์น บินข้ามเหว สิ่งกีดขวางและศัตรู ปีนฟรีและไม่เจ็บเมื่อตก')
-  define(40, 'Heaven’s Judgment', 0, 4, 'gold', 'ดาบสวรรค์ 120 รูปกากบาท ผลักออกและยกจุดกลาง')
+  define(40, 'Heaven’s Judgment', 0, 4, 'gold', 'ดาบสวรรค์ 90 รูปกากบาท ผลักออกและยกจุดกลาง')
   define(
     41,
     'Wrath of the Ocean',
@@ -421,7 +421,7 @@ const Game = (() => {
         break
       case 40: {
         const victims = alive(s, true).filter((v) => list.includes(v.p))
-        list.forEach((q) => damage(q, 120))
+        list.forEach((q) => damage(q, 90))
         victims.forEach((v) => shatter(s, v, fx))
         victims
           .filter((v) => v.hp)
