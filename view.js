@@ -10,6 +10,7 @@ const View = (() => {
     top = 0,
     dpr = 1,
     cache = null,
+    painted = null,
     model,
     hover = null,
     now = 0,
@@ -1718,6 +1719,7 @@ const View = (() => {
   // The border follows the real height; parts hidden behind a hill are dashed.
   const helpful = [5, 6, 11, 16, 18, 19, 25, 27, 31, 34, 37, 44]
   const moveInk = { dash: '#a5e4ffb0', shade: '#052b5299', line: '#4ecbff' }
+  const floodInk = { dash: '#bff6ffc0', shade: '#04304a99', line: '#48dcff' }
   const reachInk = (a) => helpful.includes(a)
     ? { low: '#2fe0b030', high: '#5fffd03d', edge: '#a8ffe44d', dash: '#b4ffe8b0', shade: '#04382f99', line: '#4dffcb' }
     : { low: '#ff5a3c30', high: '#ff7a523d', edge: '#ffc2a04d', dash: '#ffcfa8b0', shade: '#4a0d0899', line: '#ff8a4f' }
@@ -1782,6 +1784,7 @@ const View = (() => {
   function overlay() {
     abyssMotes()
     flowingWater()
+    dryAhead(innerWidth / scale, innerHeight / scale)
     const { s, legal, action, first, preview, threat, busy } = model
     const moving = action === 0 && !s.deploying
     for (const p of G.cells) {
@@ -1944,8 +1947,10 @@ const View = (() => {
   function weatherSigns(s) {
     const map = G.maps[s.level], still = reducedMotion.matches
     const beat = still ? 0.6 : 0.5 + 0.5 * Math.sin(now / 240)
+    const front = effects.find((e) => e.before)
     if (map.flow)
       for (const p of G.cells) {
+        if (front?.path.includes(p) && now - front.start < surgeDelay(front, p)) continue
         const q = G.offset(p, ...map.flow)
         if (s.board[p].ground !== 'water' || q == null || !['water', 'gap'].includes(s.board[q].ground)) continue
         const fall = s.board[q].ground === 'gap'
@@ -1976,6 +1981,20 @@ const View = (() => {
         poly(diamond(p, 0.94), '#d9f2ff70', '#ffffff', 2)
         c.restore()
       }
+    // Once cracked, or when pointed at, the dam shows how far its water would reach.
+    if (map.dam) {
+      const p = G.cells.find((p) => s.board[p].obj?.kind === 7)
+      if (p != null && (s.board[p].obj.hp === 1 || hover === p)) {
+        const path = G.floodPath(s, p)
+        for (const q of path) {
+          c.save()
+          topClip(q, ...coord(q))
+          poly(diamond(q, 0.95), 'rgba(70,205,255,' + (0.13 + 0.09 * beat) + ')')
+          c.restore()
+        }
+        movementOutline(s, path, floodInk)
+      }
+    }
     if (G.gusty(s))
       for (const u of s.units) if (u.hp > 0 && !G.sheltered(s, u)) arrow(u.p, map.gale, '#ffffff', 30 + 6 * beat, 1.7)
   }
@@ -2003,21 +2022,39 @@ const View = (() => {
       label((m.kind === 'bolt' ? L('Lightning', 'ฟ้าผ่า') : L('Rockfall', 'หินถล่ม')) + ' −' + m.n, x, y0 + 28, m.kind === 'bolt' ? '#e8dcff' : '#ffdcae', 16)
     }
   }
+  // Left half of the sheet is the cracked wall, right half the one about to burst.
+  function dam(x, y, o) {
+    const img = art.prop7, half = img.width / 2, tall = 116, wide = (tall * half) / img.height
+    const shake = o.hp === 1 && !reducedMotion.matches ? 1.1 * Math.sin(now / 38) : 0
+    c.drawImage(img, o.hp === 1 ? half : 0, 0, half, img.height, x - wide / 2 + shake, y + 24 - tall, wide, tall)
+    if (reducedMotion.matches) return
+    for (let i = 0; i < (o.hp === 1 ? 12 : 4); i++) {
+      const t = (now / (o.hp === 1 ? 620 : 1100) + rand(i + 3)) % 1
+      ellipse(x + (rand(i * 5) - 0.5) * wide * 0.6, y - 34 + t * 50, 2.6, 4 - t * 2, 'rgba(190,247,255,' + 0.85 * (1 - t) + ')')
+    }
+  }
   function prop(p, o) {
     const [x, y] = coord(p),
       k = o.kind,
-      size = [102, 82, 0, 73, 105, 91, 88][k]
+      size = [102, 82, 0, 73, 105, 91, 88, 104][k]
     shadow(x + 4, y + 5, 62)
     if (k === 1 || k === 4) glow(x, y - 40, 72, k === 1 ? '#00ffe6' : '#dc27ff', 0.47)
     if (k === 5) iceWall(p, x, y, o.hp < o.max)
     else if (k === 6) cornice(p, x, y, o.dir)
+    else if (k === 7) dam(x, y, o)
     else sprite(art['prop' + k], x, y + 13, size)
     if (k === 1 || k === 4)
       for (let i = 0; i < 6; i++) {
         const v = (now * 0.0006 + rand(i)) % 1
         glow(x + rand(i + p) * 65 - 32, y - v * 100, 5, '#fffabc', Math.sin(v * pi))
       }
-    if (o.hp < o.max || k === 4 || (hover === p && k !== 6))
+    if (k === 7) {
+      // Two pips, one for each blow it can still take.
+      for (let i = 0; i < o.max; i++) {
+        const a = x + (i - 0.5) * 24, b = y - size - 6
+        poly([[a, b - 8], [a + 9, b], [a, b + 8], [a - 9, b]], i < o.hp ? '#6fe9ff' : '#142433', '#0a1622', 2.4)
+      }
+    } else if (o.hp < o.max || k === 4 || (hover === p && k !== 6))
       health(x, y - size - 1, o.hp / o.max, k === 4 ? '#ed75ff' : '#ffdd87')
   }
   function health(x, y, f, color, len = 44) {
@@ -2245,7 +2282,7 @@ const View = (() => {
               ms: big ? 850 : 615,
               start: now,
             })
-          if ((a.a === 4 || a.a === 41) && model.s.board[a.target].ground === 'water') {
+          if ((a.a === 4 || a.a === 41) && model.s.board[a.target].ground === 'water' && !events.some((e) => e.element === 'surge')) {
             const water = G.affected(model.s, 4, a.target)
             for (const p of water)
               for (const q of G.near(p)) {
@@ -4652,6 +4689,66 @@ const View = (() => {
     if (e.caption) label('✦ ' + Locale.element('shatter'), 0, -19 - v * 30, '#85f6ff', 23)
     c.restore()
   }
+  // The flood front reaches a tile this many milliseconds after the dam gives way.
+  const surgeDelay = (e, p) => 90 + G.dist(p, e.p) * 105
+  // Until the front arrives, a tile keeps the ground it had before the dam broke.
+  function dryAhead(wide, tall) {
+    const e = effects.find((e) => e.before && now - e.start < 1500)
+    if (!e || e.before.width !== cache.width || e.before.height !== cache.height) return
+    const ahead = e.path.filter((p) => now - e.start < surgeDelay(e, p))
+    if (!ahead.length) return
+    c.save()
+    c.beginPath()
+    for (const p of ahead) diamond(p, 1.4).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)))
+    c.clip()
+    c.drawImage(e.before, -left / scale, -top / scale, wide, tall)
+    c.restore()
+  }
+  // The dam throws its stones, then a crest of foam rolls over every tile it drowns.
+  function surge(e) {
+    const t = now - e.start, [x, y] = coord(e.p), still = reducedMotion.matches
+    c.save()
+    if (!still)
+      for (const [i, p] of e.path.entries()) {
+        const v = (t - surgeDelay(e, p)) / 620
+        if (v < -0.12 || v >= 1) continue
+        const [a, b] = coord(p), f = Math.max(0, v), up = Math.sin(pi * Math.min(1, (f + 0.12) / 0.75))
+        c.globalAlpha = Math.min(1, (1 - f) * 1.7)
+        // Soft spray first, then a broken line of foam along the crest and a few flying drops.
+        glow(a, b - 14 * up, 62, '#3fc4e0', 0.5 * up)
+        glow(a, b - 24 * up, 34, '#dffaff', 0.5 * up)
+        for (let j = 0; j < 3; j++) {
+          const r = 30 + 9 * j, sx = a + (rand(i * 5 + j) - 0.5) * 40, sy = b + 9 - j * 8 - 17 * up
+          c.beginPath()
+          c.ellipse(sx, sy, r, r * 0.34, 0, pi * (1.08 + 0.2 * rand(i + j)), pi * (1.7 + 0.22 * rand(i * 3 + j)))
+          c.strokeStyle = j % 2 ? '#a9eefb' : '#ffffff'
+          c.lineWidth = 1.5 + 2.6 * up
+          c.lineCap = 'round'
+          c.stroke()
+        }
+        for (let j = 0; j < 6; j++)
+          ellipse(a + (rand(i * 7 + j) - 0.5) * 104, b + (rand(i * 3 + j) - 0.5) * 26 - up * (18 + rand(i + j * 3) * 40), 1.6 + rand(j + i) * 2.6, 1.6 + rand(j * 5 + i) * 2.2, '#f4feffe0')
+      }
+    const v = Math.min(1, t / 900)
+    if (!still && v < 1) {
+      c.globalAlpha = Math.min(1, (1 - v) * 2)
+      glow(x, y - 34, 130, '#8df3ff', 0.75 * (1 - v))
+      for (let j = 0; j < 15; j++) {
+        const out = (rand(j + 2) - 0.5) * 300 * v, yy = y - 38 + (30 + rand(j) * 95) * v - Math.sin(pi * v) * (50 + rand(j + 9) * 80), z = 6 + rand(j + 4) * 11
+        c.save()
+        c.translate(x + out, yy)
+        c.rotate(v * (rand(j) - 0.5) * 12)
+        poly([[-z, -z * 0.6], [z * 0.8, -z * 0.7], [z, z * 0.5], [-z * 0.7, z * 0.7]], j % 2 ? '#8296a3' : '#5d7180', '#1c2a35', 1.6)
+        c.restore()
+      }
+    }
+    if (e.caption) {
+      const f = Math.min(1, t / 1800)
+      c.globalAlpha = Math.min(1, (1 - f) * 4)
+      label('✦ ' + Locale.element('surge'), Math.max(260, Math.min(1340, x)), y + 62 - f * 14, '#baf6ff', 28)
+    }
+    c.restore()
+  }
   // Weather strikes: a bolt, a boulder, an avalanche sweeping its lane, a gust across the field.
   function nature(e, v) {
     const [x, y] = coord(e.p), fade = 1 - v, still = reducedMotion.matches
@@ -4706,6 +4803,7 @@ const View = (() => {
   }
   function elementalBurst(e, v) {
     if (e.element === 'shatter' && !reducedMotion.matches) return iceBreak(e, v)
+    if (e.element === 'surge') return surge(e)
     if (['bolt', 'rock', 'slide', 'gust'].includes(e.element)) return nature(e, v)
     const [x, y] = coord(e.p)
     const tint = palette[e.kind]
@@ -4949,6 +5047,7 @@ const View = (() => {
       c.translate(4 * Math.sin(20 * pulse) * (1 - pulse), 6 * Math.sin(30 * pulse) * (1 - pulse))
     const wide = innerWidth / scale, tall = innerHeight / scale
     c.drawImage(cache, -left / scale, -top / scale, wide, tall)
+    painted = cache
     // Past the painted edge the ground continues as its own reflection.
     if (panY)
       for (const edge of [-top / scale, tall - top / scale]) {
@@ -5412,7 +5511,7 @@ const View = (() => {
         const caption = !sounded.has(e.element)
         if (caption) AudioScene.play(e.element)
         sounded.add(e.element)
-        effects.push({ ...e, caption, start: now + 80, ms: e.element === 'slide' ? 1300 : e.element === 'gust' ? 1200 : 950 })
+        effects.push({ ...e, caption, start: now + 80, ms: e.element === 'surge' ? 2000 : e.element === 'slide' ? 1300 : e.element === 'gust' ? 1200 : 950, ...(e.element === 'surge' && { start: now, before: painted }) })
         continue
       }
       const start = now
@@ -5477,6 +5576,7 @@ const View = (() => {
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
     const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
     if ((G.maps[level].tiles || []).some(([, t]) => t.obj?.kind === 6)) list.add('prop6')
+    if (G.maps[level].dam) list.add('prop7')
     // Rift crystals can call either basic foe.
     const called = G.maps[level].objective === 'crystals' ? [{ k: 3 }, { k: 4 }] : []
     const cast = [...party.map((k) => ({ k })), ...foes, ...called]

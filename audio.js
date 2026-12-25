@@ -394,6 +394,18 @@ const AudioScene = (() => {
       for (let i = 0; i < 7; i++) sweep(420 + i * 190, 130, 0.85, 0.5, Math.sin(i * 3) * 0.5, i * 0.13, 0.12)
       return
     }
+    if (k === 'crack') {
+      stone(0, false)
+      return sweep(5200, 700, 0.6, 0.22, 0, 0.08, 0.05)
+    }
+    if (k === 'surge') {
+      // Stone gives way, then a long roar of water rolls across the field.
+      sample('crack', 0.8, 0.62)
+      sample('boom', 0.95, 0.7, 0, 0.04)
+      tone(52, 1.9, 0.26, 'sine', 0.05, 34, 0.25)
+      for (let i = 0; i < 8; i++) sweep(1500 - i * 110, 240, 0.95, 0.42, Math.sin(i * 2.4) * 0.6, 0.06 + i * 0.13, 0.14)
+      return
+    }
     if (k === 'gust') {
       for (const [at, pan] of [[0, -0.6], [0.28, 0.5]]) sweep(320, 1500, 0.75, 0.42, pan, at, 0.36, 2.2)
       return sweep(1500, 260, 0.8, 0.3, 0, 0.62, 0.1, 2)

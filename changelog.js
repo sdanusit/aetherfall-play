@@ -2,6 +2,10 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.12', '2026-12-26', [
+      ['A cracked dam in chapter 3, stages 2 to 6: two hero attacks flood the field', 'บทที่ 3 ด่าน 2-6 มีเขื่อนร้าว ฮีโร่โจมตีครบ 2 ครั้ง น้ำจะทะลักท่วมสนาม'],
+      ['The tiles that will flood are outlined before the last blow', 'ก่อนตีครั้งสุดท้าย เกมแสดงให้เห็นว่าช่องไหนจะถูกน้ำท่วม'],
+    ]],
     ['1.11', '2026-12-25', [
       ['Skill pictures of Seren, Lyra and Kael show on the hero page again', 'ไอคอนสกิลของเซเรน ไลรา และเคลในหน้าฮีโร่แสดงครบแล้ว'],
     ]],

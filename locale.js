@@ -62,11 +62,11 @@ const Locale = (() => {
   )
   group(
     Game.props.filter(Boolean).map((v) => v[0]),
-    'รูนชีวิต|พุ่มไม้|ผลึกรอยแยก|กำแพงน้ำแข็ง|ชะง่อนหิมะ',
+    'รูนชีวิต|พุ่มไม้|ผลึกรอยแยก|กำแพงน้ำแข็ง|ชะง่อนหิมะ|เขื่อนร้าว',
   )
   group(
     Game.props.filter(Boolean).map((v) => v[2]),
-    'ทั้งสองฝ่ายฟื้นพลังชีวิต 18 เมื่อยืนที่นี่ตอนเริ่มเทิร์น|ลดความเสียหายระยะไกลครึ่งหนึ่ง ธนูไฟและดาวตกทำให้ไฟลามได้แม้มีเพื่อนอยู่ในพุ่ม|ผลึกแต่ละก้อนลดความเสียหายตรงที่อาซาร์ได้รับครึ่งหนึ่ง ตราเวทและพื้นสนามทะลุเกราะนี้ได้|ขวางทางเดิน ทำลายเพื่อเปิดทาง|โจมตีเพื่อให้หิมะถล่ม ทุกคนในแนวเสีย 45 แล้วถูกดันไป 1 ช่อง',
+    'ทั้งสองฝ่ายฟื้นพลังชีวิต 18 เมื่อยืนที่นี่ตอนเริ่มเทิร์น|ลดความเสียหายระยะไกลครึ่งหนึ่ง ธนูไฟและดาวตกทำให้ไฟลามได้แม้มีเพื่อนอยู่ในพุ่ม|ผลึกแต่ละก้อนลดความเสียหายตรงที่อาซาร์ได้รับครึ่งหนึ่ง ตราเวทและพื้นสนามทะลุเกราะนี้ได้|ขวางทางเดิน ทำลายเพื่อเปิดทาง|โจมตีเพื่อให้หิมะถล่ม ทุกคนในแนวเสีย 45 แล้วถูกดันไป 1 ช่อง|ฮีโร่โจมตีครบ 2 ครั้งแล้วเขื่อนจะแตก แรงแค่ไหนก็นับเป็น 1 ครั้ง น้ำจะท่วมที่ต่ำทั่วสนามและไม่ลดลง',
   )
   group(
     Game.perks.map((v) => v[0]),
@@ -102,11 +102,11 @@ const Locale = (() => {
     'Wind every third turn and two cornices. Time both together.',
     'Use the cornices before the third phase, or he will drop every one that is left on you.',
     'Lightning seeks the highest unit on each side. Step away, then shock foes who share water.',
-    'Whoever ends the turn in the river drifts one tile. Shove foes in near the falls.',
-    'On even turns lightning seeks two of you. Do not share a pool, and leave high ground first.',
-    'The water rises every second turn and never drains. Hold high ground, then shock the wide pools.',
-    'Lightning on even turns, wind every third. Read the warning before you place anyone.',
-    'Phase two brings lightning every turn, phase three floods the field. Save some mid-height ground.',
+    'Hit the cracked dam twice to flood the river plain. Whoever ends the turn in water drifts one tile.',
+    'Break the dam once foes gather on low ground, then shock them. On even turns lightning seeks you too, so stay dry.',
+    'The water rises every second turn. Two hits on the dam bring it all at once, ready for one great shock.',
+    'Lightning on even turns, wind every third. Break the dam when foes stand low, and step onto a hill first.',
+    'Phase two brings lightning every turn, phase three more water. Save the dam for when his guards come down.',
   ]
   const tips = {
     0: 'เลือกช่องสีฟ้า เดินก่อนหรือหลังใช้สกิลก็ได้',
@@ -182,6 +182,8 @@ const Locale = (() => {
       rock: choose('Rockfall', 'หินถล่ม'),
       slide: choose('Avalanche', 'หิมะถล่ม'),
       gust: choose('Gale', 'ลมกระโชก'),
+      crack: choose('The dam cracks · one more hit', 'เขื่อนร้าว · ตีอีกครั้งเดียวพัง'),
+      surge: choose('The dam bursts!', 'เขื่อนแตก น้ำทะลัก!'),
     }[id]
   }
   function skillTip(i) {

@@ -16,6 +16,12 @@ const Tactics = (() => {
       '</div>'
     )
   }
+  // What the burst would drown, and who is standing there.
+  const flooding = (s, p) => {
+    const path = G.floodPath(s, p), inside = (enemy) => G.alive(s, enemy).filter((v) => path.includes(v.p)).length
+    return '<div class="chainReady">' + row(L('Floods', 'น้ำท่วมเพิ่ม'), path.filter((q) => s.board[q].ground !== 'water').length + L(' tiles', ' ช่อง')) +
+      row(L('In the water', 'คนที่อยู่ในเขตน้ำ'), L('Foes ', 'ศัตรู ') + inside(true) + L(' · Heroes ', ' · ฝ่ายเรา ') + inside(false)) + '</div>'
+  }
   function action(s, u, a, p, first, r) {
     const { info, reply, fx, delayed, after } = r,
       t = G.at(s, p)
@@ -54,6 +60,15 @@ const Tactics = (() => {
       )
     const who = t || G.obj(s, p)
     const primary = rows.get(t?.id ?? 'obj' + p)
+    // The dam counts hits, not damage.
+    for (const q of G.cells) {
+      const dam = G.obj(s, q)
+      if (dam?.kind !== 7) continue
+      const left = G.obj(after, q)?.hp ?? 0
+      if (left === dam.hp) continue
+      html += row(tr(G.props[7][0]), left ? L('1 more hit to break', 'ตีอีก 1 ครั้งจะพัง') : L('Bursts now', 'พังทันที')) + flooding(s, q)
+      if (q === p && !rows.size) return html
+    }
     const heal = [5, 18, 44].includes(a)
     const swordHit =
       u.k === 0 &&
@@ -399,5 +414,5 @@ const Tactics = (() => {
         : '')
     )
   }
-  return { action, move, title }
+  return { action, move, title, flooding }
 })()

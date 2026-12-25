@@ -279,7 +279,7 @@ const Game = (() => {
     if (a === 18) return t && !t.enemy
     if (a === 19 || a === 31) return t && !t.enemy && t !== u && (s.practice || a === 19 || t.acted)
     if (a === 30) return t?.enemy
-    if (a === 45) return !t && o?.kind !== 4
+    if (a === 45) return !t && ![4, 7].includes(o?.kind)
     if (a === 36) return !!s.practice || (!u.potion && u.mp < u.maxMp)
     return true
   }
@@ -765,21 +765,21 @@ const Game = (() => {
   ]
   // Chapters 2 and 3 are drawn as text. Columns run x = -2…11, rows y = -2…11.
   // . stone, ^ hill, A summit, ~ water, # ravine, " brush, s snow, i ice, L life rune, M mana rune,
-  // C crystal, and v u > < a snow cornice on a hill whose avalanche runs that way.
+  // C crystal, D the cracked dam, and v u > < a snow cornice on a hill whose avalanche runs that way.
   const CHAPTER = 6
   const theme = (level) => ({ court: 0, moon: 1, dusk: 2, snow: 3, storm: 4 })[maps[level].art]
   function sketch({ grid, foes, extra, waves, ...rest }) {
     const tiles = [], props = [], peaks = []
     const legend = {
       '.': {}, '^': { h: 1 }, A: { h: 2 }, '~': { ground: 'water' }, '#': { ground: 'gap' }, '"': { ground: 'brush' },
-      s: { ground: 'snow' }, i: { ground: 'ice' }, L: { rune: true }, M: { rune: 'mana' }, C: {},
+      s: { ground: 'snow' }, i: { ground: 'ice' }, L: { rune: true }, M: { rune: 'mana' }, C: {}, D: { obj: { kind: 7, hp: 2, max: 2 } },
       v: { h: 1, dir: [0, 1] }, u: { h: 1, dir: [0, -1] }, '>': { h: 1, dir: [1, 0] }, '<': { h: 1, dir: [-1, 0] },
     }
     grid.forEach((row, j) => [...row].forEach((mark, i) => {
       if (mark === ' ') return
       const p = tileId(i - 2, j - 2), { dir, ...tile } = legend[mark]
       if (!valid.has(p)) throw Error(rest.name + ' has a tile off the board at ' + (i - 2) + ',' + (j - 2))
-      const made = { h: 0, ground: 'stone', ...tile }
+      const made = structuredClone({ h: 0, ground: 'stone', ...tile })
       if (mark === 'C') {
         props.push([p, 4])
         made.obj = { kind: 4, hp: rest.crystal || 150, max: rest.crystal || 150 }
@@ -979,14 +979,15 @@ const Game = (() => {
       {
         name: 'The Broken Dam', art: 'storm', goal: 'Defeat all enemies', rain: true, flow: [0, 1],
         story: 'The old dam held back a river. It is holding back an ocean now, and it is losing.',
-        tactic: 'ใครจบเทิร์นในแม่น้ำจะถูกพัดลงไป 1 ช่อง ผลักศัตรูลงน้ำใกล้ปากเหวแล้วปล่อยให้น้ำพาไป',
+        tactic: 'โจมตีเขื่อนร้าว 2 ครั้งให้น้ำท่วมที่ราบ ใครจบเทิร์นในน้ำจะถูกพัดไป 1 ช่อง ปล่อยให้น้ำพาศัตรูไปลงเหว',
         quest: { kind: 'fall', n: 3 },
         foes: [[3, 8, 3], [4, 9, 1, 'stormer'], [3, 7, 6, 'sentinel'], [3, 8, 0, 'reaver'], [4, 9, 5]],
         extra: [[3, 7, 1, 'fang'], [4, 8, 7, 'bomber']],
         waves: [{ turn: 3, foes: [[3, 8, 4, 'fang'], [3, 7, 2]] }, { turn: 5, foes: [[4, 9, 1, 'sniper'], [3, 8, 6]] }],
+        dam: 10,
         grid: [
           '       ~~..',
-          '      .~~.^.',
+          '      D~~.^.',
           '     ..~~.^^.',
           '    .^.~~..^..',
           '   ..".~~...L.',
@@ -1004,7 +1005,7 @@ const Game = (() => {
       {
         name: 'Thunder Causeway', art: 'storm', objective: 'survive', turns: 6, goal: 'Hold out for 6 turns', rain: true, bolts: 2,
         story: 'The ferries can only cross between thunderclaps. Hold the causeway while they load.',
-        tactic: 'เทิร์นคู่ฟ้าผ่าฝั่งเรา 2 คน อย่ายืนในน้ำผืนเดียวกัน และลงจากเนินก่อนจบเทิร์น',
+        tactic: 'พังเขื่อนตอนศัตรูรวมกันบนที่ราบ แล้วช็อตทีเดียว แต่เทิร์นคู่ฟ้าผ่าฝั่งเรา 2 คน อย่ายืนในน้ำ',
         quest: { kind: 'storm', n: 5 },
         foes: [[3, 7, 4, 'sentinel'], [3, 6, 3], [4, 9, 4, 'stormer'], [3, 8, 6, 'fang'], [4, 10, 3]],
         extra: [[3, 8, 1, 'reaver'], [4, 9, 6, 'bomber']],
@@ -1014,9 +1015,10 @@ const Game = (() => {
           { turn: 4, foes: [[3, 8, 7], [3, 9, 5, 'fang']] },
           { turn: 5, foes: [[3, 8, 4, 'sentinel'], [4, 9, 4]] },
         ],
+        dam: 9,
         grid: [
           '       ....',
-          '      .~~...',
+          '      D~~...',
           '     .~~.^...',
           '    .~~..^....',
           '   .~..~~..~..',
@@ -1034,15 +1036,16 @@ const Game = (() => {
       {
         name: 'Sunken Bells', art: 'storm', objective: 'crystals', goal: 'Break both rift crystals', rain: true, flood: 3,
         story: 'Two crystal bells ring under the water, and with every note the water climbs. Reach them while there is still ground to stand on.',
-        tactic: 'น้ำเพิ่มขึ้นทุก 2 เทิร์นและไม่ลดลง ยึดที่สูงไว้ แล้วใช้สายฟ้าในน้ำผืนใหญ่ช่วงท้าย',
+        tactic: 'น้ำเพิ่มขึ้นทุก 2 เทิร์น หรือโจมตีเขื่อน 2 ครั้งให้ท่วมทันที แล้วใช้สายฟ้าช็อตทั้งผืนน้ำ',
         quest: { kind: 'shock', n: 6 },
         foes: [[4, 6, 0, 'stormer'], [3, 5, 1], [4, 8, 8, 'winter'], [3, 6, 6], [4, 9, 4, 'siphon']],
         extra: [[3, 8, 5, 'reaver'], [4, 7, 1]],
         waves: [{ turn: 3, foes: [[3, 8, 2, 'fang']] }, { turn: 5, foes: [[3, 8, 6], [4, 9, 3]] }],
+        dam: 10,
         grid: [
           '       ....',
           '      ..^^..',
-          '     .^C^....',
+          '     D^C^....',
           '    ..^...~...',
           '   .....~~..^.',
           '  .^..M~..^^^.',
@@ -1059,15 +1062,16 @@ const Game = (() => {
       {
         name: 'Eye of the Storm', art: 'storm', goal: 'Defeat all enemies', rain: true, bolts: 1, gale: [0, 1],
         story: 'The stairs to the citadel hang in the open air. Wind on one side, lightning on the other, and Vorath’s best in between.',
-        tactic: 'เทิร์นคู่มีฟ้าผ่า ทุก 3 เทิร์นมีลม อ่านคำเตือนก่อนวางตำแหน่งทุกครั้ง',
+        tactic: 'เทิร์นคู่มีฟ้าผ่า ทุก 3 เทิร์นมีลม พังเขื่อนตอนศัตรูยืนที่ต่ำ และพาพวกเราขึ้นเนินก่อน',
         quest: { kind: 'chain', n: 5 },
         foes: [[3, 6, 3, 'sentinel'], [4, 9, 0, 'stormer'], [3, 8, 3, 'fang'], [4, 8, 6], [3, 5, 0, 'reaver']],
         extra: [[4, 10, 3], [3, 7, 4]],
         waves: [{ turn: 3, foes: [[3, 8, 1, 'fang']] }, { turn: 5, foes: [[3, 9, 4], [4, 9, 1, 'siphon']] }],
+        dam: 10,
         grid: [
           '       .#..',
           '      ..#.^.',
-          '     .^..#.^.',
+          '     D^..#.^.',
           '    ..~..#....',
           '   .~~.^.#..^.',
           '  ..~~...#..^.',
@@ -1084,14 +1088,15 @@ const Game = (() => {
       {
         name: 'The Storm Citadel', art: 'storm', objective: 'boss', goal: 'Defeat Vorath, the Tempest King', rain: true, bolts: 1, bossHp: 40,
         story: 'Vorath remembers when the storm was worshipped. He means to be remembered again, by whoever is still above the water.',
-        tactic: 'ช่วงที่ 2 ฟ้าผ่าทุกเทิร์น ช่วงที่ 3 น้ำท่วมสนาม เตรียมที่สูงที่ไม่ใช่จุดสูงสุดไว้',
+        tactic: 'ช่วงที่ 2 ฟ้าผ่าทุกเทิร์น ช่วงที่ 3 น้ำเพิ่มอีก เก็บเขื่อนไว้พังตอนองครักษ์ลงมาที่ต่ำ',
         quest: { kind: 'turns', n: 7 },
         foes: [[5, 9, 2, 'gale'], [4, 9, 0, 'stormer'], [3, 8, 4, 'sentinel'], [3, 9, 5]],
         extra: [[4, 9, 4, 'siphon'], [4, 10, 4, 'bomber']],
         waves: [{ turn: 4, foes: [[3, 10, 5, 'fang']] }, { turn: 6, foes: [[4, 10, 3]] }],
+        dam: 11,
         grid: [
           '       ^^..',
-          '      .^^...',
+          '      D^^...',
           '     .~.^^^..',
           '    .~~..^^A^.',
           '   ..~~..^AA^.',
@@ -1193,6 +1198,7 @@ const Game = (() => {
     ['Rift crystal', 90, 'Each crystal halves direct damage to Azhar. Seals and terrain bypass his ward.'],
     ['Ice Wall', 32, 'Blocks movement. Shatter it to reopen the route.'],
     ['Snow cornice', 1, 'Hit it to start an avalanche: 45 damage to everyone in its path, then a one-tile shove.'],
+    ['Cracked dam', 2, 'Two hero attacks of any strength break it. The water then floods low ground across the field for good.'],
   ]
   const perks = [
     ['Windstride', 'Heroes gain one extra step and cross water without penalty.', 0],
@@ -1535,7 +1541,12 @@ const Game = (() => {
     for (const a of set) for (const b of near(a)) if (matches(s.board[b])) set.add(b)
     return [...set]
   }
+  // What a player is shown. The last blow to the dam also marks everything it would drown.
   function affected(s, a, p, from) {
+    const list = struck(s, a, p, from)
+    return obj(s, p)?.kind === 7 && obj(s, p).hp === 1 ? [...new Set([...list, ...floodPath(s, p)])] : list
+  }
+  function struck(s, a, p, from) {
     if (a === 39) return dragonPath(from, p)
     if (obj(s, p)?.kind === 6 && !at(s, p)) return [p, ...slidePath(s, p)]
     if (a >= 14) return footprint(s, a, p)
@@ -1550,13 +1561,17 @@ const Game = (() => {
   const gain = (u, n) => (u.mp = Math.min(u.maxMp, u.mp + n))
   // Battle report. Whoever is acting is credited with everything their action sets off.
   let author = null
+  // One action opens at most one crack in the dam, however many times it lands.
+  let cracked = false
   function credited(u, run) {
-    const last = author
+    const last = author, before = cracked
     author = u
+    cracked = false
     try {
       return run()
     } finally {
       author = last
+      cracked = before
     }
   }
   // Spirits count for the hero who called them.
@@ -1745,6 +1760,7 @@ const Game = (() => {
       o = obj(s, p),
       victim = t || o
     if (!victim) return
+    if (!t && o.kind === 7) return crackDam(s, p, o, fx)
     const detail = source && t ? strike(s, source, t, n, source.p, aimed) : null
     const before = t && phase(t)
     const shot = detail || (areaSource && t && {damage:n,crit:attributes(areaSource).crit,multiplier:attributes(areaSource).mult})
@@ -1805,6 +1821,29 @@ const Game = (() => {
       delete s.board[p].obj
       if (o.kind === 6) avalanche(s, p, o.dir, fx)
     }
+  }
+  // The dam only answers to heroes, so the party alone decides when the water comes.
+  function crackDam(s, p, o, fx) {
+    if (!author || author.enemy || cracked) return
+    cracked = true
+    o.hp--
+    if (o.hp) {
+      fx.push({ p, kind: 'guard', element: 'crack' })
+      return note(s, 'The dam cracks.')
+    }
+    const path = floodPath(s, p)
+    delete s.board[p].obj
+    for (const q of path) if (s.board[q].ground !== 'water') floodTile(s, q, fx)
+    fx.push({ p, kind: 'guard', element: 'surge', path })
+    note(s, 'The dam bursts.')
+  }
+  // Low ground the dam would flood, nearest first. Hills, ravines and objects hold the water back.
+  function floodPath(s, p) {
+    const steps = new Map([[p, 0]])
+    for (const [a, n] of steps)
+      if (n < (maps[s.level].dam || 0))
+        for (const b of near(a)) if (!steps.has(b) && floor(s, b) && !height(s, b) && !obj(s, b)) steps.set(b, n + 1)
+    return [...steps.keys()]
   }
   // Snow rushes five tiles from the cornice and widens to three lanes after the first.
   function slidePath(s, p, dir = s.board[p].obj?.dir) {
@@ -2254,7 +2293,7 @@ const Game = (() => {
     )
       return false
     const fx = [],
-      list = affected(s, a, p, u.p)
+      list = struck(s, a, p, u.p)
     u.acted = !s.practice
     if (!s.practice && skills[a].cooldown) {
       u.readyOn ??= {}
@@ -2830,6 +2869,7 @@ const Game = (() => {
     rested,
     theme,
     slidePath,
+    floodPath,
     gusty,
     sheltered,
     flood,

@@ -494,6 +494,11 @@ function groundWarning(s) {
   ].filter(Boolean).join('  ·  ')
   const alerts = [crack, strike, gale, gate].filter(Boolean)
   if (alerts.length) return alerts.slice(0, 2).join('  ·  ')
+  const dam = map.dam && G.cells.find((p) => G.obj(s, p)?.kind === 7)
+  if (dam && (s.turn < 3 || G.obj(s, dam).hp === 1))
+    return G.obj(s, dam).hp === 1
+      ? L('One more hero attack bursts the dam. Outlined ground will flood.', 'ฮีโร่โจมตีเขื่อนอีกครั้งเดียว น้ำจะท่วมช่องที่มีเส้นขอบสีฟ้า')
+      : L('A cracked dam stands at the top edge. Two hero attacks flood the field.', 'มีเขื่อนร้าวอยู่ขอบบนของด่าน ฮีโร่โจมตี 2 ครั้ง น้ำจะท่วมสนาม')
   if (map.flow && s.turn < 3) return L('The river flows. Anyone ending the turn in it drifts one tile along the arrows.', 'แม่น้ำไหลแรง ใครจบเทิร์นในน้ำจะถูกพัดไป 1 ช่องตามลูกศร')
   if (map.flood && s.turn % 2 === 1 && s.turn < map.flood * 2) return L('The water rises next turn and will not drain.', 'น้ำจะสูงขึ้นเทิร์นหน้า และจะไม่ลดลงอีก')
   if (map.tide && s.turn % 4 === 2) return L('The tide rises next turn. Ground beside water will flood.', 'น้ำจะขึ้นเทิร์นหน้า พื้นข้างลำน้ำจะจมน้ำ')
@@ -951,10 +956,10 @@ function terrain(p) {
         tr(G.props[o.kind][0]) +
         ' · ' +
         o.hp +
-        L(' HP</b><br>', ' ชีวิต</b><br>') +
+        (o.kind === 7 ? L(' more hits</b><br>', ' ครั้งจะพัง</b><br>') : L(' HP</b><br>', ' ชีวิต</b><br>')) +
         (o.kind === 4 && G.maps[s.level].objective === 'crystals'
           ? L('Break both rift crystals to win. Each calls an enemy every 2 turns until it breaks.', 'ทำลายคริสตัลทั้ง 2 ก้อนเพื่อชนะด่าน แต่ละก้อนเรียกศัตรูทุก 2 เทิร์นจนกว่าจะแตก')
-          : tr(G.props[o.kind][2]))
+          : tr(G.props[o.kind][2]) + (o.kind === 7 ? Tactics.flooding(s, p) : ''))
       : '<em>' +
         {
           water: L('Water · Conducts Arc Bolt', 'น้ำ · นำไฟฟ้าจากสายฟ้า'),
@@ -1725,7 +1730,7 @@ function guide() {
     ],
     [
       L('Snow, storm and falling rocks', 'หิมะ พายุ และหินถล่ม'),
-      L('Snow costs an extra step and melts into water under fire. Hit a snow cornice to send an avalanche along its lane: 45 damage and a one-tile push for everyone in it. A gale blows exposed units two tiles every third turn; Guard or shelter behind a hill, object or ally. Lightning strikes the marked tiles at turn end and spreads through water. A current carries anyone who ends the turn in the river one tile.', 'เดินบนหิมะเปลืองเพิ่ม 1 ช่อง ไฟละลายหิมะเป็นน้ำ โจมตีชะง่อนหิมะเพื่อให้ถล่มไปตามแนว ทุกคนในแนวเสีย 45 และถูกดัน 1 ช่อง ลมกระโชกพัดคนที่ไม่มีที่กำบังไป 2 ช่องทุก 3 เทิร์น ตั้งรับหรือหลบหลังเนิน สิ่งของ หรือเพื่อนได้ ฟ้าผ่าลงช่องที่มีเครื่องหมายเมื่อจบเทิร์นและลามไปตามน้ำ กระแสน้ำพัดคนที่จบเทิร์นในแม่น้ำไป 1 ช่อง'),
+      L('Snow costs an extra step and melts into water under fire. Hit a snow cornice to send an avalanche along its lane: 45 damage and a one-tile push for everyone in it. A gale blows exposed units two tiles every third turn; Guard or shelter behind a hill, object or ally. Lightning strikes the marked tiles at turn end and spreads through water. A current carries anyone who ends the turn in the river one tile. A cracked dam bursts after two hero attacks and floods low ground for good; enemy attacks never harm it.', 'เดินบนหิมะเปลืองเพิ่ม 1 ช่อง ไฟละลายหิมะเป็นน้ำ โจมตีชะง่อนหิมะเพื่อให้ถล่มไปตามแนว ทุกคนในแนวเสีย 45 และถูกดัน 1 ช่อง ลมกระโชกพัดคนที่ไม่มีที่กำบังไป 2 ช่องทุก 3 เทิร์น ตั้งรับหรือหลบหลังเนิน สิ่งของ หรือเพื่อนได้ ฟ้าผ่าลงช่องที่มีเครื่องหมายเมื่อจบเทิร์นและลามไปตามน้ำ กระแสน้ำพัดคนที่จบเทิร์นในแม่น้ำไป 1 ช่อง เขื่อนร้าวจะพังเมื่อฮีโร่โจมตีครบ 2 ครั้ง แล้วน้ำท่วมที่ต่ำอย่างถาวร ศัตรูโจมตีเขื่อนไม่นับ'),
     ],
     [L('Objective', 'เป้าหมาย'), tr(map().goal) + ' · ' + Locale.route(m.s.level)],
     [
