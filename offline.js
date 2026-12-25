@@ -112,7 +112,8 @@ const Offline = (() => {
     set(before ? 'updated' : 'ready')
   }
   function start() {
-    if (!able) return
+    // A finished update waits for the next opening. Checking again now would clear files this page still uses.
+    if (!able || state === 'updated') return
     running ||= sync()
       .catch(() => set('failed'))
       .finally(() => (running = null))
@@ -274,7 +275,21 @@ const Offline = (() => {
   }
   listeners.add(paint)
   window.addEventListener('online', () => wanted() && state !== 'ready' && start())
+  // Home-screen games are often resumed instead of opened, so look for updates then too.
+  let looked = Date.now()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !wanted() || Date.now() - looked < 60000) return
+    looked = Date.now()
+    // A check already under way may have read the old list, so look once more after it.
+    Promise.resolve(running).then(start)
+  })
+  const updateTip = () =>
+    state === 'updated'
+      ? L('downloaded, restart to use it', 'โหลดเสร็จแล้ว กดเปิดใหม่เพื่อใช้')
+      : state === 'loading'
+        ? L('downloading now', 'กำลังดาวน์โหลด')
+        : L('restart to get it', 'กดเปิดใหม่เพื่อรับ')
   // Let the first screen load before using the connection for the rest.
   if (able && wanted()) window.addEventListener('load', () => setTimeout(start, 800))
-  return { canFill, filled, chip, fullButton, toggleFull, render, start, request, pack, unpack, restore, installed, able, state: () => state }
+  return { canFill, filled, chip, fullButton, toggleFull, render, start, request, pack, unpack, restore, installed, able, updateTip, listen: (fn) => listeners.add(fn), state: () => state }
 })()

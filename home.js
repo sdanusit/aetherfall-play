@@ -35,6 +35,7 @@ function homeScreen() {
     const hero = /^#hero-(\d+)$/.exec(location.hash)
     const players = location.hash === '#players'
     const install = location.hash === '#install'
+    const updates = location.hash === '#updates'
     const hall = hero && Game.heroes.includes(Number(hero[1]))
     root.innerHTML =
       '<div class="homeSky"></div><div class="homeTools">' + Offline.chip() + Offline.fullButton() + '<button id="homeMusic">' +
@@ -42,7 +43,7 @@ function homeScreen() {
       '</button><button id="homeLang">' +
       L('ไทย', 'EN') +
       '</button></div>' +
-      (hall || players || install
+      (hall || players || install || updates
         ? ''
         : campaign
           ? Story.render(selected, slots, status)
@@ -64,8 +65,8 @@ function homeScreen() {
               L('Practice', 'สนามทดลอง'),
               L('Unlimited MP · No cooldowns', 'มานาไม่จำกัด · ไม่มีคูลดาวน์'),
             ) +
-            '</div></section>')
-    if (!hall && !players && !install && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            '</div>' + Changelog.button() + '</section>')
+    if (!hall && !players && !install && !updates && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const sky = root.querySelector('.homeSky')
       // Seed the field consistently across language switches.
       for (let i = 0; i < 46; i++) {
@@ -88,7 +89,9 @@ function homeScreen() {
     if (hall) return Heroes.render(root, Number(hero[1]), render)
     if (players) return Profiles.render(root, render)
     if (install) return Offline.render(root)
+    if (updates) return Changelog.render(root)
     if (!campaign) {
+      $('homeVersion').onclick = () => (location.hash = 'updates')
       $('player').onclick = () => (location.hash = 'players')
       $('heroGame').onclick = () => (location.hash = 'hero-0')
       $('campaignGame').onclick = () => {
@@ -143,7 +146,7 @@ function homeScreen() {
   window.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
     if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) $('homeLang').click()
-    if (e.key === 'Escape' && (campaign || ['#players', '#install'].includes(location.hash) || location.hash.startsWith('#hero-'))) location.hash = 'home'
+    if (e.key === 'Escape' && (campaign || ['#players', '#install', '#updates'].includes(location.hash) || location.hash.startsWith('#hero-'))) location.hash = 'home'
   })
   // With several players, ask who is here once per visit.
   if (!location.hash && Profiles.list().length > 1 && !sessionStorage.getItem('aetherfall.asked')) location.hash = 'players'

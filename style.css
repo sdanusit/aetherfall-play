@@ -2654,3 +2654,9 @@ html:lang(th) .skyTitle {
 .install textarea{display:block;width:100%;margin:10px 0;padding:10px;border:1px solid #7f95b5;border-radius:10px;background:#0a1d38f0;color:#e6f1ff;font:16px/1.4 ui-monospace,Menlo,monospace;resize:vertical;-webkit-user-select:text;user-select:text}
 .install #saveNote{min-height:1.5em;color:#ffe597}
 .install .cardTools{justify-content:center}.install .installSteps{display:inline-block;max-width:34em;text-align:left}
+#homeVersion{margin-top:1.4vh;padding:6px 14px;border:0;background:none;color:#b9cbe6;font-size:.8em}
+#homeVersion b{margin-left:.7em;padding:.15em .7em;border-radius:1em;background:#ffd98a;color:#2a1a08;font-size:.9em}
+#versionNote{min-height:1.5em;color:#cfe0f7}#versionNote.same{color:#8df0b4}#versionNote.newer{color:#ffe597}
+.releases{max-width:36em;margin:0 auto;text-align:left}.releases small{display:inline!important;margin-left:.5em;color:#a9bddb;font:400 .72em var(--sans,sans-serif)}
+.releases ul{margin:0;padding-left:1.3em;line-height:1.75;color:#e6f1ff}
+@media (orientation:landscape) and (max-height:460px){#homeVersion{margin-top:0;padding:2px 12px}}
