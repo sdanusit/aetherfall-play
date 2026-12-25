@@ -1,0 +1,14 @@
+{
+  "name": "Aetherfall • The Stolen Sky",
+  "short_name": "Aetherfall",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#07142a",
+  "theme_color": "#07142a",
+  "icons": [
+    { "src": "art/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "art/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

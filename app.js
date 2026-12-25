@@ -2047,6 +2047,9 @@ function menu() {
     [
       [L('Resume', 'เล่นต่อ'), closeDialog, 'primary'],
       [L('Save game', 'เซฟเกม'), saves],
+      ...(Offline.canFill
+        ? [[Offline.filled() ? L('Leave full screen', 'ออกจากเต็มจอ') : L('Full screen', 'เล่นเต็มจอ'), () => (Offline.toggleFull(), closeDialog())]]
+        : []),
       [L('Practice · ∞ MP', 'สนามทดลอง · ∞ มานา'), enterLab],
       [L('Field guide', 'คู่มือการต่อสู้'), guide],
       [L('Battle chronicle', 'บันทึกการต่อสู้'), journal],

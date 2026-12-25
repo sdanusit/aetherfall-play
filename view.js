@@ -349,13 +349,16 @@ const View = (() => {
     const stage = $('stage')
     stage.style.transform = 'translate(' + left + 'px,' + top + 'px) scale(' + scale + ')'
     const dy = Math.min(top / scale, 115),
-      dx = Math.min(left / scale, 220)
+      // Keep the panels beside an iPhone's camera cutout when it is held sideways.
+      cutout = parseFloat(getComputedStyle($('game')).scrollPaddingLeft) || 0,
+      dx = Math.min(left / scale, 220),
+      hudX = Math.max(0, Math.min(dx, (left - cutout) / scale))
     stage.style.setProperty('--hud-top', -dy + 'px')
-    stage.style.setProperty('--hud-left', -dx + 'px')
+    stage.style.setProperty('--hud-left', -hudX + 'px')
     document.querySelector('header').style.cssText =
       'top:var(--hud-top);left:var(--hud-left);right:var(--hud-left)'
     document.querySelector('footer').style.cssText =
-      'bottom:-' + dy + 'px;left:-' + dx + 'px;right:-' + dx + 'px'
+      'bottom:-' + dy + 'px;left:-' + hudX + 'px;right:-' + hudX + 'px'
     $('overlay').style.cssText =
       'left:-' +
       left / scale +
