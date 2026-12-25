@@ -1191,11 +1191,14 @@ footer.deploying :is(#bar, #commit) {
   filter: drop-shadow(0 0 8px #8effff);
 }
 #bar:has(> div:nth-child(8)) {
-  left: 52%;
-  gap: 4px;
+  left: 53.3%;
+  gap: 2px;
+}
+#bar:has(> div:nth-child(8)) .skill {
+  width: 92px;
 }
 #bar:has(> div:nth-child(9)) .skill {
-  width: 89px;
+  width: 86px;
 }
 #bar:has(> div:nth-child(9)) .icon {
   width: 78px;
@@ -2569,21 +2572,26 @@ html:lang(th) .skyTitle {
 #bar { align-items:flex-end }
 #bar > div { position:relative }
 #bar > .first:not(:first-child) { margin-left:17px }
+#bar:has(> div:nth-child(8)) > .first:not(:first-child) { margin-left:14px }
+#bar:has(> div:nth-child(8)) > .first:not(:first-child)::before { left:-8px }
 #bar > .first:not(:first-child)::before {
   content:''; position:absolute; left:-12px; top:4px; bottom:4px; width:1px;
   background:linear-gradient(transparent,#e7c67d 25%,#e7c67d 75%,transparent);
 }
-#bar .support .skill, #bar:has(> div:nth-child(9)) .support .skill { width:74px }
+#bar .support .skill, #bar:has(> div:nth-child(8)) .support .skill { width:74px }
 #bar .support .icon, #bar:has(> div:nth-child(9)) .support .icon { width:64px; height:64px; border-color:#8fb8c9; border-radius:50% }
 #bar .support .label { font-size:14px }
 #bar .walk .icon { border-color:#9fc6a0 }
 #bar .finisher .icon { width:94px; height:94px }
-#bar .finisher .skill { width:104px; gap:5px }
+#bar .finisher .skill, #bar:has(> div:nth-child(8)) .finisher .skill { width:98px; gap:5px }
 #bar .skill.chosen .icon:before { left:calc(50% - 7px) }
-#passive {
-  position:absolute; right:-4px; top:0; width:46px; height:46px; padding:0; pointer-events:auto;
-  border:2px solid #e8cd8c; border-radius:50%; box-shadow:0 0 0 2px #0b1628,0 0 10px #ffd97a80;
+#bar .trait .skill, #bar:has(> div:nth-child(8)) .trait .skill { width:98px; cursor:help }
+#bar .trait .icon, #bar:has(> div:nth-child(9)) .trait .icon {
+  width:68px; height:68px; border:2px solid #e8cd8c; border-radius:50%; transform:none;
+  box-shadow:0 0 0 3px #0b1628,0 0 0 4px #b98d47,0 0 12px #ffd97a70;
 }
+#bar .trait .label { font-size:14px; color:#ffe5a4 }
+#bar .trait .cost { left:50%; right:auto; bottom:-9px; transform:translateX(-50%); padding:1px 8px; white-space:nowrap; border-radius:9px; color:#ffe5a4; background:#3a2710; border-color:#e8cd8c }
 .talent {
   display:flex; align-items:center; gap:.7em; margin-top:.5em; padding:.45em .7em; text-align:left;
   border:1px solid #d4b57a80; border-radius:12px 3px; background:linear-gradient(90deg,#0c1b31e6,#0c1b3188);

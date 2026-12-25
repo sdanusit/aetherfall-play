@@ -247,7 +247,7 @@ function unitInfo(u) {
     '</div>' +
     Status.html(Status.list(u, m.s, !u.briar && (m.plan || m.s).board[u.p].ground === 'brush'), m.s) +
     Heroes.statGrid(u, m.s) +
-    (effects.length ? '<em>' + effects.join(' · ') + '</em>' : '') + intentInfo(u)
+    (effects.length ? '<em>' + effects.join(' · ') + '</em>' : '') + intentInfo(u) + strikeInfo(u.p)
   )
 }
 function skillInfo(a) {
@@ -621,11 +621,7 @@ function refresh() {
     hero.k +
     '.webp" alt=""><div class="stats"><strong>' +
     tr(hero.name) +
-    '</strong>' +
-    (G.passives[hero.k]
-      ? '<button id="passive" type="button" aria-label="' + passiveText(hero.k, 0) + '" style="' + passiveIcon(hero.k) + '"></button>'
-      : '') +
-    '<small>' +
+    '</strong><small>' +
     tr(hero.role) +
     '</small><div class="stat"><b>' +
     L('HP', 'ชีวิต') +
@@ -647,13 +643,6 @@ function refresh() {
       ? '<div class="stat charge"><b>✦</b><div class="track"><i style="width:' + hero.gauge +
         '%"></i></div>' + hero.gauge + ' / 100</div>'
       : '') + '</div>'
-  const talent = $('passive')
-  if (talent) {
-    const describe = () => buttonTip(talent, passiveInfo(hero.k), true)
-    talent.onclick = talent.onfocus = describe
-    talent.onpointerenter = (e) => e.pointerType === 'mouse' && describe()
-    talent.onpointerleave = talent.onblur = clear
-  }
   $('bar').innerHTML = ''
   $('formation').hidden = !s.deploying
   document.querySelector('footer').classList.toggle('deploying', !!s.deploying)
@@ -692,7 +681,6 @@ function refresh() {
       '</i><span class="label">' +
       (redo ? L('Reposition', 'เลือกจุดใหม่') : k >= 40 ? L('Ultimate', 'ท่าไม้ตาย') : tr(G.skills[k].name)) +
       '</span>'
-    wrap.style.pointerEvents = 'auto'
     const describe = () => {
       if (!m.busy && m.pending == null)
         buttonTip(
@@ -701,37 +689,14 @@ function refresh() {
           true,
         )
     }
-    // A touch hold inspects even a disabled skill. Consume only its follow-up click.
-    let holdTimer,
-      inspecting = false
-    wrap.oncontextmenu = (e) => e.preventDefault()
-    wrap.onpointerenter = (e) => {
-      if (e.pointerType === 'mouse') describe()
-    }
-    wrap.onpointerdown = (e) => {
-      if (!e.isPrimary) return
-      inspecting = false
-      if (e.pointerType === 'mouse') return
-      holdTimer = setTimeout(() => {
-        if (!wrap.isConnected) return
-        inspecting = true
-        describe()
-      }, 380)
-    }
-    wrap.onpointerup = wrap.onpointercancel = (e) => {
-      if (!e.isPrimary) return
-      clearTimeout(holdTimer)
-      if (inspecting) $('tooltip').style.display = 'none'
-    }
-    wrap.onpointerleave = (e) => {
-      if (e.pointerType === 'mouse') clear()
-    }
+    const held = inspectable(wrap, describe)
     b.onclick = (e) => {
-      if (!inspecting || e.detail === 0) choose(k)
+      if (!held() || e.detail === 0) choose(k)
     }
     wrap.append(b)
     $('bar').append(wrap)
   })
+  if (G.passives[hero.k]) $('bar').append(passiveSlot(hero.k))
   $('phase').textContent = m.enemy ? L('Enemy Phase', 'เทิร์นศัตรู') : L('Player Phase', 'เทิร์นของเรา')
   $('phase').style.color = m.enemy ? '#ff9887' : ''
   $('waitHero').hidden = !!(training || m.overview || s.deploying || m.enemy || s.result)
@@ -784,6 +749,57 @@ function refresh() {
     hint.textContent =
       tr(G.skills[a].name) + L(' · Pick tile ', ' · เลือกช่อง ') + ((m.first?.length || 0) + 1) + ' / 3'
   hint.style.display = hint.textContent ? 'block' : 'none'
+}
+// A touch hold inspects even a disabled skill. The returned check lets a slot ignore only the click that follows.
+function inspectable(wrap, describe) {
+  let holdTimer,
+    inspecting = false
+  wrap.style.pointerEvents = 'auto'
+  wrap.oncontextmenu = (e) => e.preventDefault()
+  wrap.onpointerenter = (e) => {
+    if (e.pointerType === 'mouse') describe()
+  }
+  wrap.onpointerdown = (e) => {
+    if (!e.isPrimary) return
+    inspecting = false
+    if (e.pointerType === 'mouse') return
+    holdTimer = setTimeout(() => {
+      if (!wrap.isConnected) return
+      inspecting = true
+      describe()
+    }, 380)
+  }
+  wrap.onpointerup = wrap.onpointercancel = (e) => {
+    if (!e.isPrimary) return
+    clearTimeout(holdTimer)
+    if (inspecting) $('tooltip').style.display = 'none'
+  }
+  wrap.onpointerleave = (e) => {
+    if (e.pointerType === 'mouse') clear()
+  }
+  return () => inspecting
+}
+// The hero's always-on trait closes the skill bar. It explains itself and never becomes the chosen action.
+function passiveSlot(k) {
+  const wrap = document.createElement('div'),
+    b = document.createElement('button')
+  wrap.className = 'trait first'
+  b.className = 'skill'
+  b.type = 'button'
+  b.setAttribute('aria-label', L('Passive: ', 'พาสซีฟ: ') + passiveText(k, 0))
+  b.innerHTML =
+    '<i class="icon" style="' + passiveIcon(k) + '"><span class="cost">' + L('Passive', 'พาสซีฟ') +
+    '</span></i><span class="label">' + passiveText(k, 0) + '</span>'
+  const describe = () => {
+    if (!m.busy && m.pending == null) buttonTip(wrap, passiveInfo(k), true)
+  }
+  const held = inspectable(wrap, describe)
+  b.onclick = (e) => {
+    if (!held() || e.detail === 0) describe()
+  }
+  b.onblur = clear
+  wrap.append(b)
+  return wrap
 }
 function free() {
   return !m.busy && !modal && !m.s.result
@@ -872,6 +888,33 @@ function showEnemy(t) {
     Math.min(y - 100, 520),
   )
 }
+// Rockfall or lightning announced for this tile. Lightning also covers the whole pool it lands in.
+function strikeInfo(p) {
+  const s = m.s
+  const k = s.strikes?.find(
+    (v) => v.p === p || (v.kind === 'bolt' && s.board[v.p].ground === 'water' && G.flood(s, v.p, 'water').includes(p)),
+  )
+  if (!k) return ''
+  const bolt = k.kind === 'bolt'
+  return (
+    '<div class="warning">⚠ ' +
+    (bolt ? L('Lightning', 'ฟ้าผ่า') : L('Rockfall', 'หินถล่ม')) +
+    L(' at the end of your turn · ' + k.n + ' damage', 'เมื่อจบเทิร์นเรา · ดาเมจ ' + k.n) +
+    '</div><small>' +
+    L('Hits whoever stands here, hero or enemy. Step away, or push an enemy in.', 'โดนทุกคนที่ยืนช่องนี้ ทั้งเราและศัตรู เดินหลบออก หรือผลักศัตรูเข้ามาก็ได้') +
+    '</small>'
+  )
+}
+// A tap on open ground explains the tile when there is anything worth knowing.
+function explain(p) {
+  if (p == null) return
+  const html = terrain(p)
+  if (html.replace(/<[^>]+>/g, '') === L('Stone', 'พื้นหิน')) return
+  V.hover(p)
+  hovered = p
+  const [x, y] = V.coord(p)
+  tip(html, x + (x < 800 ? 300 : -300), Math.max(170, Math.min(y - 60, 560)))
+}
 function terrain(p) {
   const s = m.s,
     t = s.board[p],
@@ -915,7 +958,7 @@ function terrain(p) {
       ? L('<br>Steam · Ranged damage −50%', '<br>หมอกไอน้ำ · ดาเมจระยะไกล −50%')
       : '') +
     (G.maps[s.level].flow && t.ground === 'water' ? L('<br>Current · Drift 1 tile at turn end', '<br>กระแสน้ำ · จบเทิร์นถูกพัดไป 1 ช่อง') : '') +
-    ((k) => (k ? '<br>⚠ ' + (k.kind === 'bolt' ? L('Lightning', 'ฟ้าผ่า') : L('Rockfall', 'หินถล่ม')) + L(' at turn end · ' + k.n + ' damage', 'เมื่อจบเทิร์น · ดาเมจ ' + k.n) : ''))(s.strikes?.find((k) => k.p === p)) +
+    strikeInfo(p) +
     (s.cracks?.includes(p) ? L('<br>⚠ Collapses at turn end · 45 damage', '<br>⚠ ถล่มเมื่อจบเทิร์น · ดาเมจ 45') : '') +
     G.fallen(s)
       .filter((v) => v.p === p)
@@ -970,7 +1013,7 @@ function showMove() {
     (v.lethal ? L(' · Lethal', ' · ถึงตาย') : '')]
   }).join(' · ')
   const warning = incoming ? '<div class="warning">' + L('Incoming if you end here · ', 'ถ้าจบเทิร์นที่นี่ · ') + incoming + '</div>' : ''
-  panel(m.draft, Tactics.move(m.s, active(), m.draft, m.routePlan) + warning, L('Move ␣', 'ยืนยันเดิน ␣'))
+  panel(m.draft, Tactics.move(m.s, active(), m.draft, m.routePlan) + warning + strikeInfo(m.draft), L('Move ␣', 'ยืนยันเดิน ␣'))
 }
 function preview(e) {
   if (!free() || m.pending != null) return
@@ -1316,8 +1359,11 @@ function clicked(e) {
   if (m.s.deploying) return u?.enemy ? showEnemy(u) : placeHero(p)
   if (m.legal.includes(p)) return stage(p)
   if (m.action === 37 && u) return targetWarning(p)
-  if (!u && !G.obj(m.plan, p)) return deselect()
-  if (m.overview) return u ? (u.enemy ? showEnemy(u) : select(u)) : clear()
+  if (!u && !G.obj(m.plan, p)) {
+    deselect()
+    return explain(p)
+  }
+  if (m.overview) return u ? (u.enemy ? showEnemy(u) : select(u)) : (clear(), explain(p))
   // A direct enemy tap previews the basic attack, including a drafted move.
   if (u?.enemy && m.action <= 0 && !active().acted) {
     const basic = active().actions[0]

@@ -129,7 +129,17 @@ const View = (() => {
   function clampCamera() {
     const bound = (offset, radius) => Math.max(-radius * (zoom - 1), Math.min(radius * (zoom - 1), offset))
     panX = bound(panX, innerWidth / (2 * scale))
-    panY = bound(panY, innerHeight / (2 * scale))
+    // Let the nearest and farthest tiles slide clear of the skill bar and the turn order.
+    const spare = innerHeight / (2 * scale),
+      hud = Math.min(top / scale, 115),
+      reach = 9 / (1 - 9 * perspective),
+      back = 9 / (1 + 9 * perspective),
+      lowest = 450 + (centerY + (reach + 1) * h - 450) * zoom,
+      highest = 450 + (centerY - (back + 1) * h - 90 - 450) * zoom
+    panY = Math.max(
+      Math.min(-spare * (zoom - 1), 725 + hud - lowest),
+      Math.min(Math.max(spare * (zoom - 1), 165 - hud - highest), panY),
+    )
   }
   function anchor(x, y, distance = 1) {
     return { x: (x - 800 - panX) / zoom, y: (y - 450 - panY) / zoom, distance, zoom }
@@ -220,9 +230,14 @@ const View = (() => {
         if (!touches.size) consumed = false
         touches.set(e.pointerId, point(e))
         canvas.setPointerCapture(e.pointerId)
+        if (touches.size === 1 && !heldHero) {
+          const [x, y] = point(e)
+          drag = { id: e.pointerId, x, y, start: anchor(x, y) }
+        }
         if (touches.size === 2) {
           cancelHero()
           consumed = true
+          drag = null
           gesture = anchor(...pair())
           canvas.dispatchEvent(new Event('pointerleave'))
         }
@@ -253,6 +268,14 @@ const View = (() => {
           if (gesture && touches.size === 2) {
             const [x, y, d] = pair()
             navigate(gesture, x, y, d / gesture.distance)
+          } else if (drag?.id === e.pointerId) {
+            // One finger slides the map. A small wobble still counts as a tap.
+            const [x, y] = point(e)
+            if (consumed || Math.hypot(x - drag.x, y - drag.y) * scale > 10) {
+              if (!consumed) canvas.dispatchEvent(new Event('pointerleave'))
+              consumed = true
+              navigate(drag.start, x, y, 1)
+            }
           }
           e.stopImmediatePropagation()
         } else if (drag?.id === e.pointerId) {
@@ -346,9 +369,9 @@ const View = (() => {
     dpr = Math.min(devicePixelRatio, 2, 2560 / W)
     canvas.width = W * dpr
     canvas.height = H * dpr
-    clampCamera()
     h = 36.25 + dy * 0.082
     w = Math.min(66 + dx * 0.06, h / 0.6 + dx * 0.018)
+    clampCamera()
     cache = null
   }
   // Clip overlays on the lower tier against the visible faces of elevated neighbors.
@@ -1916,9 +1939,19 @@ const View = (() => {
       glow(x, y, 34, m.kind === 'bolt' ? '#a27bff' : '#ff8c32', 0.7)
       if (m.kind === 'bolt') poly([[x + 3, y - 20], [x - 11, y + 3], [x - 1, y + 3], [x - 5, y + 20], [x + 12, y - 5], [x + 2, y - 5], [x + 8, y - 20]], '#fff3a8', '#4b2a91', 2.4)
       else {
-        poly([[x - 14, y + 2], [x - 9, y - 13], [x + 5, y - 16], [x + 15, y - 3], [x + 9, y + 11], [x - 7, y + 12]], '#a98a6b', '#3a2416', 2.4)
-        poly([[x - 9, y - 13], [x + 1, y - 4], [x + 15, y - 3]], null, '#e9d0ad', 2, false)
+        for (const [dx, len] of [[-9, 13], [1, 19], [10, 12]]) {
+          c.beginPath()
+          c.moveTo(x + dx, y - 20)
+          c.lineTo(x + dx, y - 20 - len)
+          c.strokeStyle = '#ffd9a0'
+          c.lineWidth = 2.6
+          c.stroke()
+        }
+        poly([[x - 15, y - 1], [x - 11, y - 12], [x - 1, y - 16], [x + 8, y - 13], [x + 15, y - 2], [x + 10, y + 9], [x + 1, y + 15], [x - 10, y + 9]], '#a98a6b', '#3a2416', 2.4)
+        poly([[x - 11, y - 12], [x - 3, y - 5], [x + 8, y - 13]], null, '#e9d0ad', 2, false)
+        poly([[x - 3, y - 5], [x - 1, y + 4], [x - 6, y + 8]], null, '#5b3d28', 1.8, false)
       }
+      label((m.kind === 'bolt' ? L('Lightning', 'ฟ้าผ่า') : L('Rockfall', 'หินถล่ม')) + ' −' + m.n, x, y0 + 28, m.kind === 'bolt' ? '#e8dcff' : '#ffdcae', 16)
     }
   }
   function prop(p, o) {
@@ -4846,7 +4879,20 @@ const View = (() => {
     const pulse = (now - sealShock) / 190
     if (pulse >= 0 && pulse < 1 && !reducedMotion.matches)
       c.translate(4 * Math.sin(20 * pulse) * (1 - pulse), 6 * Math.sin(30 * pulse) * (1 - pulse))
-    c.drawImage(cache, -left / scale, -top / scale, innerWidth / scale, innerHeight / scale)
+    const wide = innerWidth / scale, tall = innerHeight / scale
+    c.drawImage(cache, -left / scale, -top / scale, wide, tall)
+    // Past the painted edge the ground continues as its own reflection.
+    if (panY)
+      for (const edge of [-top / scale, tall - top / scale]) {
+        c.save()
+        c.translate(0, 2 * edge)
+        c.scale(1, -1)
+        c.beginPath()
+        c.rect(-left / scale, edge === -top / scale ? edge : edge - 420, wide, 420)
+        c.clip()
+        c.drawImage(cache, -left / scale, -top / scale, wide, tall)
+        c.restore()
+      }
     overlay()
     const outlining = model.action === 0 && !model.s.deploying && !model.busy && model.legal.length > 0
     if (outlining) movementTint(model.s, model.legal)
