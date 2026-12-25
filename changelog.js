@@ -2,6 +2,9 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.11', '2026-12-25', [
+      ['Skill pictures of Seren, Lyra and Kael show on the hero page again', 'ไอคอนสกิลของเซเรน ไลรา และเคลในหน้าฮีโร่แสดงครบแล้ว'],
+    ]],
     ['1.10', '2026-12-25', [
       ['Seren · Heaven’s Judgment deals 90 instead of 120', 'เซเรน · ท่าไม้ตายดาบสวรรค์ลดจาก 120 เหลือ 90'],
       ['New songs for the home page, all three chapters, victory and defeat', 'เพลงใหม่ทั้งหน้าแรก ทั้งสามบท ตอนชนะ และตอนแพ้'],

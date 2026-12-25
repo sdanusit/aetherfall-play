@@ -50,7 +50,8 @@ const m = {
 }
 const active = () => m.s.units[m.id],
   map = () => G.maps[m.s.level]
-const icons = (a) => 'background-position:' + ((a % 4) * 100) / 3 + '% ' + Math.floor(a / 4) * 50 + '%'
+// The image is part of the style, so an icon shows anywhere, not only inside .icon boxes.
+const icons = (a) => 'background-image:url(art/skills.webp);background-size:400% 300%;background-position:' + ((a % 4) * 100) / 3 + '% ' + Math.floor(a / 4) * 50 + '%'
 // Cells of art/talents.webp: one passive per hero in G.heroes order, then Move and Nyx's four skills.
 const talentCell = (i) =>
   'background:url(art/talents.webp) ' + ((i % 4) * 100) / 3 + '% ' + (Math.floor(i / 4) * 100) / 3 + '%/400% 400%'
