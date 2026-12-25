@@ -1110,6 +1110,7 @@ function display(p) {
     m.preview = G.affected(s, a, p)
     if (G.multi(a)) {
       m.preview = [...(m.first || []), p]
+      if (a === 47) m.preview = [...new Set(m.preview.flatMap((q) => G.area(q)))]
       if ((m.first?.length || 0) < 2)
         return panel(p, Tactics.title(s, a, p) + '<small>' + Locale.skillTip(a) + '</small>')
     }

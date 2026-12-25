@@ -113,8 +113,8 @@ const Game = (() => {
   define(24, 'Frost Lock', 20, 4, 'guard', 'โจมตี 32 · แช่แข็งน้ำและตรึงศัตรูรอบจุดร่าย')
   define(25, 'Ice Wall', 35, 4, 'guard', 'สร้างกำแพงน้ำแข็ง 3 ช่อง พังได้')
   define(26, 'Maul', 0, 1, 'gold', 'ทุบเป้าหมาย 40', 40)
-  define(27, 'Rampart', 20, 4, 'gold', 'ยกพื้นต่ำขึ้นหนึ่งระดับ หรือสร้างสะพานข้ามเหว')
-  define(28, 'Fault', 35, 4, 'gold', 'ยกพื้นที่ต่ำหรือลดพื้นที่สูง โจมตีศัตรู 38')
+  define(27, 'Rampart', 20, 4, 'gold', 'ยกพื้นต่ำเป็นที่สูง ใช้ใต้ตัวเองหรือเพื่อนได้ หรือสร้างสะพานข้ามเหว')
+  define(28, 'Fault', 35, 4, 'gold', 'โจมตีศัตรู 50 และทำให้ที่สูงใต้เป้าหมายยุบลงหนึ่งระดับ')
   define(29, 'Clockbolt', 0, 4, 'arc', 'โจมตี 26 บวก MP ที่ดูดได้สูงสุด 10 · ปิดผนึกเวทวางตรา 1 รอบ', 26)
   define(30, 'Stasis', 30, 4, 'arc', 'หยุดเวลาเป้าหมาย ข้ามการเดิน โจมตีและสวน 1 รอบ')
   define(31, 'Encore', 40, 4, 'arc', 'คืนสิทธิ์เดินและออกท่าให้เพื่อนที่ใช้แอ็กชันแล้ว ยกเว้นตัวเอง')
@@ -159,7 +159,7 @@ const Game = (() => {
     'guard',
     'แช่แข็งน้ำทั่วสนาม ศัตรูในน้ำหยุด 1 รอบ โจมตีระยะ 2 ทำดาเมจ 65 สร้างกำแพงรอบนอก',
   )
-  define(47, 'Genesis', 0, 6, 'gold', 'เลือก 3 ช่อง พลิกระดับพื้นหรือถมเหว')
+  define(47, 'Genesis', 0, 6, 'gold', 'เลือก 3 ช่อง เสาหินถล่ม 60 ใส่ศัตรูในช่องและช่องติดกัน ศัตรูที่โดนเสาตรงตัวสตัน 1 เทิร์น')
   define(48, 'The Lost Second', 0, 6, 'arc', 'ย้อน HP ตำแหน่งและพื้นในระยะ 2 กลับต้นเทิร์น ไม่คืน MP หรือสิทธิ์ใช้สกิล')
   define(49, 'Awakening', 0, 5, 'leaf', 'เลือกที่ว่าง อัญเชิญอสูร 3 รอบตามพื้น น้ำ ไฟ พุ่มไม้ น้ำแข็ง ที่สูง หรือหิน')
   heroes.forEach((k, i) => cast[k][4].push(40 + i))
@@ -262,7 +262,8 @@ const Game = (() => {
     if (a === 16) return open(s, p) && (u.wings || height(s, p) <= height(s, u.p) + 1)
     if (a === 34) return open(s, p) && !s.board[p].rune
     if ([25, 43, 49].includes(a)) return open(s, p)
-    if (a === 27) return !t && !o && !height(s, p)
+    if (a === 27) return !t?.enemy && !o && !height(s, p)
+    if (a === 28) return t ? t.enemy : o || height(s, p) > 0
     if (a === 18) return t && !t.enemy
     if (a === 19 || a === 31) return t && !t.enemy && t !== u && (s.practice || a === 19 || t.acted)
     if (a === 30) return t?.enemy
@@ -284,7 +285,7 @@ const Game = (() => {
     const radius = [22, 40, 41, 44, 45, 46, 48].includes(a) ? 2 : [16, 24, 33].includes(a) ? 1 : 0
     return area(p, radius).filter(
       (q) =>
-        (a === 48 || a === 47 || a === 27 || floor(s, q)) && (a !== 40 || X(q) === X(p) || Y(q) === Y(p)),
+        (a === 48 || a === 27 || floor(s, q)) && (a !== 40 || X(q) === X(p) || Y(q) === Y(p)),
     )
   }
   function special(s, u, a, p, choices, fx) {
@@ -376,8 +377,8 @@ const Game = (() => {
         else s.board[p].ground = 'bridge'
         break
       case 28:
-        s.board[p].h = height(s, p) ? height(s, p) - 1 : 1
-        damage(p, 38)
+        s.board[p].h = Math.max(0, height(s, p) - 1)
+        damage(p, 50)
         break
       case 30:
         t.stopped = t.bound = true
@@ -472,13 +473,16 @@ const Game = (() => {
         for (const q of [offset(p, 0, 2), offset(p, 0, -2)])
           if (list.includes(q) && dist(q, p) === 2) wall(q, 5)
         break
-      case 47:
-        for (const q of [...choices, p]) {
-          if (!floor(s, q)) s.board[q].ground = 'bridge'
-          else s.board[q].h = height(s, q) ? height(s, q) - 1 : 1
+      case 47: {
+        const marks = [...choices, p]
+        for (const q of new Set(marks.flatMap((q) => area(q))))
+          if (at(s, q)?.enemy || marks.includes(q)) damage(q, 60)
+        for (const q of marks) {
+          stagger(s, at(s, q), fx)
           fx.push({ p: q, kind })
         }
         break
+      }
       case 48: {
         const restore = new Set(
           s.units
@@ -1438,7 +1442,7 @@ const Game = (() => {
     if (!s.practice && (u.acted || cooldown(s, u, a) || u.mp < skills[a].cost || (skills[a].ultimate && u.gauge < 100))) return []
     if (a >= 14)
       return area(u.p, range(s, u, a)).filter(
-        (p) => (floor(s, p) || [27, 47, 48].includes(a)) && extraTarget(s, u, a, p),
+        (p) => (floor(s, p) || [27, 48].includes(a)) && extraTarget(s, u, a, p),
       )
     if (a === 11) return [u.p]
     if (a === 6 && first !== null) {
@@ -1468,7 +1472,7 @@ const Game = (() => {
     if (a <= 0 || !skills[a]?.range) return []
     if (a === 6 && first !== null) return area(first, 6).filter((p) => floor(s, p))
     return area(u.p, range(s, u, a)).filter(
-      (p) => (floor(s, p) || [27, 47, 48].includes(a)) && (a !== 2 || X(p) === X(u.p) || Y(p) === Y(u.p)),
+      (p) => (floor(s, p) || [27, 48].includes(a)) && (a !== 2 || X(p) === X(u.p) || Y(p) === Y(u.p)),
     )
   }
   // Thorn trails carry fire, never camouflage. Water underneath still conducts.
@@ -1934,17 +1938,20 @@ const Game = (() => {
     }
   }
   // A fallen unit leaves its last safe position available for resurrection.
+  // Stuns outright, whatever is left of the stance. A foe that has just recovered stays on its feet.
+  function stagger(s, v, fx, always = false) {
+    if (!v?.enemy || !v.hp || v.broken || (!always && v.steady >= s.turn)) return
+    v.strain = v.limit
+    v.broken = v.stopped = v.bound = true
+    count(s, author, 'breaks')
+    fx.push({ p: v.p, kind: 'gold', num: 'BREAK', offset: 46 })
+  }
   function fall(s, v, gap, fx, from = v.p) {
     if (v.guard || v.wings) return
     // Bosses catch the ledge: a heavy blow and a broken stance instead of an instant kill.
     if (v.k === 5) {
       hit(s, v.p, 70, fx, 'gold')
-      if (v.hp && !v.broken) {
-        v.strain = v.limit
-        v.broken = v.stopped = v.bound = true
-        count(s, author, 'breaks')
-        fx.push({ p: v.p, kind: 'gold', num: 'BREAK', offset: 46 })
-      }
+      stagger(s, v, fx, true)
       return
     }
     fx.push({
