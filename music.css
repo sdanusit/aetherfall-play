@@ -18,7 +18,7 @@
 #jukebox {
   pointer-events: auto;
   color: #ffe9bd;
-  width: min(460px, 94vw);
+  width: min(640px, 94vw);
   max-height: 93dvh;
   background: radial-gradient(ellipse at top, #25436a, #0a1227 78%);
   padding: 20px 26px;
@@ -59,6 +59,14 @@
   background: none;
   border: 0;
 }
+#tracks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#tracks button:first-child {
+  grid-column: 1 / -1;
+}
 #tracks button,
 #musicPause {
   display: block;
@@ -70,7 +78,7 @@
 #tracks button {
   width: 100%;
   text-align: left;
-  margin: 6px 0;
+  margin: 0;
 }
 #tracks button span {
   display: inline-block;
@@ -104,6 +112,9 @@
   #jukebox {
     padding: 11px 20px;
   }
+  #tracks {
+    gap: 5px;
+  }
   #tracks button,
   #musicPause {
     padding: 7px;
@@ -111,5 +122,11 @@
   #jukebox h2,
   #musicState {
     margin: 4px 0;
+  }
+}
+@media (max-width: 520px) {
+  #tracks {
+    grid-template-columns: 1fr;
+    gap: 5px;
   }
 }

@@ -28,6 +28,9 @@ function newClimb(party) {
   return G.climb({ floor: 1, seed: Math.floor(Math.random() * 4294967296) }, [], party)
 }
 const training = new URLSearchParams(location.search).has('practice')
+// The hero page can send one hero straight to the practice field.
+const labAsked = new URLSearchParams(location.search).get('hero')
+const labHero = labAsked != null && G.heroes.includes(Number(labAsked)) ? Number(labAsked) : 0
 let saved = training ? null : read(saveKey),
   muted = !!read('skyMute'),
   fast = !!read('skyFast'),
@@ -38,7 +41,7 @@ const m = {
   maxWeapons: training && read('skyMaxWeapons') === true,
   draft: null,
   pending: null,
-  s: training ? Practice.start() : saved?.s || G.deploy(slot === 'tower' ? newClimb() : G.start(slot - 1)),
+  s: training ? Practice.start(labHero) : saved?.s || G.deploy(slot === 'tower' ? newClimb() : G.start(slot - 1)),
   id: saved?.id ?? 0,
   action: 0,
   legal: [],
@@ -51,7 +54,8 @@ const icons = (a) => 'background-position:' + ((a % 4) * 100) / 3 + '% ' + Math.
 // Cells of art/talents.webp: one passive per hero in G.heroes order, then Move and Nyx's four skills.
 const talentCell = (i) =>
   'background:url(art/talents.webp) ' + ((i % 4) * 100) / 3 + '% ' + (Math.floor(i / 4) * 100) / 3 + '%/400% 400%'
-const passiveIcon = (k) => talentCell(G.heroes.indexOf(k))
+const fireCell = (i) => 'background:url(art/ignis-icons.webp) ' + i * 25 + '% 0/500% 100%'
+const passiveIcon = (k) => (k === 14 ? fireCell(0) : talentCell(G.heroes.indexOf(k)))
 const passiveText = (k, i) => G.passives[k][i + Number(L('en', 'th') === 'th')]
 function passiveInfo(k) {
   return (
@@ -61,6 +65,8 @@ function passiveInfo(k) {
   )
 }
 function skillIcon(k) {
+  const fire = [38, 39, 52, 51].indexOf(k)
+  if (fire >= 0) return fireCell(fire + 1)
   const redrawn = [0, 14, 15, 16, 43].indexOf(k)
   if (redrawn >= 0) return talentCell(10 + redrawn)
   if (k === 18) return 'background:center/cover url(art/grace.webp)'
@@ -405,6 +411,7 @@ async function scene(lines) {
   m.busy = held
 }
 async function openingScene() {
+  songHere()
   if (training || m.s.tower || !m.s.deploying || m.s.introSeen) return
   m.s.introSeen = true
   save()
@@ -439,7 +446,7 @@ function objectiveText(s) {
   if (map.objective === 'crystals') text += '  ·  ' + (2 - G.rifts(s)) + '/2'
   if (map.objective === 'survive') text += '  ·  ' + Math.min(s.turn, map.turns) + '/' + map.turns
   const next = s.deploying ? 0 : G.incoming(s).length
-  if (next) text += '  ·  ' + L('⚠ Wave next turn', '⚠ เสริมเทิร์นหน้า')
+  if (next) text += '  ·  ' + L('Enemies arrive next turn', 'ศัตรูเสริมเทิร์นหน้า')
   else if (s.waves?.length) text += '  ·  ' + L('Wave: turn ','กำลังเสริม: เทิร์น ') + s.waves[0].turn
   return text
 }
@@ -453,6 +460,15 @@ function questText(level) {
     slide: L('Bury enemies in avalanches × ' + n, 'ฝังศัตรูด้วยหิมะถล่ม × ' + n),
     storm: L('Let lightning strike enemies × ' + n, 'ให้ฟ้าผ่าศัตรู × ' + n),
   }[kind]
+}
+// What a marked rift means, shown when the tile is tapped. Which foe is coming stays a surprise.
+function arrivalInfo(p) {
+  const foe = G.reinforcements(m.s).find((u) => u.p === p)
+  if (!foe) return ''
+  return '<div class="arrival"><b>' + L('An enemy is coming', 'ศัตรูกำลังจะมา') + '</b>' +
+    L('It steps out here at the start of next turn. If someone stands here, it appears on a tile nearby instead.',
+      'ศัตรูจะโผล่ที่ช่องนี้ตอนเริ่มเทิร์นหน้า ถ้ามีคนยืนขวางอยู่ จะไปโผล่ช่องใกล้ ๆ แทน') +
+    (foe.riftborn ? L(' A crystal is calling it. Break the crystal to stop it.', ' ผลึกเป็นตัวเรียก ทำลายผลึกก่อนก็จะไม่มา') : '') + '</div>'
 }
 // What the battlefield itself will do next, most urgent first.
 function groundWarning(s) {
@@ -470,11 +486,10 @@ function groundWarning(s) {
       : G.gusty({ ...s, turn: s.turn + 1 }) ? L('The wind is picking up. A gale comes next turn.', 'ลมเริ่มแรงขึ้น เทิร์นหน้าจะมีลมกระโชก') : ''
     : ''
   const coming = G.reinforcements(s)
-  const names = (list) => list.map((u) => tr(u.name)).join(', ')
-  const wave = names(coming.filter((u) => !u.riftborn)), called = names(coming.filter((u) => u.riftborn))
+  const called = coming.some((u) => u.riftborn), wave = coming.some((u) => !u.riftborn)
   const gate = [
-    wave && L('Next turn at the purple gates: ', 'เทิร์นหน้าจะโผล่ที่วงม่วง: ') + wave,
-    called && L('A crystal is calling ', 'ผลึกกำลังเรียก ') + called + L(' · break it to stop', ' · ทำลายผลึกเพื่อหยุด'),
+    wave && L('Enemies step out of the marked rifts next turn', 'เทิร์นหน้าศัตรูจะโผล่จากช่องที่มีตราหน้ากาก'),
+    called && L('A crystal is calling an enemy · break it to stop', 'ผลึกกำลังเรียกศัตรู · ทำลายผลึกเพื่อหยุด'),
   ].filter(Boolean).join('  ·  ')
   const alerts = [crack, strike, gale, gate].filter(Boolean)
   if (alerts.length) return alerts.slice(0, 2).join('  ·  ')
@@ -495,7 +510,7 @@ async function warnReinforcements() {
   if (rift) m.s.riftSeen = true
   A.play('alarm')
   $('banner').classList.add('alarm')
-  await banner(() => rift ? L('⚠ A crystal is calling an enemy', '⚠ ผลึกกำลังเรียกศัตรูออกมา') : L('⚠ ' + n + (n > 1 ? ' enemies arrive' : ' enemy arrives') + ' next turn', '⚠ เทิร์นหน้า ศัตรูเสริมทัพ ' + n + ' ตัว'), 1500)
+  await banner(() => rift ? L('A crystal is calling an enemy', 'ผลึกกำลังเรียกศัตรูออกมา') : L(n + (n > 1 ? ' enemies arrive' : ' enemy arrives') + ' next turn', 'เทิร์นหน้า ศัตรูเสริมทัพ ' + n + ' ตัว'), 1500)
   $('banner').classList.remove('alarm')
 }
 function beginBattle() {
@@ -649,7 +664,7 @@ function refresh() {
   if (s.deploying) return renderFormation()
   $('squad').replaceChildren()
   // Four groups read left to right: move, attacks, ultimate, support. Number keys keep their order.
-  const group = (k) => (!k ? 'walk' : k >= 40 ? 'finisher' : [11, 36, 37].includes(k) ? 'support' : 'attack')
+  const group = (k) => (!k ? 'walk' : G.skills[k].ultimate ? 'finisher' : [11, 36, 37].includes(k) ? 'support' : 'attack')
   const captions = { attack: L('Skills', 'สกิล'), support: L('Support', 'เสริม') }
   let previous
   skillSet(hero).forEach((k, i) => {
@@ -659,9 +674,9 @@ function refresh() {
     wrap.className = part + (part !== previous ? ' first' : '')
     if (part !== previous && captions[part]) wrap.dataset.group = captions[part]
     previous = part
-    b.className = 'skill' + (k >= 40 ? ' ultimate' : '') + (a === k ? ' chosen' : '')
+    b.className = 'skill' + (G.skills[k].ultimate ? ' ultimate' : '') + (a === k ? ' chosen' : '')
     const remaining = G.cooldown(m.s, hero, k)
-    if (k >= 40 && !training && hero.gauge === 100 && !remaining) b.classList.add('charged')
+    if (G.skills[k].ultimate && !training && hero.gauge === 100 && !remaining) b.classList.add('charged')
     if (remaining) b.classList.add('cooling')
     const redo = k === 0 && canReposition()
     b.disabled = m.busy || (!redo && !availability(m.s.units[hero.id], k))
@@ -674,12 +689,12 @@ function refresh() {
       (remaining
         ? '<span class="cooldown">' + icon('clock') + L('T', 'เทิร์น ') + hero.readyOn[k] + '</span>'
         : '') +
-      (!training && k >= 40 && !remaining ? '<span class="cost energy">✦ ' + hero.gauge + '%</span>' : '') +
+      (!training && G.skills[k].ultimate && !remaining ? '<span class="cost energy">✦ ' + hero.gauge + '%</span>' : '') +
       (!training && G.skills[k].cost
         ? '<span class="cost">' + G.skills[k].cost + L(' MP</span>', ' มานา</span>')
         : '') +
       '</i><span class="label">' +
-      (redo ? L('Reposition', 'เลือกจุดใหม่') : k >= 40 ? L('Ultimate', 'ท่าไม้ตาย') : tr(G.skills[k].name)) +
+      (redo ? L('Reposition', 'เลือกจุดใหม่') : G.skills[k].ultimate ? L('Ultimate', 'ท่าไม้ตาย') : tr(G.skills[k].name)) +
       '</span>'
     const describe = () => {
       if (!m.busy && m.pending == null)
@@ -965,7 +980,7 @@ function terrain(p) {
       .map((v) => '<br>✚ ' + tr(v.unit.name) + L(' fell here', ' ล้มที่นี่') +
         (v.free ? '' : L(' · clear this tile to revive', ' · ช่องต้องว่างก่อนจึงชุบได้')))
       .join('') +
-    (G.incoming(s).includes(p) ? L('<br>Reinforcements arrive next turn', '<br>กำลังเสริมมาเทิร์นหน้า') + ' · ' + tr(G.reinforcements(s).find((u) => u.p === p).name) : '') +
+    arrivalInfo(p) +
     (seal
       ? L('<br>Seal · ', '<br>ตราเวท · ') +
         s.marks
@@ -986,6 +1001,11 @@ function fitPanel() {
   const box = $('tactics')
   $('reading').classList.toggle('compact', false)
   if (box.offsetHeight > 500) $('reading').classList.add('compact')
+  // A long forecast is shrunk to fit. Grow its buttons by the same amount so they stay easy to press.
+  const decision = $('decision')
+  decision.style.removeProperty('--fit')
+  const shrink = Math.min(1, 571 / box.offsetHeight)
+  if (shrink < 1) decision.style.setProperty('--fit', Math.min(1.25, 1 / shrink))
   box.style.transform = 'scale(' + Math.min(1, 571 / box.offsetHeight) + ')'
 }
 function panel(p, html, confirm = '') {
@@ -1013,7 +1033,7 @@ function showMove() {
     (v.lethal ? L(' · Lethal', ' · ถึงตาย') : '')]
   }).join(' · ')
   const warning = incoming ? '<div class="warning">' + L('Incoming if you end here · ', 'ถ้าจบเทิร์นที่นี่ · ') + incoming + '</div>' : ''
-  panel(m.draft, Tactics.move(m.s, active(), m.draft, m.routePlan) + warning + strikeInfo(m.draft), L('Move ␣', 'ยืนยันเดิน ␣'))
+  panel(m.draft, Tactics.move(m.s, active(), m.draft, m.routePlan) + warning + strikeInfo(m.draft) + arrivalInfo(m.draft), L('Move ␣', 'ยืนยันเดิน ␣'))
 }
 function preview(e) {
   if (!free() || m.pending != null) return
@@ -1096,7 +1116,7 @@ function display(p) {
   let info = ''
   if (legal && a === 0) {
     m.route = G.paths(s, active())[p].path
-    if (t.thornsUntil || t.rune || t.h || t.ground !== 'stone' || G.mark(s, p)) info = terrain(p)
+    if (t.thornsUntil || t.rune || t.h || t.ground !== 'stone' || G.mark(s, p) || G.incoming(s).includes(p)) info = terrain(p)
     const danger = G.fallRisk(s, active(), p)
     if (danger) {
       m.fallArrows = [{ from: p, gap: danger.gap }]
@@ -1107,7 +1127,7 @@ function display(p) {
         '</div>'
     }
   } else if (legal) {
-    m.preview = G.affected(s, a, p)
+    m.preview = G.affected(s, a, p, s.units[m.id].p)
     if (G.multi(a)) {
       m.preview = [...(m.first || []), p]
       if (a === 47) m.preview = [...new Set(m.preview.flatMap((q) => G.area(q)))]
@@ -1700,7 +1720,7 @@ function guide() {
     ],
     [
       L('Reinforcements & terrain', 'กำลังเสริมและสนามที่เปลี่ยนไป'),
-      L('Purple rings mark where enemies arrive next turn. They come early if the field is clear. In crystal chapters each crystal calls a weakened enemy every 2 turns from turn 3 while the field has room; break it to stop them. A party of 4 or 5 meets 1 or 2 more enemies. Cracked ground collapses at turn end for 45.', 'วงสีม่วงคือจุดที่ศัตรูจะมาเทิร์นหน้า ถ้าศัตรูหมดสนามจะมาเร็วขึ้น ทีม 4 หรือ 5 คนเจอศัตรูเพิ่ม 1 หรือ 2 ตัว พื้นร้าวจะถล่มเมื่อจบเทิร์น ทำดาเมจ 45 ด่านที่ต้องทำลายผลึก ผลึกแต่ละก้อนจะเรียกศัตรูที่อ่อนกว่าปกติทุก 2 เทิร์นตั้งแต่เทิร์น 3 ถ้าศัตรูในสนามยังไม่เต็ม ทำลายผลึกเพื่อหยุด'),
+      L('Rifts with a mask crest mark where enemies arrive next turn. They come early if the field is clear. In crystal chapters each crystal calls a weakened enemy every 2 turns from turn 3 while the field has room; break it to stop them. A party of 4 or 5 meets 1 or 2 more enemies. Cracked ground collapses at turn end for 45.', 'ช่องที่มีตราหน้ากากคือจุดที่ศัตรูจะมาเทิร์นหน้า ถ้าศัตรูหมดสนามจะมาเร็วขึ้น ทีม 4 หรือ 5 คนเจอศัตรูเพิ่ม 1 หรือ 2 ตัว พื้นร้าวจะถล่มเมื่อจบเทิร์น ทำดาเมจ 45 ด่านที่ต้องทำลายผลึก ผลึกแต่ละก้อนจะเรียกศัตรูที่อ่อนกว่าปกติทุก 2 เทิร์นตั้งแต่เทิร์น 3 ถ้าศัตรูในสนามยังไม่เต็ม ทำลายผลึกเพื่อหยุด'),
     ],
     [
       L('Snow, storm and falling rocks', 'หิมะ พายุ และหินถล่ม'),
@@ -1942,6 +1962,7 @@ function resetLab({ hero, foe }, chain = false) {
 function openLab(next, chain) {
   discard()
   m.s = next
+  songHere()
   Heroes.apply(m.s)
   equipSeren()
   m.id = m.action = 0
@@ -2025,6 +2046,7 @@ function menu() {
       [
         [L('Change hero / enemy', 'เปลี่ยนฮีโร่ / ศัตรู'), labPicker, 'primary'],
         [L('Reset arena', 'รีเซ็ตสนาม'), () => resetLab(m.s.practice)],
+        [L('Back to this hero', 'กลับหน้าฮีโร่ตัวนี้'), () => (location.href = 'index.html' + (query.get('from') ? '?from=' + query.get('from') : '') + '#hero-' + m.s.practice.hero)],
         [
           L('Speed · ', 'ความเร็ว · ') + (fast ? '2×' : '1×'),
           () => {
@@ -2132,9 +2154,9 @@ function battleReport(s) {
 function rewardBox({ points, stones }) {
   const item = (icon, n, name) => (n ? '<span class="prize"><img src="art/' + icon + '.webp" alt=""><b>+' + n + '</b>' + name + '</span>' : '')
   return (
-    '<div class="prizes"><strong>' + L('Rewards for every hero', 'รางวัลสำหรับฮีโร่ทุกคน') + '</strong>' +
+    '<div class="prizes"><strong>' + L('Rewards', 'รางวัล') + '</strong>' +
     (points || stones
-      ? item('point', points, L('status points', 'แต้มสเตตัส')) + item('stone', stones, L('enhance stones', 'หินตีบวก'))
+      ? item('point', points, L('status points for every hero', 'แต้มสเตตัสให้ฮีโร่ทุกคน')) + item('stone', stones, L('stones for the shared pool', 'หินตีบวกเข้ากองกลาง'))
       : '<span class="prize">' + L('All rewards here are collected', 'รับรางวัลของด่านนี้ครบแล้ว') + '</span>') +
     '</div>'
   )
@@ -2204,8 +2226,23 @@ function towerResult(silent) {
     true,
   )
 }
+// Every chapter, tower floor and practice field names its own song.
+function songHere() {
+  const s = m.s
+  Soundtrack.scene(s.practice ? 'practice' : !s.tower ? 'chapter' + (Math.floor(s.level / G.CHAPTER) + 1) : s.tower.floor % G.BOSS_EVERY === 0 ? 'boss' : 'tower')
+}
 async function finish(silent = false) {
   clearToast()
+  if (!silent) Soundtrack.scene(m.s.result)
+  if (m.s.result === 'lost' && !training && !silent && !m.s.fallSeen) {
+    m.s.fallSeen = true
+    save()
+    m.busy = true
+    clear()
+    await wait(duration(600))
+    await Scenes.defeat(m.s)
+    m.busy = false
+  }
   if (!training && !m.s.tower && m.s.result === 'won' && !m.s.outroSeen) {
     m.s.outroSeen = true
     save()
@@ -2268,7 +2305,7 @@ async function finish(silent = false) {
   if (reward && (reward.points || reward.stones))
     choices.unshift([
       L('Upgrade heroes', 'อัปสเตตัสฮีโร่') + '<span>' + L('Come back here to continue', 'เสร็จแล้วกลับมาเล่นต่อที่หน้านี้ได้') + '</span>',
-      () => (location.href = 'index.html?from=' + slot + '#hero-' + s.party[0]),
+      () => (location.href = 'index.html?from=' + slot + '&tab=growth#hero-' + s.party[0]),
     ])
   choices.push([L('Story Map','แผนที่เนื้อเรื่อง'), () => location.href='index.html#campaign'])
   choices.push([L('Home', 'หน้าหลัก'), goHome])
@@ -2533,7 +2570,8 @@ async function init() {
   $('loading').remove()
   openingScene()
   $('language').hidden = false
-  if (training) labPicker()
+  // Someone who asked for one hero is already where they want to be.
+  if (training) labAsked == null ? labPicker() : resetLab({ hero: labHero, foe: m.s.practice.foe })
   else if (m.s.result) finish()
   else if (m.s.deploying)
     toast(() => L('T · Choose 3–5 heroes  /  6 starting tiles', 'กด T จัดทีม 3–5 คน · วางได้ 6 จุด'))

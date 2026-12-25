@@ -2,6 +2,15 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.8', '2026-12-25', [
+      ['New hero: Ignis, a fire mage wrapped in living flame · his skills set each other off', 'ฮีโร่ใหม่ อิกนิส จอมเวทไฟ มีเปลวไฟวนรอบตัว สกิลของเขาต่อคอมโบกันเองได้'],
+      ['Every chapter, the home page, victory and defeat have their own song', 'แต่ละบท หน้าแรก ตอนชนะ และตอนแพ้ มีเพลงของตัวเอง'],
+      ['A defeat scene', 'มีฉากพ่ายแพ้'],
+      ['Upgrade stones are now one pool shared by all heroes · Levels you already forged stay', 'หินตีบวกเป็นกองกลางใช้ร่วมกันทุกตัว ระดับที่ตีบวกไปแล้วยังอยู่ครบ'],
+      ['Hero page: read every skill and try the hero in practice · Fits an iPad without scrolling', 'หน้าฮีโร่ดูสกิลได้ครบและกดทดลองฮีโร่ได้ พอดีจอ iPad ไม่ต้องเลื่อน'],
+      ['Bigger confirm and cancel buttons · New sign for arriving enemies', 'ปุ่มยืนยันกับยกเลิกใหญ่ขึ้น และเปลี่ยนสัญลักษณ์ศัตรูที่กำลังจะมา'],
+      ['Frozen enemies stand completely still', 'ศัตรูที่โดนแช่แข็งหยุดนิ่งสนิท'],
+    ]],
     ['1.7', '2026-12-25', [
       ['Version number on the home page, with a check against the newest version online', 'มีเลขเวอร์ชันที่หน้าแรก และบอกว่าเป็นตัวล่าสุดหรือยัง'],
       ['This list of updates', 'มีหน้าประวัติการอัปเดตหน้านี้'],

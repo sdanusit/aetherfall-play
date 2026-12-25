@@ -12,6 +12,7 @@ const Heroes = (() => {
     ['Warhammer', 'ค้อนศึก'],
     ['Hourglass', 'นาฬิกาทราย'],
     ['Spirit orb', 'ลูกแก้ววิญญาณ'],
+    ['Gauntlets', 'ปลอกแขน'],
   ]
   const stats = [
     ['max', 'HP', 'พลังชีวิต', 10],
@@ -94,20 +95,39 @@ const Heroes = (() => {
     if (floor > towerBest()) store(towerKey, floor)
     return { points: 0, stones: stoneBudget() - before }
   }
-  const stoneBudget = () => 6 + Math.min(30, towerBest()) + 3 * clears() + starTotal() + G.maps.reduce((sum, _, i) => sum + again(i), 0)
-  // Pay out a victory and report exactly what every hero gained.
+  // Stones belong to the whole party. Higher levels cost more: 1 each up to +5, 2 up to +10, 3 up to +15.
+  const price = (level) => 1 + Math.floor(level / 5)
+  const worth = (level) => level + Math.max(0, level - 5) + Math.max(0, level - 10)
+  const forged = () => G.heroes.reduce((sum, k) => sum + spent(get(k)), 0)
+  // Stones used to be handed to every hero separately. Whatever an older save already forged stays
+  // forged: the pool starts that much larger, once, with nothing left over.
+  const grantKey = key + '.pool'
+  function grant() {
+    const known = read(grantKey)
+    if (Number.isInteger(known) && known >= 0) return known
+    const extra = Math.max(0, forged() - earned())
+    store(grantKey, extra)
+    return extra
+  }
+  const stoneBudget = () => earned() + grant()
+  const stonesLeft = () => Math.max(0, stoneBudget() - forged())
+  const earned = () => 6 + Math.min(30, towerBest()) + 3 * clears() + starTotal() + G.maps.reduce((sum, _, i) => sum + again(i), 0)
+  // Pay out a victory: points for every hero, stones for the shared pool.
   function reward(level, mask) {
     const before = [budget(), stoneBudget()]
     if (!award(level) && again(level) < 3) store(againKey(level), again(level) + 1)
     addStars(level, mask)
     return { points: budget() - before[0], stones: stoneBudget() - before[1] }
   }
-  const spare = () =>
-    G.heroes.some((k) => {
+  const spare = () => {
+    if (!clears()) return false
+    const stones = stonesLeft()
+    return G.heroes.some((k) => {
       const b = get(k)
-      return clears() && (budget() > total(b) || stoneBudget() > spent(b))
+      return budget() > total(b) || (b.forge[b.weapon] < 15 && stones >= price(b.forge[b.weapon]))
     })
-  const spent = b => b.forge.reduce((sum, n) => sum + n, 0)
+  }
+  const spent = (b) => b.forge.reduce((sum, n) => sum + worth(n), 0)
   const total = (b) => b.ranks.reduce((a, n) => a + n, 0)
   function get(k) {
     const b = data()[k]
@@ -115,7 +135,7 @@ const Heroes = (() => {
       b.ranks.push(...Array(stats.length - 5).fill(0))
     const empty = weapons(k).map(() => 0)
     if (b && typeof b === 'object' && (!Array.isArray(b.forge) || b.forge.length !== empty.length ||
-        !b.forge.every(n => Number.isInteger(n) && n >= 0 && n <= 15) || spent(b) > stoneBudget())) b.forge = empty
+        !b.forge.every(n => Number.isInteger(n) && n >= 0 && n <= 15))) b.forge = empty
     if (
       b &&
       weapons(k)[b.weapon] &&
@@ -169,12 +189,12 @@ const Heroes = (() => {
     const id = key + '.clear.' + level
     return !read(id) && store(id, true)
   }
-  let frame, advanced = false
+  let frame, advanced = false, tab = new URLSearchParams(location.search).get('tab') === 'growth' ? 'growth' : 'kit'
   // Cells of art/stat-icons.webp: the 13 stats in order, then sword, coat and laurel.
   const cell = (i) => `--x:${((i % 4) * 100) / 3}%;--y:${(Math.floor(i / 4) * 100) / 3}%`
   const icon = (i) => `<i class="ico" style="${cell(i)}"></i>`
-  const auras = { 0: '#ffd36b', 1: '#a98bff', 2: '#ff7a62', 6: '#c07bff', 7: '#ffe39a', 8: '#ff6450', 9: '#7fd8ff', 10: '#ffab5c', 11: '#8ea8ff', 12: '#7fe08c' }
-  const weaponIcon = { 1: 6, 2: 9, 6: 5, 7: 6, 8: 12, 9: 6, 10: 12, 11: 6, 12: 6 }
+  const auras = { 0: '#ffd36b', 1: '#a98bff', 2: '#ff7a62', 6: '#c07bff', 7: '#ffe39a', 8: '#ff6450', 9: '#7fd8ff', 10: '#ffab5c', 11: '#8ea8ff', 12: '#7fe08c', 14: '#ff8a3a' }
+  const weaponIcon = { 1: 6, 2: 9, 6: 5, 7: 6, 8: 12, 9: 6, 10: 12, 11: 6, 12: 6, 14: 6 }
   function statGrid(u,s) {
     const a = G.attributes(u,s)
     return '<div class="combatStats">' + [5,6,7,8,3,9,10,11,12].map(i => {
@@ -182,14 +202,30 @@ const Heroes = (() => {
       return '<span style="' + cell(i) + '">' + L(en,th) + ' <b>' + a[id] + (i >= 9 ? '%' : '') + '</b></span>'
     }).join('') + '</div>'
   }
+  // Everything this hero can do, readable before any point is spent.
+  function skillBook(k) {
+    const card = (style, name, tags, text, css) =>
+      `<article class="${css}"><i class="art" style="${style}"></i><div><h4>${name}</h4><p class="tags">${tags.filter(Boolean).map((t) => '<span>' + t + '</span>').join('')}</p><p>${text}</p></div></article>`
+    const cards = G.cast[k][4].map((id) => {
+      const a = G.skills[id]
+      return card(skillIcon(id), tr(a.name), [
+        a.ultimate ? '✦ ' + L('Ultimate · needs a full gauge', 'ท่าไม้ตาย · ใช้เมื่อเกจเต็ม') : a.cost ? a.cost + L(' MP', ' มานา') : L('Free', 'ไม่เสียมานา'),
+        a.range ? L('Range ', 'ระยะ ') + a.range : '',
+        a.cooldown && !a.ultimate ? L('Cooldown ', 'คูลดาวน์ ') + a.cooldown + L(a.cooldown === 1 ? ' turn' : ' turns', ' เทิร์น') : '',
+      ], Locale.skillTip(id), a.ultimate ? 'tome ult' : 'tome')
+    })
+    cards.push(card(passiveIcon(k), passiveText(k, 0), [L('Passive · always on', 'พาสซีฟ · ทำงานเอง')], passiveText(k, 2), 'tome passive'))
+    return `<div class="skillBook" ${tab === 'skills' ? '' : 'hidden'}><h3>${L('Skills', 'สกิล')}</h3><div class="skillCards">${cards.join('')}</div></div>`
+  }
   function render(root, k, refresh) {
     const from = query.get('from') === 'tower' || G.maps[Number(query.get('from')) - 1] ? query.get('from') : ''
     cancelAnimationFrame(frame)
     const b = get(k),
       v = values(k, b),
       free = budget() - total(b),
-      stones = stoneBudget() - spent(b),
-      level = v.enhance
+      stones = stonesLeft(),
+      level = v.enhance,
+      cost = price(level)
     const aura = level < 5 ? L('No aura','ไม่มีแสง') : [
       L('Pale light','ขาวฟ้า'), L('Blue','น้ำเงิน'), L('Violet','ม่วง'), L('Rose','ชมพู'),
       L('Crimson','แดงเข้ม'), L('Gold','ทอง'), L('Jade','หยก'),
@@ -219,26 +255,34 @@ const Heroes = (() => {
  <h1>${L('Heroes', 'ฮีโร่')}</h1>
  <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" style="--hero:${auras[id]};--soft:${auras[id]}66" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span></button>`).join('')}</div>
  <div class="build">
- <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div><div class="talent"><i style="${passiveIcon(k)}"></i><span><b>${passiveText(k, 0)}</b><small>${passiveText(k, 2)}</small></span></div>${statGrid({k,...v})}</div>
- <div class="kit"><h3>${L('Equipment', 'อุปกรณ์')}</h3>
+ <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div>${statGrid({k,...v})}</div>
+ <div class="panel"><div class="hallTabs">${[['kit', L('Equipment', 'อุปกรณ์')], ['growth', L('Attributes', 'ค่าสถานะ')], ['skills', L('Skills', 'สกิล')]].map(([id, label]) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}<button data-try>${L('Try this hero', 'ทดลองฮีโร่ตัวนี้')} ›</button></div>
+ <div class="kit" ${tab === 'kit' ? '' : 'hidden'}><div>
  ${gear('weapon', L('Weapon', 'อาวุธ'), weapons(k), weaponIcon[k] ?? 13)}
  <div class="forge" style="--aura:${WeaponLight.tint(level) || '#a2afc3'}">
- <div><strong>+${level} · ${aura}</strong><span class="purse"><img src="art/stone.webp" alt="${L('Enhance stones','หินตีบวก')}">${stones} / ${stoneBudget()}</span></div>
+ <div><strong>+${level} · ${aura}</strong><span class="purse"><img src="art/stone.webp" alt="${L('Enhance stones','หินตีบวก')}">${L('Shared pool','กองกลาง')} ${stones} / ${stoneBudget()}</span></div>
  <div class="forgeTrack">${Array.from({length:15},(_,i)=>`<i ${i < level ? `class="lit" style="--lit:${WeaponLight.tint(i+1) || '#b8c6da'}"` : ''}></i>`).join('')}</div>
- <small>${L('1 stone · Direct damage +1 · Always succeeds','หิน 1 ก้อน · โจมตีตรง +1 · สำเร็จเสมอ')}</small>
- <div><button id="unforge" ${level ? '' : 'disabled'}>${L('Refund all','คืนหิน')} ${level}</button>
- <button id="forge" ${!stones || level === 15 ? 'disabled' : ''}>${level === 15 ? L('MAX','สูงสุด') : L('Enhance','ตีบวก') + ' +' + (level+1)}</button></div>
+ <small>${L('Stones are shared by every hero · Direct damage +1 per level · Always succeeds','หินใช้ร่วมกันทั้งทีม · โจมตีตรง +1 ต่อขั้น · สำเร็จเสมอ')}</small>
+ <div><button id="unforge" ${level ? '' : 'disabled'}>${L('Return','คืนหิน')} ${worth(level)}</button>
+ <button id="forge" ${level === 15 || stones < cost ? 'disabled' : ''}>${level === 15 ? L('MAX','สูงสุด') : L('Enhance','ตีบวก') + ' +' + (level+1) + ' <img src="art/stone.webp" alt="">' + cost}</button></div>
  </div>
- ${gear('outfit', L('Armor', 'ชุดเกราะ'), armor, 14)}
- <p>${k === 0 && b.weapon ? L('Sword effect on first hit each battle.', 'พลังดาบทำงานเมื่อโจมตีโดนครั้งแรกของแต่ละด่าน') : L('Armor blocks physical damage. Magic bypasses it.', 'เกราะลดดาเมจกายภาพ เวททะลุเกราะ')}</p></div>
- <div class="growth"><h3>${L('Attributes', 'ค่าสถานะ')} <b class="purse"><img src="art/point.webp" alt="${L('Status points','แต้มสเตตัส')}">${free} / ${budget()}</b></h3>
+ </div><div>${gear('outfit', L('Armor', 'ชุดเกราะ'), armor, 14)}
+ <p>${k === 0 && b.weapon ? L('Sword effect on first hit each battle.', 'พลังดาบทำงานเมื่อโจมตีโดนครั้งแรกของแต่ละด่าน') : L('Armor blocks physical damage. Magic bypasses it.', 'เกราะลดดาเมจกายภาพ เวททะลุเกราะ')}</p><p class="hallNote">${L('Autosaved · Applies at deployment · First clear: 2 status points for every hero and 3 stones for the shared pool · Each star adds 1 stone · Up to 3 later wins add 1 stone each', 'บันทึกอัตโนมัติ · มีผลเมื่อจัดทีมลงสนาม · ชนะครั้งแรกในแต่ละด่าน ฮีโร่ทุกคนได้ 2 แต้ม และหินเข้ากองกลาง 3 ก้อน · ดาวดวงละ 1 ก้อน · ชนะซ้ำได้ครั้งละ 1 ก้อน สูงสุด 3 ครั้งต่อด่าน')}</p></div></div>
+ <div class="growth" ${tab === 'growth' ? '' : 'hidden'}><h3>${L('Attributes', 'ค่าสถานะ')} <b class="purse"><img src="art/point.webp" alt="${L('Status points','แต้มสเตตัส')}">${free} / ${budget()}</b></h3>
  <div class="statTabs"><button id="coreStats" aria-pressed="${!advanced}">${L('Core','พื้นฐาน')}</button><button id="battleStats" aria-pressed="${advanced}">${L('Combat','การต่อสู้')}</button></div>
  ${stats.map(([id, en, th, n], i) => (i >= 5) !== advanced || (!canTrain(id) && !b.ranks[i]) ? '' : `<div class="rank">${icon(i)}<span>${L(en, th)} <small>+${n}${i >= 9 ? '%' : ''}</small></span><strong>${id === 'power' ? '+' : ''}${combat[id] ?? v[id]}${i >= 9 ? '%' : ''}</strong><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b class="pips" role="img" aria-label="${b.ranks[i]} / 4">${[0,1,2,3].map(n => `<i class="${n < b.ranks[i] ? 'lit' : ''}"></i>`).join('')}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${!free || b.ranks[i] >= 4 ? 'disabled' : ''}>+</button></div>`).join('')}
  <button id="refund" ${total(b) ? '' : 'disabled'}>${L('Refund points', 'คืนแต้มทั้งหมด')}</button>
- </div></div>
- <p class="hallNote">${L('Autosaved · Applies at deployment · First clear grants each hero 2 points and 3 stones · Each star adds 1 stone · Up to 3 later wins add 1 stone each', 'บันทึกอัตโนมัติ · มีผลเมื่อจัดทีมลงสนาม · ชนะครั้งแรกในแต่ละด่าน ฮีโร่ทุกคนได้ 2 แต้มและหิน 3 ก้อน · ดาวดวงละ 1 ก้อน · ชนะซ้ำได้ครั้งละ 1 ก้อน สูงสุด 3 ครั้งต่อด่าน')}</p>
+ </div>${skillBook(k)}</div></div>
+
  </section>`,
     )
+    for (const el of root.querySelectorAll('[data-try]'))
+      el.onclick = () => (location.href = 'index.html?practice&hero=' + k + (from ? '&from=' + from : ''))
+    for (const el of root.querySelectorAll('[data-tab]'))
+      el.onclick = () => {
+        tab = el.dataset.tab
+        refresh()
+      }
     $('homeBack').onclick = () => (from ? (location.href = 'index.html?play=' + from) : (location.hash = 'home'))
     for (const el of root.querySelectorAll('[data-hero]'))
       el.onclick = () => (location.hash = 'hero-' + el.dataset.hero)
@@ -261,7 +305,7 @@ const Heroes = (() => {
     $('coreStats').onclick = () => { advanced = false; refresh() }
     $('battleStats').onclick = () => { advanced = true; refresh() }
     $('forge').onclick = () => {
-      if (!stones || level >= 15) return
+      if (stones < cost || level >= 15) return
       b.forge[b.weapon]++
       commit()
     }

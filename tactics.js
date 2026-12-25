@@ -135,6 +135,8 @@ const Tactics = (() => {
         mist: L('Ranged ÷2 until next turn', 'ระยะไกล ÷2 ถึงเทิร์นหน้า'),
         melt: L('Ice → water', 'น้ำแข็ง → น้ำ'),
         frost: L('Water → ice · bind', 'น้ำ → น้ำแข็ง · ตรึง'),
+        brand: L('2 turns · next fire sets it ablaze', '2 เทิร์น · โดนไฟอีกครั้งจะไฟลุก'),
+        kindle: L('10 damage × 3 turns', 'เสียเลือด 10 × 3 เทิร์น'),
       }[id]
       if (detail) html += '<div class="chainReady">' + row('✦ ' + Locale.element(id), detail) + '</div>'
     }

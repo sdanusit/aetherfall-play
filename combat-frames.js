@@ -1,6 +1,6 @@
 // The two action strips are chosen by class rather than by spell color.
 const CombatFrames = (() => {
-  const primary = [1, 4, 8, 13, 12, 13, 14, 17, 20, 23, 26, 29, 32, 35]
+  const primary = [1, 4, 8, 13, 12, 13, 14, 17, 20, 23, 26, 29, 32, 35, 38]
   const key = (k) => (k === 6 ? 'nyx-frames' : 'frames' + k)
   function strip(k, a) {
     if (a.walk) return 0
@@ -13,6 +13,7 @@ const CombatFrames = (() => {
   }
   function frame(k, a) {
     if (k === 6) return NyxFrames.frame(a)
+    if (k === 14 && !a.walk) return ignis(a)
     if (a.walk) return Math.floor(Motion.stride(a) * 4) % 8
     if (a.guard) return a.t < 0.15 || a.t > 0.85 ? 8 : 9
     if (k === 0 && a.a === 1 && a.t < a.hit) {
@@ -31,6 +32,14 @@ const CombatFrames = (() => {
     const thresholds = a.t < impact ? [0.17, 0.42, 0.68] : [0.19, 0.43, 0.72]
     const pose = time < thresholds[0] ? 0 : time < thresholds[1] ? 1 : time < thresholds[2] ? 2 : 3
     return start + (a.t < impact ? 0 : 4) + pose
+  }
+  // Ignis braces with crossed arms, throws with one hand, casts with both and detonates with a snap.
+  function ignis(a) {
+    if (a.guard) return 15
+    const before = a.t < a.release, r = before ? a.t / a.release : (a.t - a.release) / (1 - a.release)
+    if (a.a === 52) return before ? (r < 0.55 ? 16 : 22) : r < 0.72 ? 23 : 16
+    const base = strip(14, a) * 8, pose = Math.min(3, Math.floor(r * 4))
+    return before ? base + pose : base === 8 ? [12, 13, 14, 8][pose] : [20, 21, 22, 16][pose]
   }
   // Rotate the two-handed grip around the rear fist. Keep the blade outside
   // the atlas cell while raised so the tip is not cut off at the top.

@@ -25,7 +25,7 @@ const Motion = (() => {
       guard = a === 11,
       melee = dash || (a === 35 && Game.dist(u.p, target) === 1) || [1, 2, 13, 14, 20, 21, 26].includes(a),
       bow = u.k === 2 && !guard && a !== 36
-    const special = !fast && (a >= 40 || [3, 5, 6, 10].includes(a))
+    const special = !fast && ((a >= 40 && a !== 52) || [3, 5, 6, 10].includes(a))
     const flight = Game.dist(u.p, target)
     const ultimate = a >= 40 ? Ultimate.profile(a) : null
     const windup =
@@ -53,6 +53,8 @@ const Motion = (() => {
         ? 375
         : a === 17
           ? 170
+          : a === 39
+            ? 520
           : a === 18
             ? 300
         : a === 22

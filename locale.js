@@ -36,6 +36,7 @@ const Locale = (() => {
     ['Tempest King', 'ราชาวายุ'],
     ['BREAK', 'เสียหลัก'],
     ['Poison', 'พิษ'],
+    ['ABLAZE', 'ไฟลุก'],
   ])
   function group(keys, th) {
     const values = th.split('|')
@@ -44,11 +45,11 @@ const Locale = (() => {
   }
   group(
     Game.cast.map((v) => v[0]),
-    'เซเรน|ไลรา|เคล|ฮอลโลว์|เวสเปอร์|อาซาร์|นิกซ์|ออเรเลีย|แร็กนาร์|เอโลเวน|แมกนัส|เซลีน|โอไรออน|ไวร์ม',
+    'เซเรน|ไลรา|เคล|ฮอลโลว์|เวสเปอร์|อาซาร์|นิกซ์|ออเรเลีย|แร็กนาร์|เอโลเวน|แมกนัส|เซลีน|โอไรออน|ไวร์ม|อิกนิส',
   )
   group(
     Game.cast.map((v) => v[1]),
-    'อัศวินรุ่งอรุณ|จอมเวทวารี|พลธนูเพลิง|องครักษ์เถ้าถ่าน|แม่มดรอยแยก|ราชาไร้มงกุฎ|นักฆ่าเงา|นักบวชแห่งฟ้า|นักรบคลั่งโลหิต|แม่มดเหมันต์|สถาปนิกปฐพี|จอมเวทกาลเวลา|ผู้อัญเชิญวิญญาณ|วิญญาณโบราณ',
+    'อัศวินรุ่งอรุณ|จอมเวทวารี|พลธนูเพลิง|องครักษ์เถ้าถ่าน|แม่มดรอยแยก|ราชาไร้มงกุฎ|นักฆ่าเงา|นักบวชแห่งฟ้า|นักรบคลั่งโลหิต|แม่มดเหมันต์|สถาปนิกปฐพี|จอมเวทกาลเวลา|ผู้อัญเชิญวิญญาณ|วิญญาณโบราณ|จอมเวทเปลวเพลิง',
   )
   group(['Phoenix', 'Leviathan', 'Fenrir', 'Titan', 'Sylvan'], 'ฟีนิกซ์|เลวีอาธาน|เฟนริร์|ไททัน|ซิลแวน')
   group(
@@ -57,7 +58,7 @@ const Locale = (() => {
   )
   group(
     Game.skills.filter(Boolean).map((v) => v.name),
-    'เดิน|ฟันดาบ|ผลัก|ดาบอรุณ|สายฟ้า|น้ำขึ้น|พับมิติ|ฟื้นฟู|ธนูไฟ|หนามพันธนาการ|ดาวตก|ตั้งรับ|เขี้ยวคู่|หายตัว|ก้าวเงา|แสงสุริยัน|พรเยียวยา|มอบมานา|ผ่าศึก|สัญญาเลือด|พายุหมุน|หอกน้ำแข็ง|ตรึงเหมันต์|กำแพงน้ำแข็ง|ทุบ|ยกพื้น|ธรณีพลิก|ศรกาลเวลา|หยุดเวลา|เล่นซ้ำ|แสงภูต|รากพันธนาการ|บ่อวิญญาณ|ลมหายใจ|ยามานา|ปีกสวรรค์|พิพากษาสวรรค์|พิโรธสมุทร|พันตะวัน|ระบำคราส|ปาฏิหาริย์เอเดน|แร็กนาร็อก|เหมันต์นิรันดร์|ปฐมกาล|วินาทีที่สาบสูญ|ปลุกอสูรโบราณ',
+    'เดิน|ฟันดาบ|ผลัก|ดาบอรุณ|สายฟ้า|น้ำขึ้น|พับมิติ|ฟื้นฟู|ธนูไฟ|หนามพันธนาการ|ดาวตก|ตั้งรับ|เขี้ยวคู่|หายตัว|ก้าวเงา|แสงสุริยัน|พรเยียวยา|มอบมานา|ผ่าศึก|สัญญาเลือด|พายุหมุน|หอกน้ำแข็ง|ตรึงเหมันต์|กำแพงน้ำแข็ง|ทุบ|ยกพื้น|ธรณีพลิก|ศรกาลเวลา|หยุดเวลา|เล่นซ้ำ|แสงภูต|รากพันธนาการ|บ่อวิญญาณ|ลมหายใจ|ยามานา|ปีกสวรรค์|ลูกไฟ|มังกรเพลิง|พิพากษาสวรรค์|พิโรธสมุทร|พันตะวัน|ระบำคราส|ปาฏิหาริย์เอเดน|แร็กนาร็อก|เหมันต์นิรันดร์|ปฐมกาล|วินาทีที่สาบสูญ|ปลุกอสูรโบราณ|พายุฟีนิกซ์|จุดระเบิด',
   )
   group(
     Game.props.filter(Boolean).map((v) => v[0]),
@@ -144,6 +145,10 @@ const Locale = (() => {
     35: 'Breathe elemental magic. The effect depends on your spirit.',
     36: 'Recover 30% MP. Costs an action, once per hero per battle.',
     37: 'Give an ally two turns of flight. Cross gaps, obstacles and enemies. Ignore climb surcharges and fall damage.',
+    38: 'Deal 28. 12 more to a foe already ablaze.',
+    39: 'A dragon of fire pierces every foe on 4 tiles in a straight line for 30. Allies are safe. 12 more to foes already ablaze.',
+    51: 'Deal 80 to foes within 2 tiles and set them ablaze at once, brand or not.',
+    52: 'Needs a branded or burning foe. Branded: 40 and sets it ablaze. Ablaze: 60, puts the fire out and brands again. Sparks deal 25 to adjacent foes.',
     40: 'Strike a cross for 120. Push foes out and raise the center.',
     41: 'Push foes within 2 tiles one step away from Lyra. Shock connected water for 75 and heal allies for 45.',
     42: 'Choose 3 tiles. Deal 65 each, +10 per height level. Burn the ground for 2 rounds.',
@@ -168,6 +173,9 @@ const Locale = (() => {
       mist: choose('Steam veil', 'หมอกไอน้ำ'),
       melt: choose('Melt', 'ละลาย'),
       frost: choose('Flash frost', 'เยือกแข็ง'),
+      brand: choose('Flame brand', 'ตราเพลิง'),
+      kindle: choose('Ablaze', 'ไฟลุก'),
+      blast: choose('Detonate', 'จุดระเบิด'),
       shock: choose('Conduction', 'นำไฟฟ้า'),
       wildfire: choose('Wildfire', 'ไฟลาม'),
       bolt: choose('Lightning strike', 'ฟ้าผ่า'),

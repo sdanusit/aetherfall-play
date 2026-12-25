@@ -14,6 +14,7 @@ const Ultimate = (() => {
     [1300, 980, 1350, 11, 40, 0.052, '#c995ff'],
     [1250, 980, 1450, 10, 18, -0.027, '#51ffbf'],
     [1940, 485, 1390, 11, 112, -0.092, '#ff5426'],
+    [1500, 900, 1500, 10, 58, -0.03, '#ff7a22'],
   ].map(([wind, flight, recovery, contact, lift, tilt, color]) => ({
     wind,
     flight,
@@ -59,7 +60,7 @@ const Ultimate = (() => {
     c.restore()
   }
   function lift(a) {
-    const floating = [41, 44, 46, 48].includes(a.a)
+    const floating = [41, 44, 46, 48, 51].includes(a.a)
     const t = Motion.span(a.t, a.release * 0.33, a.release)
     const fall = Motion.span(a.t, a.release, floating ? a.hit + (1 - a.hit) * 0.8 : a.hit)
     return profile(a.a).lift * t * (1 - fall)

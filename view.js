@@ -350,9 +350,11 @@ const View = (() => {
     stage.style.transform = 'translate(' + left + 'px,' + top + 'px) scale(' + scale + ')'
     const dy = Math.min(top / scale, 115),
       // Keep the panels beside an iPhone's camera cutout when it is held sideways.
-      cutout = parseFloat(getComputedStyle($('game')).scrollPaddingLeft) || 0,
+      cutout = parseFloat(getComputedStyle($('game') || document.body).scrollPaddingLeft) || 0,
       dx = Math.min(left / scale, 220),
       hudX = Math.max(0, Math.min(dx, (left - cutout) / scale))
+    // The whole stage shrinks on small screens; buttons that commit an action stay a full fingertip tall.
+    stage.style.setProperty('--tap', Math.max(68, Math.min(108, 48 / scale)) + 'px')
     stage.style.setProperty('--hud-top', -dy + 'px')
     stage.style.setProperty('--hud-left', -hudX + 'px')
     document.querySelector('header').style.cssText =
@@ -1698,6 +1700,7 @@ const View = (() => {
     time: '#94bfff',
     spirit: '#4dffd6',
     fire: '#ff652b',
+    burn: '#ff9a3a',
     heal: '#56ffd0',
     leaf: '#97fc53',
     guard: '#69cbff',
@@ -1866,16 +1869,7 @@ const View = (() => {
       glow(x, y, 28, col, 0.25)
       ellipse(x, y + 1, 20, 8, '#0a182c55', col, 1.4)
     }
-    for (const u of s.deploying ? [] : G.reinforcements(s)) {
-      const [x, y] = coord(u.p), p = u.p,
-        beat = reducedMotion.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now / 300)
-      c.save()
-      topClip(p, x, y)
-      poly(diamond(p, 0.95), 'rgba(150,40,255,' + (0.3 + 0.25 * beat) + ')', '#efc9ff', 3)
-      c.restore()
-      glow(x, y, 70, '#b04bff', 0.5 + 0.25 * beat)
-      circle(x, y, 40, '#e3b0ff', -2)
-    }
+    for (const u of s.deploying ? [] : G.reinforcements(s)) gate(u.p)
     const route = model.routePlan?.path || model.route
     if (route?.length && !busy) {
       const pts = [coord(s.units[model.id].p), ...route.map(coord)]
@@ -1893,6 +1887,58 @@ const View = (() => {
     const ux = q === p ? flat[0] / n : (a - x) / (Math.hypot(a - x, b - y) || 1), uy = q === p ? flat[1] / n : (b - y) / (Math.hypot(a - x, b - y) || 1)
     const at = (f, g) => [x + ux * (f * size + shift) - uy * g * size, y + uy * (f * size + shift) + ux * g * size * 0.6]
     poly([at(14, 0), at(-2, 11), at(1, 4), at(-15, 4), at(-15, -4), at(1, -4), at(-2, -11)], color, '#0a1c34aa', 1.5)
+  }
+  // A rift opening in the ground where a foe will step out next turn. It never tells which foe.
+  function gate(p) {
+    const [x, y] = coord(p), still = reducedMotion.matches,
+      beat = still ? 0.5 : 0.5 + 0.5 * Math.sin(now / 420 + p), spin = still ? 0.3 : now / 2600
+    glow(x, y, 72, '#a3122f', 0.4 + 0.2 * beat)
+    c.save()
+    topClip(p, x, y)
+    c.translate(x, y)
+    c.scale(1, 0.5)
+    const pit = c.createRadialGradient(0, 0, 4, 0, 0, 41)
+    pit.addColorStop(0, '#050008')
+    pit.addColorStop(0.62, '#1d0524')
+    pit.addColorStop(0.86, '#6d1030')
+    pit.addColorStop(1, '#d8324a00')
+    ellipse(0, 0, 41, 41, pit)
+    c.rotate(spin)
+    ellipse(0, 0, 38, 38, null, '#e9b765', 2.4)
+    ellipse(0, 0, 31, 31, null, '#ff5a60', 1.3)
+    for (let i = 0; i < 6; i++) {
+      c.rotate(tau / 6)
+      poly([[31, 0], [34.5, -4], [38, 0], [34.5, 4]], '#ffdf9a')
+      poly([[13, -2], [29, 0], [13, 2]], 'rgba(255,72,84,' + (0.35 + 0.45 * beat) + ')')
+    }
+    c.restore()
+  }
+  // The crest that floats over the rift: a horned war mask on a gold-rimmed blade shield.
+  function omen(x, y, id) {
+    const still = reducedMotion.matches, t = still ? 0 : now
+    c.save()
+    const beam = c.createLinearGradient(0, y - 96, 0, y)
+    beam.addColorStop(0, '#ff3d5200')
+    beam.addColorStop(1, '#ff3d5270')
+    poly([[x - 26, y - 96], [x + 26, y - 96], [x + 33, y], [x - 33, y]], beam)
+    for (let i = 0; i < 7; i++) {
+      const f = (t / 1900 + rand(i + id)) % 1
+      glow(x + Math.sin(i * 2.4) * 27, y - 88 * f, 6, i % 2 ? '#ff6a5e' : '#ffcf8a', Math.sin(pi * f) * 0.8)
+    }
+    c.translate(x, y - 58 + Math.sin(t / 520 + id) * 3.5)
+    c.shadowColor = '#ff2f48'
+    c.shadowBlur = 12
+    const crest = [[0, -29], [9, -21], [22, -18], [20, 4], [0, 29], [-20, 4], [-22, -18], [-9, -21]]
+    poly(crest, '#220a1d', '#f0c374', 2.6)
+    c.shadowBlur = 0
+    poly(crest.map(([a, b]) => [a * 0.8, b * 0.8]), '#6b1329', '#ff7a6a88', 1)
+    // Horns, brow and jaw of the mask, then the burning eyes.
+    for (const side of [-1, 1]) {
+      poly([[side * 5, -7], [side * 11, -9], [side * 14.5, -17], [side * 15, -7], [side * 9.5, -1.5]], '#ffe2ad')
+      poly([[side * 1, -7], [side * 9, -5], [side * 8.5, 5], [side * 4, 12], [side * 1, 14]], '#ffe2ad')
+      poly([[side * 2.4, 0.5], [side * 7.4, -2.6], [side * 6.4, 2.6]], '#ff2b3f')
+    }
+    c.restore()
   }
   // Everything the field announces: falling rocks, lightning, the current, the wind and avalanche lanes.
   function weatherSigns(s) {
@@ -2071,6 +2117,7 @@ const View = (() => {
       if (u.enemy) anim.heavyPose = model.s.turn % 2 === 0 || (u.k === 5 && G.dist(u.p, clip.target) > 1)
       if (clip.leap) anim.rise = model.s.board[clip.target].h ? 0 : depth
       anim.groundBefore = groundKey()
+      if (clip.a === 39) anim.line = coord(G.affected(model.s, 39, clip.target, clip.from).at(-1))
       if (clip.a === 49) anim.element = G.spiritOf(model.s.board[clip.target])
       // Clear the interface so a set piece has the whole screen.
       document.body.classList.toggle('spectacle', Spectacle.has(clip) && !clip.fast)
@@ -2188,7 +2235,7 @@ const View = (() => {
               a.a,
               false,
             )
-          if (!a.dash && ![14, 17, 18, 44].includes(a.a) && !Spectacle.has(a))
+          if (!a.dash && ![14, 17, 18, 44, 52].includes(a.a) && !Spectacle.has(a))
             effects.push({
               burst: true,
               p: a.target,
@@ -2251,13 +2298,15 @@ const View = (() => {
     draw(c)
     const level = model.s.practice && model.maxWeapons ? model.auraLevel : u.enhance || 0
     if (level >= 5)
-      WeaponLight.paint(c, u, type, i, size, draw, now, reducedMotion.matches || u.stopped, action?.lift, level)
+      WeaponLight.paint(c, u, type, i, size, draw, now, reducedMotion.matches || held(u), action?.lift, level)
     c.restore()
   }
+  // Ice and stopped time hold a body perfectly still: no breathing, floating or swaying.
+  const held = (u) => !!(u.stopped || u.frost)
   function rest(u, x, bottom, size) {
     const k = u.k,
       phase =
-        now * 0.001 * [2.55, 2.05, 2.85, 1.85, 2.1, 1.62, 2.48, 1.94, 2.68, 2.2, 1.8, 2.16, 2.32, 3.1][k] +
+        now * 0.001 * [2.55, 2.05, 2.85, 1.85, 2.1, 1.62, 2.48, 1.94, 2.68, 2.2, 1.8, 2.16, 2.32, 3.1, 2.4][k] +
         u.id * 2.31
     const breath = Math.sin(phase - 0.26 * Math.cos(phase))
     const sign = u.flip ? -1 : 1
@@ -2276,6 +2325,7 @@ const View = (() => {
       '#ffda94',
       '#52fbdb',
       '#a1ffff',
+      '#ff8a3a',
     ][k]
     c.save()
     c.translate(x, bottom)
@@ -2297,7 +2347,7 @@ const View = (() => {
         poseSprite(u, 'fight', pose, 0, 0, size, facing)
       }
     } else {
-      const pose = reducedMotion.matches || u.stopped ? 0 : IdleFrames.frame(k, now, u.id)
+      const pose = reducedMotion.matches || held(u) ? 0 : IdleFrames.frame(k, now, u.id)
       const facing = poised && hover != null && model.legal.includes(hover) ? coord(hover)[0] < x : u.flip
       const elapsed = now - (lastStride.get(u) ?? -Infinity)
       const settling = elapsed < 325 && !u.guard && !reducedMotion.matches
@@ -2312,10 +2362,10 @@ const View = (() => {
         [-0.32, 0.77],
         [-0.27, 0.23],
       ][k] || [0.26, -0.02 + 0.76]
-      const pulse = Math.max(0, Math.sin(phase * 0.72)) ** 6
+      const pulse = held(u) ? 0 : Math.max(0, Math.sin(phase * 0.72)) ** 6
       const xx = dx * size * (k === 0 ? (facing ? -1 : 1) : sign),
         yy = -size * dy
-      if (k === 4 || k === 5) glow(xx, yy, 18 + breath * 4, color, 0.31)
+      if (k === 4 || k === 5) glow(xx, yy, 18 + (held(u) ? 0 : breath * 4), color, 0.31)
       if (u.enemy && pulse > 0.03) {
         c.save()
         c.translate(xx, yy)
@@ -2374,7 +2424,7 @@ const View = (() => {
     c.translate(x,y)
     c.scale((sample?.flip ?? u.flip) ? -scale : scale,scale)
     c.drawImage(art.raiders,...rect,-rect[2]/2 - (row===2 && frame===3 ? 40 : 0),-rect[3],rect[2],rect[3])
-    if (!u.stopped) {
+    if (!held(u)) {
       const t = reducedMotion.matches ? 0 : now/230 + u.id
       if (row===2 && !sample) glow(-108,-154,23+6*Math.cos(t*3),'#ff8224',.85)
       if (row===1 && !sample) glow(-97,-260,45+8*Math.sin(t),'#85edff',.6)
@@ -2412,7 +2462,7 @@ const View = (() => {
     const status = Motion.condition(u)
     const reduced = reducedMotion.matches
     const t = reduced ? 0 : now / 230 + u.id
-    if (status === 'stun' && !reduced) {
+    if (status === 'stun' && !reduced && !u.frost) {
       // Leave the feet anchored while the body slumps and loses balance.
       c.translate(x,y)
       c.rotate((u.flip ? -1 : 1) * (.14 + Math.sin(t)*.09))
@@ -2980,7 +3030,11 @@ const View = (() => {
     }
     c.restore()
   }
+  const ignis = IgnisFire.create({
+    c, art, rand, coord, glow, poly, ellipse, still: () => reducedMotion.matches, now: () => now,
+  })
   const setPiece = Spectacle.create({
+    fire: ignis,
     c: ctx,
     art,
     rand,
@@ -3477,6 +3531,7 @@ const View = (() => {
       v = clamp((t - a.hit) / (1 - a.hit))
     const [sx, sy] = coord(a.from),
       [tx, ty] = coord(a.target)
+    if (ignis.owns(a.a)) return ignis.cast(a)
     const col = palette[a.kind]
     const dir = Math.sign(tx - sx) || 1
     const hero = model.s.units[a.id]
@@ -3762,7 +3817,7 @@ const View = (() => {
     }
   }
   const reactions = new Map()
-  const sizes = [115, 110, 111, 106, 118, 139, 113, 126, 132, 120, 116, 121, 124, 108].map((n) =>
+  const sizes = [115, 110, 111, 106, 118, 139, 113, 126, 132, 120, 116, 121, 124, 108, 115].map((n) =>
     Math.round(n * 0.84),
   )
   function camouflage(x, y, compact = false) {
@@ -3830,7 +3885,7 @@ const View = (() => {
       glow(x, y, 75, '#ffcc42', 0.46)
       circle(x, y, 53, '#fff2a4')
     }
-    const bottom = y + 10 - lift + (u.k === 4 ? step * 4 - 9 : 0)
+    const bottom = y + 10 - lift + (u.k === 4 ? (held(u) ? 0 : step * 4) - 9 : 0)
     c.save()
     if (hover === u.p || model.focus === u.id) {
       c.shadowColor = '#ffffc0'
@@ -3855,7 +3910,14 @@ const View = (() => {
     if (u.job === 'gale') tint('hue-rotate(235deg) saturate(1.2) brightness(1.2)')
     if (u.job === 'eater') tint('hue-rotate(55deg) brightness(1.35)')
     if (anim?.id !== u.id) impactPose(u,x,bottom,size)
+    // His fire circles him while he stands, thins out while he casts and trails off when he runs.
+    const ember = u.k !== 14 || held(u) ? 0 : anim?.id !== u.id ? 1 : anim.walk ? 0 : 0.55
+    if (ember) ignis.coil(x, bottom, size, false, ember, u.id)
+    if (u.burning) ignis.blaze(x, bottom, size, false)
     drawActor(u, x, bottom, size)
+    if (ember) ignis.coil(x, bottom, size, true, ember, u.id)
+    if (u.burning) ignis.blaze(x, bottom, size, true)
+    else if (u.brand >= model.s.turn) ignis.brand(x, bottom, size, true)
     c.restore()
     if (Motion.condition(u)==='stun') dazed(u,x,bottom,size)
     if (u.gauge === 100 && !model.s.deploying && !G.cooldown(model.s, u, u.actions[3])) {
@@ -4185,6 +4247,7 @@ const View = (() => {
     '#809aff',
     '#58ffac',
     '#38ffde',
+    '#ff7a2a',
   ]
   // The initial flare breaks into streaks, then falling embers. Seed by tile to
   // avoid identical patterns when one spell hits several units.
@@ -4668,6 +4731,8 @@ const View = (() => {
             '#fff',
             f,
           )
+        } else if (['brand', 'kindle', 'blast'].includes(e.element)) {
+          glow(dx, dy, (e.element === 'brand' ? 9 : 20) * f, j % 2 ? '#ffd060' : '#ff5a18', f)
         } else if (e.element === 'combust') {
           glow(dx, dy, 21 * f, j % 2 ? '#b3ff4f' : '#ff8321', f)
         } else frostSpark(dx, dy, 4 * f)
@@ -4992,15 +5057,7 @@ const View = (() => {
       }
       for (const u of G.reinforcements(model.s)) {
         const [x, y] = coord(u.p)
-        objects.push([y + 19, () => {
-          const beam = c.createLinearGradient(0, y - 190, 0, y)
-          beam.addColorStop(0, '#b04bff00')
-          beam.addColorStop(1, '#b85cff90')
-          c.fillStyle = beam
-          c.fillRect(x - 34, y - 190, 68, 190)
-          ellipse(x, y + 1, 44, 16, '#7a1fd055', '#f0c8ff', 3)
-          spectre(u, x, y, 'brightness(1.25)', 0.78)
-        }])
+        objects.push([y + 19, () => omen(x, y, u.id)])
       }
     }
     // The colossus stands among the units, behind its caster and its tile.
@@ -5119,9 +5176,7 @@ const View = (() => {
         label('✦ ' + marks.map((m) => m.n).join('+'), x, y + 34, '#ffe291', 18)
       }
     if (!model.s.deploying) {
-      for (const p of model.s.cracks || []) label('⚠ 45', ...coord(p), '#ffd08a', 17)
-      for (const u of G.reinforcements(model.s))
-        label('⚠ ' + L('Next turn', 'มาเทิร์นหน้า'), coord(u.p)[0], coord(u.p)[1] + 30, '#f3d6ff', 18)
+      for (const p of model.s.cracks || []) label('−45', ...coord(p), '#ffd08a', 17)
       const rows = {}
       for (const v of G.fallen(model.s)) {
         const [x, y] = coord(v.p), row = (rows[v.p] = (rows[v.p] ?? -1) + 1)
@@ -5417,7 +5472,7 @@ const View = (() => {
     g.drawImage(img, 0, 0, small.width, small.height)
     return small
   }
-  const ultimateKey = (k) => 'ultimate' + (k === 5 ? 50 : G.heroes.includes(k) ? 40 + G.heroes.indexOf(k) : 0)
+  const ultimateKey = (k) => 'ultimate' + (k === 5 ? 50 : k === 14 ? 51 : G.heroes.includes(k) ? 40 + G.heroes.indexOf(k) : 0)
   const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
     const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
@@ -5433,6 +5488,7 @@ const View = (() => {
       if (k >= 6) list.add('attack' + k)
       if (k === 6) list.add('twin-frames')
       if (k === 7) list.add('eden')
+      if (k === 14) list.add('flame-dragon').add('phoenix')
     }
     return [...list]
   }

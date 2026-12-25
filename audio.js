@@ -250,7 +250,7 @@ const AudioScene = (() => {
       return
     }
     if (id === 40) return // The ultimate owns its contact mix.
-    const arm = bow ? 'arrow' : id < 40 && !collapse ? arms[actor] : null
+    const arm = bow ? 'arrow' : (id < 40 || id === 52) && !collapse ? arms[actor] : null
     if (arm) strike(arm, pan, big)
     const steel = [1, 2, 3, 13, 14, 16, 20, 21, 22, 45, 50].includes(id)
     if (steel) {
@@ -345,6 +345,19 @@ const AudioScene = (() => {
   }
   function play(k) {
     if (!ctx || !enabled) return
+    if (k === 'kindle') {
+      sample('blast', 0.42, 1.5, 0, 0.05)
+      return
+    }
+    if (k === 'brand') {
+      sweep(420, 1500, 0.2, 0.1)
+      return
+    }
+    if (k === 'blast') {
+      sample('blast', 0.9, 0.86, 0, 0.05)
+      sample('crack', 0.4, 0.8, 0.1, 0.1)
+      return
+    }
     if (k === 'combust') {
       sample('blast', 0.8, 1.06, 0, 0.06)
       sample('crack', 0.52, 1.35, 0.35, 0.18)
@@ -461,6 +474,8 @@ const AudioScene = (() => {
     [36, 43, 36, 48],
     [76, 71, 64, 59],
     [52, 59, 66, 71],
+    [50, 57, 62, 69],
+    [53, 60, 65, 72],
   ]
   // Extra layers timed to the large set pieces drawn in spectacle.js.
   function setPieceSound(id, phase, s, pan) {

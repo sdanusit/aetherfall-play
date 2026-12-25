@@ -14,6 +14,8 @@ const Status = (() => {
     add(u.bound && !held && !u.stopped && !u.briar && !u.frost, 'bind')
     add(u.exposed, 'exposed')
     add(u.silent, 'silent')
+    add(u.burning, 'burning', false, u.burning)
+    add(!u.burning && u.brand >= s.turn, 'brand', false, u.brand - s.turn + 1)
     add(u.poison, 'poison', false, u.poison)
     add(u.hidden, 'hidden', true)
     add(u.guard, 'guard', true)
@@ -37,6 +39,8 @@ const Status = (() => {
         L('Poison', 'พิษ'),
         L((s.perks?.includes(12) ? 14 : 6) + ' damage a turn · ' + e.n + ' left', 'เสียเลือด ' + (s.perks?.includes(12) ? 14 : 6) + ' ต่อเทิร์น · เหลือ ' + e.n + ' เทิร์น'),
       ],
+      brand: () => [L('Flame brand', 'ตราเพลิง'), L('No damage yet · Any fire sets it ablaze · ' + e.n + ' turns', 'ยังไม่เสียเลือด · โดนไฟอีกครั้งจะไฟลุก · เหลือ ' + e.n + ' เทิร์น')],
+      burning: () => [L('Ablaze', 'ไฟลุก'), L('10 damage a turn · ' + e.n + ' left', 'เสียเลือด 10 ต่อเทิร์น · เหลือ ' + e.n + ' เทิร์น')],
       hidden: () => [L('Hidden', 'ซ่อนตัว'), L('Enemies cannot target this hero', 'ศัตรูเลือกเป็นเป้าไม่ได้')],
       guard: () => [L('Guard', 'ตั้งรับ'), L('Takes half damage', 'รับดาเมจครึ่งเดียว')],
       wings: () => [L('Wings', 'ติดปีก'), L('Flies · ' + e.n + ' turns left', 'บินได้ · เหลือ ' + e.n + ' เทิร์น')],
@@ -99,6 +103,14 @@ const Status = (() => {
     poison(g) {
       fill(g, 'M0-8.5C3-4 5.8-1 5.8 2.4A5.8 5.8 0 0 1-5.8 2.4C-5.8-1-3-4 0-8.5Z', '#8dec4f')
       line(g, 'M-2.8 2.6A3 3 0 0 0 0 5.4', '#e8ffd0', 1.5)
+    },
+    brand(g) {
+      line(g, 'M0-8A8 8 0 1 1-.01-8', '#ffb14a', 1.8)
+      fill(g, 'M.6-5.6C2.4-2.6 4.4-1 4.2 1.8A4.2 4.2 0 0 1-4.2 1.8C-4.2-.2-2.6-1-2-2.8C-1.2-2-.8-1.6-.6-.8C.6-2 .8-3.6 .6-5.6Z', '#ff8a34')
+    },
+    burning(g) {
+      fill(g, 'M1-9C4-4.6 7.6-2 7 3A7 7 0 0 1-7 3C-7-.6-4.4-1.6-3.6-5C-2-3.6-1.4-2.6-1-1.4C.8-3.2 1.4-6 1-9Z', '#ff6a1e')
+      fill(g, 'M.4-1.6C2-.2 3.4 1.4 3.2 4A3.2 3.2 0 0 1-3.2 4C-3.2 1.8-.2 1.2 .4-1.6Z', '#ffe58a')
     },
     hidden(g) {
       line(g, 'M-7.5 0C-4-5.2 4-5.2 7.5 0C4 5.2-4 5.2-7.5 0Z', '#d3c4ff', 1.9)

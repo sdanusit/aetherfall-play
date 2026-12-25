@@ -74,7 +74,7 @@ const Game = (() => {
     ],
     ['Guard', 0, 0, 'Halve incoming damage until next turn and recover 15% MP. Select yourself to confirm.'],
   ].map(([name, cost, range, tip]) => ({ name, cost, range, tip }))
-  const heroes = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12]
+  const heroes = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 14]
   const mana = [
     [100, 10],
     [160, 20],
@@ -86,6 +86,7 @@ const Game = (() => {
     [140, 15],
     [160, 15],
     [180, 18],
+    [150, 16],
   ]
   cast.push(
     ['Nyx', 'Shadow Assassin', 76, 6, [14, 15, 16]],
@@ -96,9 +97,10 @@ const Game = (() => {
     ['Selene', 'Chronomancer', 78, 4, [29, 30, 31]],
     ['Orion', 'Spirit Summoner', 96, 4, [32, 33, 34]],
     ['Wyrm', 'Ancient Spirit', 78, 5, [35]],
+    ['Ignis', 'Flame Mage', 80, 4, [38, 39, 52]],
   )
   function define(id, name, cost, range, kind, tip, base = 0) {
-    skills[id] = { name, cost, range, kind, tip, base, ultimate: id >= 40 }
+    skills[id] = { name, cost, range, kind, tip, base, ultimate: id >= 40 && id !== 52 }
   }
   define(14, 'Twin Fang', 0, 1, 'arc', 'ฟัน 34 · ได้โบนัสเพิ่ม 22 เมื่อตีหลัง', 34)
   define(15, 'Vanish', 20, 0, 'arc', 'หายตัวจนถึงเทิร์นหน้า ศัตรูจะไม่เล็งโจมตีโดยตรง')
@@ -162,7 +164,12 @@ const Game = (() => {
   define(47, 'Genesis', 0, 6, 'gold', 'เลือก 3 ช่อง เสาหินถล่ม 60 ใส่ศัตรูในช่องและช่องติดกัน ศัตรูที่โดนเสาตรงตัวสตัน 1 เทิร์น')
   define(48, 'The Lost Second', 0, 6, 'arc', 'ย้อน HP ตำแหน่งและพื้นในระยะ 2 กลับต้นเทิร์น ไม่คืน MP หรือสิทธิ์ใช้สกิล')
   define(49, 'Awakening', 0, 5, 'leaf', 'เลือกที่ว่าง อัญเชิญอสูร 3 รอบตามพื้น น้ำ ไฟ พุ่มไม้ น้ำแข็ง ที่สูง หรือหิน')
-  heroes.forEach((k, i) => cast[k][4].push(40 + i))
+  // Skill 50 belongs to Azhar, so Ignis uses 51 for his finisher and 52 for his third skill.
+  define(38, 'Fireball', 0, 4, 'fire', 'ลูกไฟ 28 · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่', 28)
+  define(39, 'Flame Dragon', 25, 4, 'fire', 'มังกรไฟพุ่งเป็นเส้นตรง 4 ช่อง ทะลุศัตรูทุกตัว 30 ไม่โดนเพื่อน · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่')
+  define(51, 'Phoenix Storm', 0, 5, 'fire', 'พายุฟีนิกซ์รัศมี 2 โจมตีศัตรู 80 และทำให้ไฟลุกทันทีโดยไม่ต้องมีตราก่อน')
+  define(52, 'Detonate', 35, 4, 'fire', 'ใช้กับศัตรูที่มีตราเพลิงหรือไฟลุก · มีตรา 40 และไฟลุก · ไฟลุกอยู่ 60 ไฟดับแล้วติดตราใหม่ · สะเก็ดไฟ 25 โดนศัตรูที่ติดกัน')
+  heroes.forEach((k, i) => cast[k][4].push(k === 14 ? 51 : 40 + i))
   ;[0, 0, 15, 35, 0, 20, 20, 0, 0, 15, 35, 0].forEach((n, i) => (skills[i].cost = n))
   // Cooldown counts full player turns skipped after casting. Absolute turns
   // survive saves, undo, previews and extra actions without double ticking.
@@ -187,9 +194,11 @@ const Game = (() => {
     33: 1,
     34: 2,
     37: 2,
+    39: 1,
+    52: 2,
   }
   skills.forEach((skill, id) => {
-    if (skill) skill.cooldown = id >= 40 ? 4 : recovery[id] || 0
+    if (skill) skill.cooldown = skill.ultimate ? 4 : recovery[id] || 0
   })
   // One always-on trait per hero: [English name, Thai name, English text, Thai text].
   const passives = {
@@ -203,6 +212,7 @@ const Game = (() => {
     10: ['Bedrock', 'รากศิลา', 'Take 20% less damage on turns Magnus does not move.', 'เทิร์นที่ไม่เดิน รับดาเมจลดลง 20%'],
     11: ['Rewind', 'ทวนกระแสเวลา', 'Recover a quarter of the MP spent on each skill.', 'ใช้สกิลแล้วได้มานาคืนหนึ่งในสี่ของที่จ่าย'],
     12: ['Wild Kinship', 'สายใยพงไพร', 'Start a turn on or next to brush, or with a spirit alive: heal 10.', 'เริ่มเทิร์นติดพุ่มไม้ หรือมีอสูรอยู่ในสนาม ฟื้นพลังชีวิต 10'],
+    14: ['Flame Brand', 'ตราเพลิง', 'Every hit by Ignis brands a foe for 2 turns. Any fire on a branded foe sets it ablaze: 10 damage a turn for 3 turns.', 'ทุกท่าของอิกนิสติดตราเพลิง 2 เทิร์น ศัตรูที่มีตราเมื่อโดนไฟอีกครั้งจากใครก็ได้ จะไฟลุก เสียเลือด 10 ต่อเทิร์น 3 เทิร์น'],
   }
   const beside = (s, p, ground) => [p, ...near(p)].some((q) => s.board[q]?.ground === ground)
   // Share of damage a hero still takes after class traits.
@@ -250,7 +260,7 @@ const Game = (() => {
     s.dawn = structuredClone({ board: s.board, units: s.units.map(({ p, hp }) => ({ p, hp })) })
     return s
   }
-  const ranged = [4, 8, 17, 23, 29, 32, 35]
+  const ranged = [4, 8, 17, 23, 29, 32, 35, 38]
   const bonus = (s, u, a) => (ranged.includes(a) ? height(s, u.p) : 0)
   const allowed = (u, a) =>
     u.actions.includes(a) || a === 11 || (a === 36 && u.k !== 13) || (a === 37 && u.k === 7)
@@ -259,6 +269,8 @@ const Game = (() => {
       o = obj(s, p)
     if (a === 37) return t && !t.enemy && t !== u
     if (skills[a].base) return t?.enemy || o
+    if (a === 39) return dragonPath(u.p, p).some((q) => at(s, q)?.enemy || obj(s, q))
+    if (a === 52) return t?.enemy && (s.practice || t.burning || t.brand >= s.turn)
     if (a === 16) return open(s, p) && (u.wings || height(s, p) <= height(s, u.p) + 1)
     if (a === 34) return open(s, p) && !s.board[p].rune
     if ([25, 43, 49].includes(a)) return open(s, p)
@@ -271,6 +283,12 @@ const Game = (() => {
     if (a === 36) return !!s.practice || (!u.potion && u.mp < u.maxMp)
     return true
   }
+  // Four tiles straight ahead, over gaps and high ground alike.
+  function dragonPath(from, p) {
+    const dx = Math.sign(X(p) - X(from)), dy = Math.sign(Y(p) - Y(from))
+    if (!!dx === !!dy) return []
+    return [1, 2, 3, 4].map((n) => offset(from, dx * n, dy * n)).filter((q) => q != null)
+  }
   function footprint(s, a, p) {
     if (a === 43)
       return [
@@ -282,7 +300,7 @@ const Game = (() => {
           .map((t) => t.p),
       ]
     if (a === 25) return [p, ...near(p).filter((q) => X(q) === X(p) && open(s, q))]
-    const radius = [22, 40, 41, 44, 45, 46, 48].includes(a) ? 2 : [16, 24, 33].includes(a) ? 1 : 0
+    const radius = [22, 40, 41, 44, 45, 46, 48, 51].includes(a) ? 2 : [16, 24, 33, 52].includes(a) ? 1 : 0
     return area(p, radius).filter(
       (q) =>
         (a === 48 || a === 27 || floor(s, q)) && (a !== 40 || X(q) === X(p) || Y(q) === Y(p)),
@@ -293,7 +311,7 @@ const Game = (() => {
       kind = skills[a].kind
     const list = footprint(s, a, p)
     const damage = (q, n) => {
-      spellDamage(s,u,q,n,fx,kind,[24,28,33,40,41,46].includes(a) ? true : undefined)
+      spellDamage(s,u,q,n,fx,kind,[24,28,33,39,40,41,46,51,52].includes(a) ? true : undefined)
     }
     const wall = (q, k) => {
       if (open(s, q)) s.board[q].obj = { kind: k, hp: props[k][1], max: props[k][1] }
@@ -308,9 +326,11 @@ const Game = (() => {
       if (a === 20) n += Math.floor((u.max - u.hp) / 4)
       if (a === 14 && t && strike(s, u, t, n).side === 'rear') n += 22
       if (a === 35) n = u.damage
+      if (a === 38 && t?.burning) n += 12
       if (a === 29 && t) n += Math.min(10, t.mp)
       const before = t?.hp
       hit(s, p, n, fx, kind, u)
+      if (a === 38) flashFire(s, p, fx, t)
       if (a === 23 && t?.enemy && s.board[p].ground === 'water') {
         clearGround(p)
         if (t?.hp) {
@@ -481,6 +501,35 @@ const Game = (() => {
           stagger(s, at(s, q), fx)
           fx.push({ p: q, kind })
         }
+        break
+      }
+      case 39:
+        for (const q of dragonPath(u.p, p)) {
+          const v = at(s, q)
+          fx.push({ p: q, kind })
+          if (v && !v.enemy) continue
+          damage(q, 30 + (v?.burning ? 12 : 0))
+          ignite(s, q, fx, v)
+        }
+        break
+      case 51:
+        for (const q of list) {
+          const v = at(s, q)
+          fx.push({ p: q, kind })
+          if (v && !v.enemy) continue
+          // The storm needs no brand: it lights everyone it touches.
+          if (v && !v.burning) Object.assign(v, { brand: s.turn, brandBy: u.id })
+          damage(q, 80)
+          ignite(s, q, fx, v)
+        }
+        break
+      case 52: {
+        const ablaze = !!t.burning
+        delete t.burning
+        damage(p, ablaze ? 60 : 40)
+        ignite(s, p, fx, t)
+        for (const q of near(p)) if (at(s, q)?.enemy) damage(q, 25)
+        fx.push({ p, kind, element: 'blast' })
         break
       }
       case 48: {
@@ -1486,7 +1535,8 @@ const Game = (() => {
     for (const a of set) for (const b of near(a)) if (matches(s.board[b])) set.add(b)
     return [...set]
   }
-  function affected(s, a, p) {
+  function affected(s, a, p, from) {
+    if (a === 39) return dragonPath(from, p)
     if (obj(s, p)?.kind === 6 && !at(s, p)) return [p, ...slidePath(s, p)]
     if (a >= 14) return footprint(s, a, p)
     if (a === 4 && s.board[p].ground === 'water') return flood(s, p, 'water')
@@ -1568,6 +1618,7 @@ const Game = (() => {
     [14,30,3,6,0,108,10,18,150],
     [19,32,3,5,1,103,8,18,150],
     [34,49,4,4,1,105,4,20,150],
+    [16,36,2,5,0,105,7,20,160], // Ignis
   ]
   function profile(u) {
     if (raiders[u.job]) return raiders[u.job].stats
@@ -1580,7 +1631,7 @@ const Game = (() => {
   }
   function attributes(u, s) {
     const [atk,matk,def,mdef,armor,aim,evade,crit,mult] = profile(u)
-    const spell = u.job !== 'bomber' && u.job !== 'sniper' && [1,4,5,7,9,11,12,13].includes(u.k)
+    const spell = u.job !== 'bomber' && u.job !== 'sniper' && [1,4,5,7,9,11,12,13,14].includes(u.k)
     const boost = u.power || 0
     const extra = u.enemy && s ? power(s,u) - (spell ? matk : atk) + 4 : 0
     return {
@@ -1664,6 +1715,7 @@ const Game = (() => {
       6: info?.side === 'rear' || hits.some(e => s.units[e.id].poison),
       7: fx.some(e => e.kind === 'heal' && e.id != null && s.units[e.id].hp - Number(e.num) <= s.units[e.id].max * 0.4),
       9: hits.some(e => s.units[e.id].frost),
+      14: fx.some(e => e.element === 'kindle'),
       10: a === 27 || a === 28,
       11: a === 30 || a === 31,
     }[u.k]
@@ -1739,6 +1791,9 @@ const Game = (() => {
         fx.push({ p, kind: 'gold', num: 'BREAK', offset: 46 })
       }
     }
+    // Ragnar's blows share the fire palette but carry no flame.
+    if (kind === 'fire' && t?.enemy && t.hp && source?.k !== 8)
+      scorch(s, t, fx, (source || areaSource || author)?.k === 14 ? source || areaSource || author : null)
     if (before && t.hp && phase(t) > before) {
       t.stage = phase(t)
       t.eclipseTurn = s.turn
@@ -1912,6 +1967,20 @@ const Game = (() => {
     delete t.frost
     fx.push({ p: t.p, kind: 'guard', element: 'shatter' })
     hit(s, t.p, 30, fx, 'guard')
+  }
+  // Ignis brands with every hit. Fire from anyone sets a branded foe ablaze, and feeds a blaze that is already lit.
+  function scorch(s, t, fx, mage) {
+    if (t.burning) t.burning = 3
+    else if (t.brand >= s.turn) {
+      t.burning = 3
+      t.burnBy = t.brandBy
+      delete t.brand
+      fx.push({ p: t.p, kind: 'fire', num: 'ABLAZE', element: 'kindle', offset: 46 })
+    } else if (mage) {
+      t.brand = s.turn + 2
+      t.brandBy = mage.id
+      fx.push({ p: t.p, kind: 'fire', element: 'brand' })
+    }
   }
   function flashFire(s, p, fx, t) {
     ignite(s, p, fx, t)
@@ -2185,11 +2254,11 @@ const Game = (() => {
     )
       return false
     const fx = [],
-      list = affected(s, a, p)
+      list = affected(s, a, p, u.p)
     u.acted = !s.practice
     if (!s.practice && skills[a].cooldown) {
       u.readyOn ??= {}
-      u.readyOn[a] = s.turn + skills[a].cooldown + 1 - Number(a < 40 && s.perks.includes(14))
+      u.readyOn[a] = s.turn + skills[a].cooldown + 1 - Number(!skills[a].ultimate && s.perks.includes(14))
     }
     if (!s.practice) {
       u.mp -= skills[a].cost
@@ -2197,7 +2266,7 @@ const Game = (() => {
       if (u.k === 11) gain(u, Math.floor(skills[a].cost / 4))
     }
     note(s, u.name + ' used ' + skills[a].name + '.')
-    if ([1, 4, 8, 14, 17, 20, 23, 26, 32].includes(a)) gain(u, 10)
+    if ([1, 4, 8, 14, 17, 20, 23, 26, 32, 38].includes(a)) gain(u, 10)
     const t = at(s, p)
     const base = skills[a].base || { 1: 38, 2: 26, 4: 30, 8: 32 }[a]
     let info = t?.enemy && base ? strike(s, u, t, base) : null
@@ -2349,6 +2418,11 @@ const Game = (() => {
       if (!v.poison) continue
       v.poison--
       credited(s.units[v.poisonBy] ?? null, () => hit(s, v.p, s.perks.includes(12) ? 14 : 6, fx, 'venom', null, true, true))
+    }
+    for (const v of alive(s, true)) {
+      if (!v.burning) continue
+      v.burning--
+      credited(s.units[v.burnBy] ?? null, () => hit(s, v.p, 10, fx, 'burn', null, true, true))
     }
     s.marks = []
     strikes(s, fx)
@@ -2696,6 +2770,7 @@ const Game = (() => {
     }
     for (const t of alive(s, true)) {
       t.replied = false
+      if (t.brand < s.turn) delete t.brand
       // Stationary practice targets skip attack(), where enemy statuses normally expire.
       if (s.practice) {
         recoverBreak(s, t)

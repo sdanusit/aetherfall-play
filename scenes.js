@@ -1,5 +1,39 @@
 // Short dialogue before and after each chapter, plus one-time talks between pairs in the party.
 const Scenes = (() => {
+  // Shown once when the party falls: a broken sword in the ruins, ash falling, one line of hope.
+  const last = [
+    [(L) => L('The sky stays stolen tonight. But someone still remembers its color.', 'คืนนี้ท้องฟ้ายังคงถูกขโมยไป แต่ยังมีคนจำสีของมันได้')],
+    [(L) => L('Snow covers their footprints. It cannot cover why they came.', 'หิมะกลบรอยเท้าของพวกเขา แต่กลบเหตุผลที่พวกเขามาไม่ได้')],
+    [(L) => L('The water closes over their voices, and the thunder forgets their names. For now.', 'น้ำกลบเสียงของพวกเขา ฟ้าร้องก็ลืมชื่อของพวกเขา แค่ตอนนี้เท่านั้น')],
+  ]
+  function defeat(s) {
+    if (typeof read === 'function' && read('skyScenes') === false) return Promise.resolve()
+    return new Promise((done) => {
+      const box = document.createElement('div')
+      box.id = 'defeat'
+      box.setAttribute('role', 'dialog')
+      box.setAttribute('aria-label', L('Defeat', 'พ่ายแพ้'))
+      box.innerHTML =
+        '<div class="field ' + (s.tower ? '' : ['', 'winter', 'flood'][Math.floor(s.level / Game.CHAPTER)]) + '"></div><div class="veil"></div>' +
+        '<div class="ash">' + Array.from({ length: 34 }, (_, i) =>
+          '<i style="left:' + ((i * 37) % 101) + '%;--size:' + (2 + (i % 4) * 1.4) + 'px;--time:' + (6 + (i % 7)) + 's;--late:-' + ((i * 13) % 11) + 's;--drift:' + ((i % 5) - 2) * 5 + 'vw"></i>').join('') + '</div>' +
+        '<section><h1>' + L('Defeat', 'พ่ายแพ้') + '</h1><p>' +
+        (s.tower ? L('The tower has no top. Tonight, neither did their luck.', 'หอคอยนี้ไม่มียอด และคืนนี้โชคของพวกเขาก็มาไม่ถึงยอดเช่นกัน') : last[Math.floor(s.level / Game.CHAPTER)][0](L)) +
+        '</p><button>' + L('Rise again', 'ลุกขึ้นอีกครั้ง') + '</button></section>'
+      document.body.append(box)
+      const leave = () => {
+        if (box.classList.contains('gone')) return
+        box.classList.add('gone')
+        setTimeout(() => {
+          box.remove()
+          done()
+        }, 450)
+      }
+      const button = box.querySelector('button')
+      button.onclick = leave
+      setTimeout(() => button.isConnected && button.focus({ preventScroll: true }), 2600)
+    })
+  }
   // [speaker, English, Thai]. Speakers use the cast index; 'veyron' shares Azhar's portrait.
   const bosses = { veyron: ['Veyron', 'eater'], hrimgar: ['Hrimgar', 'rime'], vorath: ['Vorath', 'gale'] }
   const intro = [
@@ -276,5 +310,5 @@ const Scenes = (() => {
       draw()
     })
   }
-  return { play, intro, outro, bonds, bond }
+  return { defeat, play, intro, outro, bonds, bond }
 })()

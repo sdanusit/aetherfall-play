@@ -1,8 +1,8 @@
 // Each sheet has eight individually drawn poses, registered to the same foot line.
 // Let the cloth settle a little longer than the gust that lifts it.
 const IdleFrames = (() => {
-  const heights = [236, 247, 276, 243, 275, 256, 251, 273, 268, 256, 230, 256, 277, 223]
-  const cadence = [119, 139, 102, 128, 133, 150, 98, 127, 116, 124, 130, 140, 127, 95]
+  const heights = [236, 247, 276, 243, 275, 256, 251, 273, 268, 256, 230, 256, 277, 223, 250]
+  const cadence = [119, 139, 102, 128, 133, 150, 98, 127, 116, 124, 130, 140, 127, 95, 124]
   const cycle = [0, 0, 1, 2, 3, 4, 5, 6, 7, 7, 6, 5, 4, 3, 2, 1]
   function frame(k, ms, id = 0) {
     const step = Math.floor(ms / cadence[k] + id * 5.38 + k * 1.7)

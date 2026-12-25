@@ -17,7 +17,7 @@ function homeScreen() {
   function render() {
     document.documentElement.lang = Locale.code
     document.title = L('Aetherfall • The Stolen Sky', 'เอเธอร์ฟอลล์ • ท้องฟ้าที่ถูกขโมย')
-    Soundtrack.labels()
+    Soundtrack.scene(campaign ? 'chapter' + (Math.floor(selected / Game.CHAPTER) + 1) : 'home')
     const slots = Game.maps.map((_,i) => read(journeyKey(i+1))?.s)
     const last = read('aetherfall.last')
     const latest = slots[last - 1] ? last : slots.findIndex(Boolean) + 1
