@@ -5347,15 +5347,38 @@ const View = (() => {
         c.restore()
         label(L('FALL', 'ตกเหว'), x, y + 21, '#ffb4a4', 17)
       }
-    if (!model.busy && model.chainHelper != null) {
-      const helper = model.s.units[model.chainHelper]
-      const [x, y] = coord(helper.p)
-      c.save()
-      c.shadowColor = '#40ffe4'
-      c.shadowBlur = 9
-      poly(diamond(helper.p, 0.85), null, '#83ffdf', 3)
-      c.restore()
-      label('✦ ' + L('CHAIN', 'ประสาน'), x, y - sizes[helper.k] - 24, '#91ffe5', 20)
+    if (!model.busy && model.helps?.length) {
+      // One line per foe, from the ally who would help. A pincer is solid and gold, an assist dashed and green.
+      const named = new Map()
+      for (const h of model.helps) {
+        const helper = model.s.units[h.id]
+        const ink = h.pincer ? '#ffe08a' : '#83ffdf'
+        const [x, y] = coord(helper.p)
+        const [tx, ty] = coord(model.s.units[h.target].p)
+        const far = Math.hypot(tx - x, ty - y)
+        c.save()
+        poly(diamond(helper.p, 0.85), null, ink, 3)
+        c.translate(x, y)
+        c.rotate(Math.atan2(ty - y, tx - x))
+        for (const [color, width] of [['#06141ccc', 7], [ink, 3.5]]) {
+          c.strokeStyle = color
+          c.lineWidth = width
+          c.setLineDash(h.pincer ? [] : [10, 7])
+          c.beginPath()
+          c.moveTo(20, 0)
+          c.lineTo(far - 26, 0)
+          c.stroke()
+        }
+        c.setLineDash([])
+        poly([[far - 27, -8], [far - 12, 0], [far - 27, 8]], ink, '#06141c', 1.5)
+        c.restore()
+        named.set(h.id, named.get(h.id) || h.pincer)
+      }
+      for (const [id, pincer] of named) {
+        const helper = model.s.units[id]
+        const [x, y] = coord(helper.p)
+        label('✦ ' + (pincer ? L('PINCER', 'หนีบ') : L('ASSIST', 'ช่วยตี')), x, y - sizes[helper.k] - 24, pincer ? '#ffe08a' : '#91ffe5', 20)
+      }
     }
     if (model.forecast)
       for (const [p, num] of Object.entries(model.forecast)) {

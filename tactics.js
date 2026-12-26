@@ -159,10 +159,8 @@ const Tactics = (() => {
       const c = r.chain
       const helper = s.units[c?.id ?? c?.helper]
       const whyChain = {
-        line: L('Attack along a row or column', 'โจมตีตามแนวแถวหรือคอลัมน์'),
-        position: L('Line up an ally opposite you', 'ให้เพื่อนยืนตรงข้ามหนีบเป้า'),
+        reach: L('No ally’s first skill reaches this foe', 'ไม่มีเพื่อนคนไหนตีถึงเป้านี้'),
         dead: L('First hit defeats target', 'เป้าล้มจากการตีหลัก'),
-        range: L('Helper out of range', 'เพื่อนอยู่นอกระยะ'),
         spent: L('Already assisted this turn', 'ช่วยไปแล้วในเทิร์นนี้'),
         bound: L('Helper restrained', 'เพื่อนถูกตรึงหรือหยุดเวลา'),
       }
@@ -175,15 +173,15 @@ const Tactics = (() => {
         }[c.effect]
         html +=
           '<div class="chainReady">' +
-          row('✦ ' + L('Chain Attack', 'โจมตีประสาน'), tr(helper.name) + ' −' + c.damage) +
+          row('✦ ' + (c.pincer ? L('Pincer', 'หนีบ') : L('Assist', 'ช่วยตี')), tr(helper.name) + ' −' + c.damage) +
           '<small>' +
           L('On hit · 1/turn · included above', 'เมื่อโจมตีโดน · 1/เทิร์น · รวมยอดแล้ว') +
-          (effect ? ' · ' + effect : '') +
+          (effect ? ' · ' + effect : c.pincer ? '' : L(' · Stand opposite each other for a stronger Pincer', ' · ยืนฝั่งตรงข้ามกันจะเป็น “หนีบ” แรงกว่า')) +
           '</small></div>'
       } else {
         html +=
           '<div class="chainHint">' +
-          L('Chain · ', 'ประสาน · ') +
+          L('Assist · ', 'ช่วยตี · ') +
           (helper ? tr(helper.name) + ' · ' : '') +
           (c ? whyChain[c.reason] : L('Use the first attack skill', 'ใช้สกิลโจมตีแรก')) +
           '</div>'

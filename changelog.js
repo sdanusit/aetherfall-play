@@ -2,6 +2,11 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.13', '2026-12-26', [
+      ['Allies assist from any side: hit a foe with a first skill, and a hero who can also reach it strikes too', 'ช่วยตีง่ายขึ้น ใช้สกิลแรกตีศัตรูที่เพื่อนตีถึง เพื่อนจะตีซ้ำให้ ไม่ต้องยืนตรงข้ามกันแล้ว'],
+      ['Standing on opposite sides is now a Pincer: a stronger hit with a bonus effect', 'ยืนฝั่งตรงข้ามกันเรียกว่า “หนีบ” ตีแรงกว่าและมีผลพิเศษ'],
+      ['Lines on the field show who will help before you move or attack', 'มีเส้นบนสนามบอกว่าใครจะช่วยตี เห็นได้ตั้งแต่ตอนเลือกช่องเดิน'],
+    ]],
     ['1.12', '2026-12-26', [
       ['A cracked dam in chapter 3, stages 2 to 6: two hero attacks flood the field', 'บทที่ 3 ด่าน 2-6 มีเขื่อนร้าว ฮีโร่โจมตีครบ 2 ครั้ง น้ำจะทะลักท่วมสนาม'],
       ['The tiles that will flood are outlined before the last blow', 'ก่อนตีครั้งสุดท้าย เกมแสดงให้เห็นว่าช่องไหนจะถูกน้ำท่วม'],

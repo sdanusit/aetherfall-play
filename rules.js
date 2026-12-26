@@ -1206,7 +1206,7 @@ const Game = (() => {
     ['Wildfire', 'Burning brush deals 48 damage to enemies and spares your heroes.', 8],
     ['Well of Stars', 'All heroes regain 10 MP at the start of each turn.', 5],
     ['Meteor Shove', 'Enemies slammed by Repulse are set ablaze: the tile burns for 22 over two turns.', 2],
-    ['Perfect Unison', 'Chain attacks from heroes strike at full power instead of half.', 1],
+    ['Perfect Unison', 'Heroes who assist or pincer strike twice as hard.', 1],
     ['Undertow', 'Enemies standing in water take 10 more from direct hits.', 4],
     ['Assassin’s Eye', 'Rear strikes deal 12 more damage.', 1],
     ['Soul Harvest', 'Defeating an enemy restores 15 HP and 15 MP to the hero who struck.', 3],
@@ -1444,7 +1444,7 @@ const Game = (() => {
       // Tower floors are short: only a stage that must be held keeps its reinforcements.
       waves: tower && !['survive', 'boss'].includes(map.objective) ? [] : structuredClone(map.waves || []),
       cracks: [],
-      feats: { shock: 0, fall: 0, chain: 0, slide: 0, storm: 0 },
+      feats: { shock: 0, fall: 0, assist: 0, chain: 0, slide: 0, storm: 0 },
       strikes: [],
       marks: hard ? units.slice(0, party.length).map((u) => ({ p: u.p, n: 30 })) : [],
       log: [map.story],
@@ -2146,8 +2146,41 @@ const Game = (() => {
     return path.path
   }
   // All effects, including conditional reactions, share this path with the forecast.
-  // The first occupied tile on the far side of a straight attack is the only possible helper.
+  // Pincer: a free ally straight across the target, at half power with a bonus effect. Both sides can do it.
+  // Assist: failing that, any free hero whose first skill reaches the target, at a third of its power,
+  // without the flank, rear or trained-aim bonus.
   function chainPlan(s, u, t, from = u.p) {
+    const pincer = pincerPlan(s, u, t, from)
+    if (pincer.id != null || u.enemy || !t?.hp) return pincer
+    let best = null, idle = null
+    for (const v of alive(s, false)) {
+      if (v === u || dist(v.p, t.p) > range(s, v, v.actions[0])) continue
+      const reason = v.stopped || v.bound ? 'bound' : v.chainTurn === s.turn ? 'spent' : null
+      if (reason) idle ||= { reason, helper: v.id }
+      else {
+        const c = helping(s, u, v, t, v.actions[0], 3)
+        if (!best || c.damage > best.damage) best = c
+      }
+    }
+    return best || idle || { reason: 'reach' }
+  }
+  function helping(s, u, v, t, action, share) {
+    const base = v.enemy
+      ? power(s, v)
+      : ({ 1: 38, 4: 30, 8: 32, 35: v.damage }[action] ?? skills[action].base)
+    const amount = Math.ceil((base * (!v.enemy && s.perks.includes(5) ? 2 : 1)) / share)
+    return { id: v.id, target: t.id, leader: u.id, action, amount, pincer: share === 2, ...outcomes(s, t, strike(s, v, t, amount, v.p, share === 2)) }
+  }
+  // Who would help against each foe the first skill can hit from a tile, for the lines on the board.
+  function helps(s, u, from = u.p) {
+    const trial = { ...s, units: s.units.map((v) => (v.id === u.id ? { ...v, p: from } : v)) }
+    const me = trial.units[u.id], a = me.actions[0]
+    return targets(trial, me, a)
+      .filter((p) => at(trial, p)?.enemy)
+      .map((p) => predict(trial, me, a, p)?.chain)
+      .filter((c) => c?.id != null)
+  }
+  function pincerPlan(s, u, t, from) {
     if (!t?.hp) return { reason: 'dead' }
     const dx = Math.sign(X(t.p) - X(from)),
       dy = Math.sign(Y(t.p) - Y(from))
@@ -2163,18 +2196,8 @@ const Game = (() => {
       if (d > range) return { reason: 'range', helper: v.id }
       if (v.stopped || v.bound) return { reason: 'bound', helper: v.id }
       if (v.chainTurn === s.turn) return { reason: 'spent', helper: v.id }
-      const base = v.enemy
-        ? power(s, v)
-        : ({ 1: 38, 4: 30, 8: 32, 35: v.damage }[action] ?? skills[action].base)
-      const amount = !v.enemy && s.perks.includes(5) ? base : Math.ceil(base / 2)
-      const assistShot = strike(s,v,t,amount)
       return {
-        id: v.id,
-        target: t.id,
-        leader: u.id,
-        action,
-        amount,
-        ...outcomes(s,t,assistShot),
+        ...helping(s, u, v, t, action, 2),
         effect: { 6: 'poison', 7: 'guard', 9: 'bind', 11: 'mana' }[v.k],
       }
     }
@@ -2190,14 +2213,17 @@ const Game = (() => {
       leader = s.units[chain.leader]
     if (!v?.hp || !t?.hp || v.chainTurn === s.turn || s.result) return fx
     v.chainTurn = s.turn
-    if (!v.enemy) feat(s, 'chain')
+    if (!v.enemy) {
+      feat(s, 'assist')
+      if (chain.pincer) feat(s, 'chain')
+    }
     if (!s.practice && !v.enemy) {
       charge(leader, 10)
       charge(v, 10)
     }
     const kind =
       skills[chain.action]?.kind || { 4: 'arc', 8: 'fire', 12: 'arc', 13: 'fire' }[chain.action] || 'gold'
-    hit(s, t.p, chain.amount, fx, kind, v)
+    hit(s, t.p, chain.amount, fx, kind, v, chain.pincer)
     if (chain.effect === 'poison' && t.hp) {
       t.poison = 2
       t.poisonBy = v.id
@@ -2927,6 +2953,7 @@ const Game = (() => {
     act,
     predict,
     assist,
+    helps,
     reaction,
     respond,
     facing,

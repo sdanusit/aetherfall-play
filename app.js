@@ -175,10 +175,12 @@ function clear() {
   $('tactics').hidden = true
   m.angles = null
   m.fallArrows = null
-  m.chainHelper = m.forecast = m.preview = m.route = m.threat = m.focus = null
+  m.helps = m.forecast = m.preview = m.route = m.threat = m.focus = null
   V.hover(null)
   hovered = null
   if (m.draft != null && m.action === 0) showMove()
+  else if (m.plan && !m.busy && !m.plan.deploying && m.action > 0 && m.action === m.plan.units[m.id]?.actions[0])
+    m.helps = G.helps(m.plan, m.plan.units[m.id])
 }
 function buttonTip(el, html, above = false) {
   const r = el.getBoundingClientRect()
@@ -250,7 +252,7 @@ function unitInfo(u) {
     (u.gauge != null && !training ? bar('star', u.gauge, 100) : '') +
     '</div></div><div class="badges">' +
     details +
-    badge('group', L('Chain', 'ประสาน'), u.chainTurn === m.s.turn ? '0/1' : '1/1') +
+    badge('group', L('Assist', 'ช่วยตี'), u.chainTurn === m.s.turn ? '0/1' : '1/1') +
     '</div>' +
     Status.html(Status.list(u, m.s, !u.briar && (m.plan || m.s).board[u.p].ground === 'brush'), m.s) +
     Heroes.statGrid(u, m.s) +
@@ -428,7 +430,7 @@ function lessons() {
   const steps = [
     ['shock', L('Shock the river', 'ช็อตสายน้ำ'), L('Lyra → Arc Bolt → an enemy standing in water. Everyone in that water is hit.', 'ไลรา → สายฟ้า → ศัตรูที่ยืนในน้ำ ทุกตัวในน้ำเดียวกันจะโดนด้วย')],
     ['fall', L('Shove a foe into a chasm', 'ผลักศัตรูตกเหว'), L('Seren → Repulse. Stand opposite the chasm and look for the red FALL warning.', 'เซเรน → ผลัก ยืนให้ศัตรูอยู่ระหว่างเรากับเหว แล้วดูคำเตือน “ตกเหว” ก่อนยืนยัน')],
-    ['chain', L('Chain Attack', 'โจมตีประสาน'), L('Put two heroes on opposite sides of a foe, then use a basic attack.', 'ให้ฮีโร่สองคนหนีบศัตรูเป็นแนวตรง แล้วใช้ท่าโจมตีแรก')],
+    ['assist', L('Fight together', 'ช่วยกันตี'), L('Use a first skill on a foe that an ally can also reach. The green line shows who helps.', 'ใช้สกิลแรกตีศัตรูที่เพื่อนก็ตีถึง เส้นสีเขียวบอกว่าใครจะช่วยตี')],
   ]
   const now = steps.find(([id]) => !s.feats[id])
   box.innerHTML = '<strong>' + (now ? L('Learn by fighting', 'ฝึกระหว่างสู้') : L('All three learned!', 'ครบทั้งสามท่าแล้ว!')) + '</strong>' +
@@ -457,7 +459,7 @@ function questText(level) {
     turns: L('Win by turn ' + n, 'ชนะภายในเทิร์น ' + n),
     fall: L('Knock enemies into a chasm × ' + n, 'ผลักศัตรูตกเหว × ' + n),
     shock: L('Shock enemies through water × ' + n, 'ช็อตศัตรูผ่านน้ำ × ' + n),
-    chain: L('Land Chain Attacks × ' + n, 'โจมตีประสาน × ' + n),
+    chain: L('Pincer foes from opposite sides × ' + n, 'หนีบศัตรูจากสองฝั่ง × ' + n),
     slide: L('Bury enemies in avalanches × ' + n, 'ฝังศัตรูด้วยหิมะถล่ม × ' + n),
     storm: L('Let lightning strike enemies × ' + n, 'ให้ฟ้าผ่าศัตรู × ' + n),
   }[kind]
@@ -889,7 +891,7 @@ function intentInfo(t) {
     if (v.bind) parts.push(L('Bound for 1 turn','ตรึง 1 เทิร์น'))
     for (const victim of v.splash || []) parts.push('✹ ' + tr(m.s.units[victim.id].name) + ' −' + victim.damage)
     if (v.gain) parts.push('✦ +' + v.gain)
-    if (v.chain) parts.push(L('Chain ', 'ประสาน ') + tr(m.s.units[v.chain.id].name) + ' −' + v.chain.damage)
+    if (v.chain) parts.push(L('Pincer ', 'หนีบ ') + tr(m.s.units[v.chain.id].name) + ' −' + v.chain.damage)
     if (v.gap != null) parts.push(L('Lethal shove', 'ผลักตกเหว'))
     else if (v.lethal) parts.push(L('Lethal', 'ถึงตาย'))
     if (v.seals.length) parts.push(L('Delayed seals ', 'ตราระเบิดภายหลัง ') + v.seals.map(x => x.n).join(' / '))
@@ -1026,6 +1028,7 @@ function panel(p, html, confirm = '') {
   fitPanel()
 }
 function showMove() {
+  m.helps = G.helps(m.s, active(), m.draft)
   const risk = G.fallRisk(m.s, active(), m.draft)
   m.fallArrows = risk ? [{ from: m.draft, gap: risk.gap }] : null
   const incoming = m.intents.flatMap(v => {
@@ -1122,6 +1125,7 @@ function display(p) {
   let info = ''
   if (legal && a === 0) {
     m.route = G.paths(s, active())[p].path
+    m.helps = G.helps(s, active(), p)
     if (t.thornsUntil || t.rune || t.h || t.ground !== 'stone' || G.mark(s, p) || G.incoming(s).includes(p)) info = terrain(p)
     const danger = G.fallRisk(s, active(), p)
     if (danger) {
@@ -1143,7 +1147,7 @@ function display(p) {
     if (a === 6 && m.first !== null && G.mark(s, m.first)) m.preview = G.area(p)
     if (a !== 6 || m.first !== null) {
       const r = G.predict(s, s.units[m.id], a, p, m.first)
-      m.chainHelper = r.chain?.id
+      m.helps = r.chain?.id != null ? [r.chain] : null
       for (const e of r.fx) {
         if (e.element === 'combust') m.preview = [...new Set([...m.preview, ...G.area(e.p)])]
       }
@@ -1251,7 +1255,7 @@ async function playChain(s, chain) {
     target = s.units[chain.target]
   const a = chain.action
   const kind = G.skills[a]?.kind || kinds[a] || (a === 12 ? 'arc' : 'fire')
-  toast(() => '✦ ' + L('Chain Attack', 'โจมตีประสาน') + ' · ' + tr(helper.name))
+  toast(() => '✦ ' + (chain.pincer ? L('Pincer', 'หนีบ') : L('Assist', 'ช่วยตี')) + ' · ' + tr(helper.name))
   await V.play(Motion.attack(helper, a, target.p, kind, fast), () => G.assist(s, chain))
 }
 function stage(p, silent = false) {
@@ -1742,8 +1746,8 @@ function guide() {
     ],
     [
       L('Ultimate gauge ✦', 'เกจท่าไม้ตาย ✦'),
-      L('At 100, cast without MP. Gain 20 for a successful action and 5 each new turn. Kills, Break, chains and reactions grant bonuses. Enemy hits grant 5 plus half the percentage of HP lost, rounded up. Maximum 30 from damage each round.',
-        'ครบ 100 ใช้ท่าไม้ตายได้โดยไม่เสียมานา ออกท่าสำเร็จ +20 ขึ้นรอบใหม่ +5 มีโบนัสจากการสังหาร ทำให้เสียหลัก ประสานและปฏิกิริยาธาตุ เมื่อถูกโจมตีได้ 5 บวกครึ่งหนึ่งของเปอร์เซ็นต์ชีวิตที่เสีย ปัดขึ้น รวมจากการรับดาเมจไม่เกิน 30 ต่อรอบ'),
+      L('At 100, cast without MP. Gain 20 for a successful action and 5 each new turn. Kills, Break, assists and reactions grant bonuses. Enemy hits grant 5 plus half the percentage of HP lost, rounded up. Maximum 30 from damage each round.',
+        'ครบ 100 ใช้ท่าไม้ตายได้โดยไม่เสียมานา ออกท่าสำเร็จ +20 ขึ้นรอบใหม่ +5 มีโบนัสจากการสังหาร ทำให้เสียหลัก ช่วยตีและปฏิกิริยาธาตุ เมื่อถูกโจมตีได้ 5 บวกครึ่งหนึ่งของเปอร์เซ็นต์ชีวิตที่เสีย ปัดขึ้น รวมจากการรับดาเมจไม่เกิน 30 ต่อรอบ'),
     ],
     [
       L('Mana', 'มานา'),
@@ -1761,7 +1765,7 @@ function guide() {
     ],
     [
       L('Enemy plans', 'อ่านแผนศัตรู'),
-      L('Tap an enemy to see its route and target if you end now. ! warns of an ultimate, a lethal hit, a shove into a chasm, or damage of 35+ or at least half the remaining HP including chains. Plans change as you act.', 'แตะศัตรูเพื่อดูเส้นทางและเป้าหมายหากจบเทิร์นตอนนี้ ! เตือนท่าไม้ตาย การโจมตีถึงตาย การผลักตกเหว หรือดาเมจรวมประสานตั้งแต่ 35 หรือครึ่งหนึ่งของชีวิตที่เหลือ แผนเปลี่ยนตามการกระทำของเรา'),
+      L('Tap an enemy to see its route and target if you end now. ! warns of an ultimate, a lethal hit, a shove into a chasm, or damage of 35+ or at least half the remaining HP including pincers. Plans change as you act.', 'แตะศัตรูเพื่อดูเส้นทางและเป้าหมายหากจบเทิร์นตอนนี้ ! เตือนท่าไม้ตาย การโจมตีถึงตาย การผลักตกเหว หรือดาเมจรวมประสานตั้งแต่ 35 หรือครึ่งหนึ่งของชีวิตที่เหลือ แผนเปลี่ยนตามการกระทำของเรา'),
     ],
     [
       L('Break', 'เสียหลัก'),
@@ -1769,7 +1773,7 @@ function guide() {
     ],
     [
       L('Combat stats', 'ค่าสู้รบ'),
-      L('Physical hits subtract Defense and Armor. Magic subtracts Magic Defense. Hit chance uses Accuracy minus Evasion. Crit rolls separately on each hit after confirmation. Forecasts assume normal hits. Chains and counters always hit. Terrain damage cannot crit.',
+      L('Physical hits subtract Defense and Armor. Magic subtracts Magic Defense. Hit chance uses Accuracy minus Evasion. Crit rolls separately on each hit after confirmation. Forecasts assume normal hits. Assists, pincers and counters always hit. Terrain damage cannot crit.',
         'กายภาพหักป้องกันกายภาพและเกราะ เวทหักป้องกันเวท โอกาสโดนใช้ความแม่นยำลบหลบหลีก สุ่มคริแยกทุกครั้งที่โจมตีโดนหลังยืนยัน พรีวิวคำนวณจากการโจมตีปกติ การประสานและสวนกลับโดนแน่นอน ดาเมจพื้นไม่ติดคริ'),
     ],
     [
@@ -1794,10 +1798,10 @@ function guide() {
       ),
     ],
     [
-      L('Chain Attack', 'โจมตีประสาน'),
+      L('Assist and Pincer', 'ช่วยตีและหนีบ'),
       L(
-        'Use your first attack skill in a straight line. The nearest unit beyond the target must be a free ally (melee 1 tile, ranged 1–3). Units and objects block assistance. Both sides can assist once per helper each turn, even after acting. No MP. A surviving target takes a half-base hit before countering.',
-        'ใช้สกิลโจมตีแรกหนีบเป้าแนวตรง เพื่อนต้องอยู่ฝั่งตรงข้าม ระยะประชิด 1 ช่อง ระยะไกล 1–3 ช่อง ห้ามมีตัวอื่นหรือวัตถุคั่น ห้ามถูกตรึงหรือหยุดเวลา ทั้งสองฝ่ายช่วยได้คนละครั้งต่อเทิร์น แม้ใช้แอ็กชันแล้ว ไม่เสียมานา ถ้าตีโดนและเป้ายังอยู่ เพื่อนจะตีด้วยพลังพื้นฐานครึ่งหนึ่งก่อนการสวนกลับ',
+        'Hit a foe with your first skill. If an ally’s first skill also reaches it, that ally assists at a third of its base power, from any side, without flank or rear bonus. If the ally stands straight across the foe with nothing between (melee 1 tile, ranged 1–3), it becomes a Pincer: half power, and some heroes add poison, bind, guard or MP. One helper per attack, once per helper each turn, even after acting. No MP. The help lands before any counter. Enemies can only pincer.',
+        'ใช้สกิลแรกตีศัตรู ถ้าสกิลแรกของเพื่อนตีถึงเป้านั้นด้วย เพื่อนจะช่วยตี 1 ใน 3 ของพลังพื้นฐาน ยืนทิศไหนก็ได้ แต่ไม่ได้โบนัสตีข้างหรือตีหลัง ถ้าเพื่อนอยู่ฝั่งตรงข้ามเป้าพอดีและไม่มีอะไรคั่น (ประชิด 1 ช่อง ระยะไกล 1–3 ช่อง) จะกลายเป็นหนีบ ตีครึ่งหนึ่งของพลังพื้นฐาน และบางตัวแถมพิษ ตรึง ตั้งรับ หรือมานา ช่วยครั้งละ 1 คน คนละครั้งต่อเทิร์น แม้ใช้แอ็กชันแล้ว ไม่เสียมานา เพื่อนตีก่อนศัตรูสวนกลับ ส่วนศัตรูทำได้แค่หนีบ',
       ),
     ],
     [
@@ -1983,7 +1987,7 @@ function openLab(next, chain) {
     toast(() => L('Nyx: Twin Fang → Kael: Firebow on the same enemy', 'ใช้เขี้ยวคู่ของนิกซ์ แล้วให้เคลยิงธนูไฟใส่ตัวเดิม'))
   } else if (chain) {
     choose(active().actions[0])
-    toast(() => L('Tap the middle enemy to preview a chain', 'แตะศัตรูตัวกลางเพื่อดูการโจมตีประสาน'))
+    toast(() => L('Tap the middle enemy to preview a pincer', 'แตะศัตรูตัวกลางเพื่อดูการหนีบ'))
   }
 }
 function labPicker(draft) {
@@ -2025,7 +2029,7 @@ function labPicker(draft) {
       '</small></div>',
     [
       [L('Start practice', 'เริ่มทดลอง'), () => resetLab(labDraft), 'primary'],
-      [L('✦ Try Chain Attack', '✦ ลองโจมตีประสาน'), () => resetLab(labDraft, true)],
+      [L('✦ Try a Pincer', '✦ ลองหนีบศัตรู'), () => resetLab(labDraft, true)],
       [L('✦ Elements · 5 heroes', '✦ ลองธาตุ · 5 คน'), () => resetLab(labDraft, 'elements')],
       [L('Home', 'หน้าหลัก'), goHome],
     ],
@@ -2226,7 +2230,7 @@ function towerResult(silent) {
         ? L('Everyone recovers a third of their health before the next floor, and fallen heroes return with a third.', 'ก่อนขึ้นชั้นถัดไป ทุกคนฟื้นชีวิตหนึ่งในสาม คนที่ล้มจะกลับมาด้วยชีวิตหนึ่งในสาม') +
           (next ? L('<br><b>A boss is waiting on the next floor.</b>', '<br><b>ชั้นถัดไปมีบอสรออยู่</b>') : '') +
           (choices.length > 2 ? L('<br><br><b>Choose a blessing for the rest of the climb.</b>', '<br><br><b>เลือกพรหนึ่งอย่างไว้ใช้ตลอดการปีน</b>') : '')
-        : L('Every climb is different. Blessings that move or chain foes scale best.', 'แต่ละรอบไม่เหมือนกัน ลองเลือกพรที่ช่วยผลักหรือโจมตีประสาน จะยิ่งคุ้มในชั้นสูง')),
+        : L('Every climb is different. Blessings that push foes or strengthen assists scale best.', 'แต่ละรอบไม่เหมือนกัน ลองเลือกพรที่ช่วยผลักหรือเพิ่มแรงช่วยตี จะยิ่งคุ้มในชั้นสูง')),
     choices,
     false,
     true,
