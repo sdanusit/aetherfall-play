@@ -22,6 +22,7 @@ const Tactics = (() => {
     return '<div class="chainReady">' + row(L('Floods', 'น้ำท่วมเพิ่ม'), path.filter((q) => s.board[q].ground !== 'water').length + L(' tiles', ' ช่อง')) +
       row(L('In the water', 'คนที่อยู่ในเขตน้ำ'), L('Foes ', 'ศัตรู ') + inside(true) + L(' · Heroes ', ' · ฝ่ายเรา ') + inside(false)) + '</div>'
   }
+  // The recipe behind the numbers, for the hero casting now.
   function action(s, u, a, p, first, r) {
     const { info, reply, fx, delayed, after } = r,
       t = G.at(s, p)
@@ -34,7 +35,7 @@ const Tactics = (() => {
       rows.set(key, entry)
     }
     const chance = info?.accuracy ?? 100
-    let html = title(s, a, p),
+    let html = title(s, a, p) + Locale.recipeHtml(a, u),
       more = ''
     if (!s.practice && u.gauge != null) {
       const projected = after.units[u.id].gauge + r.counterGain
@@ -53,7 +54,7 @@ const Tactics = (() => {
           s.practice ? L('∞ · No cooldown', '∞ · ไม่มีคูลดาวน์') : u.mp + ' → ' + after.units[u.id].mp,
         ) +
         '<small>' +
-        Locale.skillTip(a) +
+        Locale.skillTip(a, u) +
         (t.moved ? L(' Timer starts next turn.', ' เริ่มนับเทิร์นหน้า') : L(' Includes this turn.', ' รวมเทิร์นนี้')) +
         '</small>' +
         row(L('Counter', 'สวนกลับ'), '0%')
@@ -232,7 +233,7 @@ const Tactics = (() => {
         if (mods.length) html += row(L('Accuracy', 'แม่นยำ'), mods.join(' · '))
       }
       more += row(info.magic ? L('Magic attack', 'โจมตีเวท') : L('Attack', 'โจมตีกายภาพ'),
-        info.attack + (info.skill ? ' ' + (info.skill > 0 ? '+' : '') + info.skill : '')) +
+        L('power ', 'พลัง ') + (info.attack + info.skill)) +
         row(info.magic ? L('Magic defense','ป้องกันเวท') : L('Defense + armor','ป้องกัน + เกราะ'),
           '−' + info.defense + (info.armor ? ' −' + info.armor : ''))
       more += L(
@@ -252,7 +253,7 @@ const Tactics = (() => {
     }
     if (a === 3) {
       status = L('Raise ground · 100% (ignores facing)', 'ยกพื้น · 100% (ไม่คิดทิศ)')
-      html += row(L('Landing impact', 'พลังรอบจุดลง'), L('48 · Height +10', '48 · สูงกว่า +10'))
+      html += row(L('Landing impact', 'พลังรอบจุดลง'), G.formula(u, 3).total + L(' · Height +10', ' · สูงกว่า +10'))
     }
     if (a === 4 && s.board[p].ground === 'water')
       status = L('Shock connected water · 100%', 'ช็อตน้ำที่เชื่อมกัน · 100%')
@@ -273,7 +274,7 @@ const Tactics = (() => {
         '<div class="warning">ย้อนเวลาไม่ได้ · ช่องเดิมถูกกีดขวาง เลือกตำแหน่งอื่น</div>',
       )
     if (a >= 14) {
-      more += '<small>' + Locale.skillTip(a) + '</small>'
+      more += '<small>' + Locale.skillTip(a, u) + '</small>'
       status =
         a === 49
           ? tr(after.units.at(-1).name) + L(' · 3 rounds', ' · 3 รอบ')
@@ -291,7 +292,7 @@ const Tactics = (() => {
         status = L('❄ Frozen · 1 turn × ', '❄ แช่แข็ง 1 เทิร์น × ') + count
       }
       if (a === 42)
-        html += row(L('Power per tile', 'พลังต่อจุด'), L('65 · Height +', '65 · ที่สูง +') + 10 * s.board[u.p].h)
+        html += row(L('Power per tile', 'พลังต่อจุด'), G.formula(u, 42).total + L(' · Height +', ' · ที่สูง +') + 10 * s.board[u.p].h)
       if (a === 29 && t) html += row(L('Drain MP', 'ดูดมานา'), t.mp + ' → ' + after.units[t.id].mp)
       if (a === 19) status = tr(t.name) + ' ' + t.mp + ' → ' + after.units[t.id].mp + L(' MP', ' มานา')
       if (a === 30 || a === 24 || a === 33)

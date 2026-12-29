@@ -3867,6 +3867,23 @@ const View = (() => {
     c.restore()
   }
   const lateBars = []
+  // Chance to hit a foe the chosen skill can be aimed at, or null when it is out of reach.
+  function aimed(u) {
+    if (!u.enemy || model.busy || model.s.deploying || helpful.includes(model.action)) return null
+    if (model.first?.includes?.(u.p)) return null
+    return model.aims?.[u.id] ?? null
+  }
+  // Points down at a foe in range, with the chance to hit above it. Larger on small screens.
+  function aimArrow(u, x, bottom, chance) {
+    const k = scale < 0.6 ? 1.3 : 1,
+      chosen = model.pending === u.p,
+      ink = chance >= 85 ? '#8dff9a' : chance >= 60 ? '#ffe066' : '#ff9270',
+      tip = bottom - (reducedMotion.matches ? 2 : 2 + 2.5 * (1 + Math.sin(now / 210)))
+    const at = (list) => list.map(([a, b]) => [x + a * k, tip + b * k])
+    poly(at([[0, 0], [-11, -11], [-5, -11], [-5, -19], [5, -19], [5, -11], [11, -11]]), chosen ? '#fff3ad' : '#ff4a3d', '#1a0610', 2.4)
+    poly(at([[-3, -17], [3, -17], [3, -10], [-3, -10]]), '#ffffff66')
+    label(chance + '%', x, bottom - 7 - 20 * k, ink, 17 * k)
+  }
   // A see-through figure for someone who is not on the board: a fallen ally or a coming foe.
   function spectre(u, x, y, filter, alpha, scale = 1) {
     c.save()
@@ -3982,6 +3999,9 @@ const View = (() => {
       poly(gem(2.6), active ? '#ffd76b' : color)
       // Icons grow on small screens, where a stage unit covers fewer pixels.
       const row = Status.paint(c, Status.list(u, model.s, covered), x, by - 4, scale < 0.6 ? 27 : 22)
+      const chance = aimed(u)
+      // The forecast damage sits just above the bars, so the arrow moves up to clear it.
+      if (chance != null) aimArrow(u, x, by - Math.max(6 + row, model.forecast?.[u.p] ? 34 : 0), chance)
       if (active) {
         const yy = by - 10 - row + Math.sin(now * 0.004) * 4
         poly([[x - 11, yy - 9], [x, yy - 5], [x + 11, yy - 9], [x, yy + 3]], '#ffda61', '#714517', 2)

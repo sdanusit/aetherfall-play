@@ -289,7 +289,8 @@ function skillInfo(a) {
     '</b><div class="badges">' +
     stats +
     '</div></div></div>' +
-    Locale.skillTip(a) +
+    Locale.skillTip(a, v) +
+    Locale.recipeHtml(a, v) +
     (warning ? '<div class="warning">' + warning + '</div>' : '')
   )
 }
@@ -439,6 +440,10 @@ function lessons() {
     '<span>' + steps.map((v) => (s.feats[v[0]] ? '✓' : v === now ? '●' : '○')).join(' ') + '</span>' +
     '<button>' + L('Hide', 'ซ่อน') + '</button></div>' +
     (now ? '<p>' + now[1] + '<br><small>' + now[2] + '</small></p>' : '')
+  // Always below the mission and its stars, however many lines they take.
+  const frame = $('stage').getBoundingClientRect(), under = $('mission').getBoundingClientRect().bottom - frame.top
+  const top = Math.ceil((under * $('stage').offsetWidth) / frame.width) + 8
+  if (top > 8) box.style.top = Math.max(150, top) + 'px'
   box.querySelector('button').onclick = () => {
     s.noLessons = true
     save()
@@ -454,6 +459,17 @@ function objectiveText(s) {
   if (next) text += '  ·  ' + L('Enemies arrive next turn', 'ศัตรูเสริมเทิร์นหน้า')
   else if (s.waves?.length) text += '  ·  ' + L('Wave: turn ','กำลังเสริม: เทิร์น ') + s.waves[0].turn
   return text
+}
+// The three stars of a stage, under its goal: what each asks for, and how it stands right now.
+function goals(s) {
+  if (training || s.tower) return ''
+  const { kind, n } = G.maps[s.level].quest, safe = G.unbroken(s), met = G.questMet(s)
+  const won = s.result === 'won'
+  const count = kind === 'turns' ? '' : ' (' + Math.min(n, s.feats?.[kind] || 0) + '/' + n + ')'
+  const row = (lit, lost, text) => '<span class="' + (lit ? 'lit' : lost ? 'lost' : '') + '"><i>' + (lit ? '★' : lost ? '✕' : '☆') + '</i>' + text + '</span>'
+  return row(won, false, L('Win the stage', 'ชนะด่าน')) +
+    row(won && safe, !safe, L('No hero falls', 'ไม่มีฮีโร่ล้ม')) +
+    row(kind === 'turns' ? won && met : met, kind === 'turns' && !met, questText(s.level) + count)
 }
 function questText(level) {
   const { kind, n } = G.maps[level].quest
@@ -570,6 +586,10 @@ function refresh() {
   m.legal = m.busy || s.result || a < 0 ? [] : G.targets(s, u, a, m.first)
   m.reach = m.busy || s.result ? [] : G.coverage(s, u, a, m.first)
   if (G.multi(a)) m.legal = m.legal.filter((p) => !m.first?.includes(p))
+  // While walking, a tap on a foe uses the first skill from the drafted tile, so the arrows show that shot.
+  const shooter = projection.units[m.id]
+  m.aims = m.busy || s.result || s.deploying || m.overview || !shooter?.hp ? {}
+    : a > 0 ? G.aims(s, u, a, m.first) : G.aims(projection, shooter, shooter.actions[0])
   $('party').disabled = m.busy
   $('chapter').textContent = s.tower
     ? L('Endless Tower · Floor ', 'หอคอยไร้ยอด · ชั้น ') + s.tower.floor + L(' · Best ', ' · สถิติ ') + Heroes.towerBest()
@@ -579,6 +599,7 @@ function refresh() {
   $('place').textContent = tr(map().name)
   $('objective').textContent = objectiveText(s)
   $('objective').classList.toggle('tight', !!s.waves?.length || !!s.spawn?.length)
+  $('goals').innerHTML = goals(s)
   $('turn').textContent = L('Turn ', 'เทิร์น ') + s.turn
   if (training) {
     $('chapter').textContent = L('Practice · ∞ MP', 'สนามทดลอง · ∞ มานา')
@@ -1153,7 +1174,7 @@ function display(p) {
       m.preview = [...(m.first || []), p]
       if (a === 47) m.preview = [...new Set(m.preview.flatMap((q) => G.area(q)))]
       if ((m.first?.length || 0) < 2)
-        return panel(p, Tactics.title(s, a, p) + '<small>' + Locale.skillTip(a) + '</small>')
+        return panel(p, Tactics.title(s, a, p) + '<small>' + Locale.skillTip(a, m.plan.units[m.id]) + '</small>')
     }
     if (a === 6 && m.first !== null && G.mark(s, m.first)) m.preview = G.area(p)
     if (a !== 6 || m.first !== null) {
@@ -1666,7 +1687,8 @@ function loadProgress(n) {
 function newBattle(level, perks, hard, party = m.s.party) {
   // On the first floor the party may still change. Later floors go on with the heroes who climbed here.
   if (m.s.tower) return enterFloor({ ...m.s.tower }, perks, party)
-  return withArt(V.needs(level, party), () => openBattle(level, perks, hard, party))
+  // Blessings belong to the tower. A campaign save from before 1.18 drops its own at the next battle.
+  return withArt(V.needs(level, party), () => openBattle(level, [], hard, party))
 }
 function enterFloor(tower, perks, party = m.s.party) {
   const next = G.climb(tower, perks, party)
@@ -1732,6 +1754,20 @@ function guide() {
       L(
         'Drag a hero on the field, or pick a portrait or press Tab. Click a numbered tile or press 1–6 to move or swap. Reset restores the default positions. Start battle locks the formation.',
         'ลากตัวละครบนสนาม หรือเลือกรูปฮีโร่หรือกด Tab แล้วคลิกช่องหรือกด 1–6 เพื่อวางหรือสลับที่ กดคืนค่าเดิมเพื่อจัดตามตำแหน่งแรก กดเริ่มต่อสู้เพื่อล็อกตำแหน่ง',
+      ),
+    ],
+    [
+      L('Foes in range', 'ศัตรูที่โจมตีถึง'),
+      L(
+        'A red arrow marks every foe the chosen skill can hit, with your chance to hit. While you choose where to walk, it shows your first skill from the tile you picked.',
+        'ลูกศรแดงชี้ศัตรูทุกตัวที่สกิลที่เลือกโจมตีถึง พร้อมโอกาสโดน ตอนเลือกช่องเดิน ลูกศรจะคิดจากสกิลแรกและช่องที่เลือกไว้',
+      ),
+    ],
+    [
+      L('Skill formulas', 'สูตรของสกิล'),
+      L(
+        'A skill deals a fixed amount plus your Attack or Magic attack times its multiplier. Then the target’s defense is taken off. Raise Strength for Attack and Intellect for Magic attack. Hold a skill to see its formula.',
+        'สกิลแรงเท่ากับค่าคงที่บวกโจมตีกายภาพหรือโจมตีเวทคูณตัวคูณของท่านั้น แล้วหักป้องกันของเป้าหมาย อัปพลังเพื่อเพิ่มโจมตีกายภาพ อัปปัญญาเพื่อเพิ่มโจมตีเวท กดค้างที่สกิลเพื่อดูสูตร',
       ),
     ],
     [
@@ -1876,9 +1912,9 @@ function journal() {
       tr(map().story) +
       '</p><div class="cap">' +
       tr(map().goal) +
-      '</div><p>' +
-      m.s.perks.map((i) => tr(G.perks[i][0])).join(' • ') +
-      '</p><div class="journal">' +
+      '</div>' +
+      (m.s.perks.length ? '<p>' + m.s.perks.map((i) => tr(G.perks[i][0])).join(' • ') + '</p>' : '') +
+      '<div class="journal">' +
       (m.s.log.slice(1).map(Locale.event).join('<br>') || L('The battle begins.', 'เริ่มการต่อสู้')) +
       '</div>',
     [[L('Resume', 'เล่นต่อ'), closeDialog]],
@@ -1946,7 +1982,7 @@ function roster(reopen = false) {
           tr(G.skills[a].name) +
           ' · ' +
           (G.skills[a].ultimate ? '✦ 100</b>' : G.skills[a].cost + L(' MP</b>', ' มานา</b>')) +
-          Locale.skillTip(a) +
+          Locale.skillTip(a, Heroes.caster(k)) +
           '</div>',
       )
       .join('')
@@ -2181,12 +2217,14 @@ function battleReport(s) {
     '</tbody></table>' +
     (report.wild ? '<div class="wild">' + L('Fire, traps and seals dealt another ', 'ไฟ กับดัก และตราเวทในสนามทำดาเมจใส่ศัตรูอีก ') + report.wild + L(' damage', '') + '</div>' : '')
 }
-const newGear = (reward) => reward?.gear && !reward.gear.repeat
-function rewardBox({ team, who, bench, stones, gear }) {
-  const line = []
-  if (gear && !gear.repeat)
-    line.push('<span class="prize found"><img src="art/unit' + gear.k + '.webp" alt=""><span><small>' + L('New gear for ', 'ของใหม่ของ') + tr(G.cast[gear.k][0]) + '</small><b>' +
-      Heroes.itemName(gear.k, gear.slot, gear.i) + '</b><small>' + Heroes.itemText(gear.k, gear.slot, gear.i) + '</small></span></span>')
+// Rewards stored before 1.19 hold one piece or none.
+const found = (reward) => [reward?.gear || []].flat()
+const newGear = (reward) => found(reward).find((v) => !v.repeat)
+function rewardBox(reward) {
+  const { team, who, bench, stones } = reward
+  const line = found(reward).filter((v) => !v.repeat).map(({ k, slot, i }) =>
+    '<span class="prize found">' + Heroes.itemArt(k, slot, i) + '<img src="art/unit' + k + '.webp" alt=""><span><small>' + L('New gear for ', 'ของใหม่ของ') + tr(G.cast[k][0]) + '</small><b>' +
+      Heroes.itemName(k, slot, i) + '</b><small>' + Heroes.itemText(k, slot, i) + '</small></span></span>')
   if (team && (bench || who?.length))
     line.push('<span class="prize"><img src="art/point.webp" alt=""><b>+' + team + '</b>' + (bench
       ? L('points for heroes who fought · +' + bench + ' for the rest', 'แต้มให้ตัวที่ลงสนาม · ตัวอื่น +' + bench)
@@ -2196,7 +2234,7 @@ function rewardBox({ team, who, bench, stones, gear }) {
   for (const v of Array.isArray(stones) ? stones : []) pile.set(v.kind + v.grade, { ...v, n: (pile.get(v.kind + v.grade)?.n || 0) + 1 })
   for (const v of [...pile.values()].sort((a, b) => b.grade - a.grade || (a.kind < b.kind ? 1 : -1)))
     line.push('<span class="prize">' + Heroes.gem(v.kind, v.grade) + '<b>+' + v.n + '</b>' + Heroes.gemName(v.kind, v.grade) + '</span>')
-  if (gear?.repeat)
+  for (const gear of found(reward).filter((v) => v.repeat))
     line.push('<small class="repeat">' + L('A second ', 'ได้ ') + Heroes.itemName(gear.k, gear.slot, gear.i) + L(' was broken into 2 of these stones', ' ซ้ำ จึงแยกเป็นหิน 2 ก้อนรวมไว้ให้แล้ว') + '</small>')
   return '<div class="prizes"><strong>' + L('Rewards', 'รางวัล') + '</strong>' +
     (line.length ? line.join('') : '<span class="prize">' + L('This battle has already paid its rewards', 'รับรางวัลของการต่อสู้นี้ไปแล้ว') + '</span>') + '</div>'
@@ -2327,28 +2365,18 @@ async function finish(silent = false) {
           ],
           [L('Replay the campaign', 'เล่นแคมเปญอีกครั้ง'), () => newBattle(0, [], false)],
         ]
-      : G.offers(s).map((k) => [k, ...G.perks[k]]).flatMap(([k, name, desc, i]) => [
-                [
-                  '<i class="icon" style="' +
-                    icons(i) +
-                    '"></i><div>' +
-                    tr(name) +
-                    '<span>' +
-                    tr(desc) +
-                    '</span></div>',
-                  () => newBattle(s.level + 1, [...s.perks, k], s.hard),
-                  'perk',
-                ],
-              ])
-  if (won && !final && !choices.length)
-    choices.push([L('Next chapter','ไปด่านถัดไป'), () => newBattle(s.level+1, [...s.perks], s.hard), 'primary'])
-  if (reward && (reward.team || reward.stones?.length))
+      : [[L('Next stage', 'ไปด่านถัดไป'), () => newBattle(s.level + 1, [], s.hard), 'primary']]
+  if (reward && (reward.team || reward.stones?.length)) {
+    const unspent = Heroes.spare(s.party)
+    // One gold button at a time: with points left to spend, the next stage waits its turn.
+    if (unspent) choices[0].length = 2
     choices.unshift([
       L('Upgrade heroes', 'อัปสเตตัสฮีโร่') + '<span>' + L('Come back here to continue', 'เสร็จแล้วกลับมาเล่นต่อที่หน้านี้ได้') + '</span>',
-      () => (location.href = 'index.html?from=' + slot + (newGear(reward) ? '#hero-' + reward.gear.k : '&tab=growth#hero-' + s.party[0])),
+      () => (location.href = 'index.html?from=' + slot + (newGear(reward) ? '#hero-' + newGear(reward).k : '&tab=growth#hero-' + s.party[0])),
       // Skipping upgrades is what makes the first boss a wall, so the button stands out until they are spent.
-      ...(Heroes.spare(s.party) ? ['primary'] : []),
+      ...(unspent ? ['primary'] : []),
     ])
+  }
   choices.push([L('Story Map','แผนที่เนื้อเรื่อง'), () => location.href='index.html#campaign'])
   choices.push([L('Home', 'หน้าหลัก'), goHome])
   dialog(
@@ -2377,11 +2405,7 @@ async function finish(silent = false) {
         ? ''
         : won
           ? '<br><br>' +
-            tr(G.maps[s.level + 1].story) +
-            (s.perks.length === G.perks.length ? '' : L(
-              '<br><br><b>Choose a blessing for the rest of your journey.</b>',
-              '<br><br><b>เลือกพรหนึ่งอย่างไว้ใช้ตลอดการเดินทางที่เหลือ</b>',
-            ))
+            tr(G.maps[s.level + 1].story)
           : L(
               '<br><br>Try redirecting a seal, taking high ground or holding a life rune.',
               '<br><br>ลองย้ายตราเวท ยึดที่สูง หรือยึดรูนชีวิต',
@@ -2454,7 +2478,7 @@ let swordId = training
 if (!Number.isInteger(swordId) || !swords[swordId]) swordId = 0
 function equipSeren() {
   const seren = m.s.units.find((u) => u.k === 0)
-  SerenSword.equip(training ? swordId : (seren?.blade ?? 0), seren?.gear?.outfit ?? 0)
+  SerenSword.equip(training ? swordId : (seren?.blade ?? 0), seren?.gear?.wear?.body ?? seren?.gear?.outfit ?? 0)
 }
 equipSeren()
 function swordButton() {

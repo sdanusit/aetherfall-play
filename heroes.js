@@ -39,18 +39,54 @@ const Heroes = (() => {
     ['Agility', 'ว่องไว', 10, { evade: 2, aim: 1 }],
     ['Finesse', 'ชำนาญ', 11, { aim: 2, crit: 1, mult: 3 }],
   ]
-  const armor = [
-    ['Field garb', 'ชุดเดินทาง', {}, 'Standard', 'พื้นฐาน'],
-    ['Sunplate', 'เกราะสุริยัน', { armor: 4, maxMp: -10 }, 'Armor +4 · MP −10', 'เกราะ +4 · มานา −10'],
-    [
-      'Moonweave',
-      'เสื้อคลุมจันทรา',
-      { maxMp: 25, regen: 3, max: -10 },
-      'MP +25 · Regen +3 · HP −10',
-      'มานา +25 · ฟื้น +3 · ชีวิต −10',
+  // Armor comes as four pieces of one set, and the pieces of different sets mix freely.
+  // [English, Thai, stats] by slot, then by set: starting clothes, Sunplate, Moonweave, Wildwood.
+  const armor = {
+    body: [
+      ['Traveler’s shirt', 'เสื้อเดินทาง', {}],
+      ['Sunplate cuirass', 'เสื้อเกราะสุริยัน', { armor: 2, maxMp: -5 }],
+      ['Moonweave robe', 'เสื้อคลุมจันทรา', { maxMp: 10, regen: 1, max: -5 }],
+      ['Wildwood mail', 'เสื้อเกราะพฤกษา', { max: 8, armor: 1 }],
     ],
-    ['Wildwood mail', 'เกราะพฤกษา', { max: 20, armor: 1 }, 'HP +20 · Armor +1', 'ชีวิต +20 · เกราะ +1'],
-  ]
+    legs: [
+      ['Traveler’s trousers', 'กางเกงเดินทาง', {}],
+      ['Sunplate greaves', 'กางเกงเกราะสุริยัน', { armor: 1 }],
+      ['Moonweave trousers', 'กางเกงจันทรา', { maxMp: 8, regen: 1 }],
+      ['Wildwood trousers', 'กางเกงพฤกษา', { max: 6 }],
+    ],
+    hands: [
+      ['Traveler’s gloves', 'ถุงมือเดินทาง', {}],
+      ['Sunplate gauntlets', 'ถุงมือสุริยัน', { armor: 1, maxMp: -5 }],
+      ['Moonweave gloves', 'ถุงมือจันทรา', { regen: 1, aim: 3 }],
+      ['Wildwood gloves', 'ถุงมือพฤกษา', { max: 3, crit: 2 }],
+    ],
+    feet: [
+      ['Traveler’s boots', 'รองเท้าเดินทาง', {}],
+      ['Sunplate boots', 'รองเท้าสุริยัน', { max: 6 }],
+      ['Moonweave boots', 'รองเท้าจันทรา', { maxMp: 7, max: -5, evade: 2 }],
+      ['Wildwood boots', 'รองเท้าพฤกษา', { max: 3, evade: 2 }],
+    ],
+    neck: [
+      ['No necklace', 'ไม่ใส่สร้อยคอ', {}],
+      ['Leaf pendant', 'จี้ใบไม้', { max: 8 }],
+      ['Moontear necklace', 'สร้อยน้ำตาจันทร์', { maxMp: 10, regen: 1 }],
+      ['Sun amulet', 'สร้อยสุริยัน', { atk: 3, matk: 3 }],
+    ],
+    ring: [
+      ['No ring', 'ไม่ใส่แหวน', {}],
+      ['Falcon ring', 'แหวนเหยี่ยว', { aim: 5 }],
+      ['Mist ring', 'แหวนหมอก', { evade: 4 }],
+      ['Blood ruby ring', 'แหวนทับทิมเลือด', { crit: 4, mult: 10 }],
+    ],
+  }
+  const { slots, pieces } = Loot
+  const forged = ['weapon', ...pieces]
+  const slotNames = {
+    weapon: ['Weapon', 'อาวุธ'], body: ['Shirt', 'เสื้อ'], legs: ['Trousers', 'กางเกง'], hands: ['Gloves', 'ถุงมือ'],
+    feet: ['Shoes', 'รองเท้า'], neck: ['Necklace', 'สร้อยคอ'], ring: ['Ring', 'แหวน'],
+  }
+  const goods = (k, slot) => (slot === 'weapon' ? weapons(k) : armor[slot])
+  const slotName = (slot) => L(...slotNames[slot])
   function weapons(k) {
     const type = types[G.heroes.indexOf(k)]
     const starter = [...type, {}, 'Standard', 'พื้นฐาน']
@@ -114,9 +150,17 @@ const Heroes = (() => {
   // The bag holds what was found: stones by kind and grade, gear by hero, and how unlucky each stage has been.
   const bagKey = key + '.bag'
   const four = (v) => Array.isArray(v) && v.length === 4 && v.every((n) => Number.isInteger(n) && n >= 0)
+  // Before 1.19 armor was one whole outfit. Owning it now means owning its four pieces.
+  function inPieces(own) {
+    for (const mine of Object.values(own)) {
+      for (const slot of pieces) mine[slot] ||= [...(mine.outfit || [])]
+      delete mine.outfit
+    }
+    return own
+  }
   function bag() {
     const b = read(bagKey)
-    if (b && four(b.weapon) && four(b.outfit)) return { ...b, own: b.own || {}, dry: b.dry || {}, runs: b.runs || [] }
+    if (b && four(b.weapon) && four(b.outfit)) return { ...b, own: inPieces(b.own || {}), runs: b.runs || [] }
     return unpack()
   }
   // Saves from before 1.15 had one kind of stone, counted from achievements. What was left becomes star shards,
@@ -124,7 +168,7 @@ const Heroes = (() => {
   function unpack() {
     const old = data(), veteran = clears() > 0 || Object.keys(old).length > 0
     const worth = (n) => n + Math.max(0, n - 5) + Math.max(0, n - 10)
-    const b = { weapon: [2, 0, 0, 0], outfit: [2, 0, 0, 0], own: {}, dry: {}, runs: [] }
+    const b = { weapon: [2, 0, 0, 0], outfit: [2, 0, 0, 0], own: {}, runs: [] }
     if (veteran) {
       const again = G.maps.reduce((n, _, i) => n + Math.max(0, Math.min(3, Number(read(key + '.again.' + i)) || 0)), 0)
       const earned = 6 + Math.min(30, towerBest()) + 3 * clears() + starTotal() + again + (Number(read(key + '.pool')) || 0)
@@ -136,7 +180,7 @@ const Heroes = (() => {
         used += forge.reduce((n, level) => n + worth(level), 0)
         b.own[k] = {
           weapon: weapons(k).map((_, i) => i).filter((i) => i && (v.weapon === i || forge[i] > 0)),
-          outfit: armor.map((_, i) => i).filter((i) => i && v.outfit === i),
+          outfit: [1, 2, 3].filter((i) => v.outfit === i),
         }
         if (Array.isArray(v.ranks) && v.ranks.some((n) => n > 0)) Object.assign(v, { ranks: attrs.map(() => 0), returned: true })
       }
@@ -145,6 +189,7 @@ const Heroes = (() => {
       b.outfit = [Math.floor(left / 2), 0, 0, 0]
       store(key, old)
     }
+    inPieces(b.own)
     store(bagKey, b)
     return b
   }
@@ -154,20 +199,16 @@ const Heroes = (() => {
   // loaded from a manual save and won again.
   function reward(s, mask) {
     const b = bag(), { level, party, hard } = s
-    if (s.run && b.runs.includes(s.run)) return { team: 0, bench: 0, stones: [], gear: null }
+    if (s.run && b.runs.includes(s.run)) return { team: 0, bench: 0, stones: [], gear: [] }
     const first = read(key + '.clear.' + level) !== true
     const veterans = first ? [] : wonBy(level)
     const fresh = party.filter((k) => !veterans.includes(k))
     const loot = Loot.roll({
-      level, hard: !!hard, first, party, stars: addStars(level, mask), misses: b.dry[level] || 0,
+      level, hard: !!hard, first, party, stars: addStars(level, mask),
       owned: ([k, slot, i]) => owns(k, slot, i, b),
     })
     carry(b, loot.stones)
-    if (loot.gear && !loot.gear.repeat) {
-      const mine = (b.own[loot.gear.k] ||= { weapon: [], outfit: [] })
-      mine[loot.gear.slot].push(loot.gear.i)
-    }
-    b.dry[level] = loot.misses
+    for (const v of loot.gear) if (!v.repeat) ((b.own[v.k] ||= {})[v.slot] ||= []).push(v.i)
     if (s.run) b.runs = [...b.runs, s.run].slice(-40)
     store(bagKey, b)
     store(wonKey(level), [...new Set([...veterans, ...party])])
@@ -193,8 +234,23 @@ const Heroes = (() => {
     return list.some((k) => {
       const b = get(k), free = budget(k) - total(b)
       return b.ranks.some((n) => n < cap && Loot.rankCost(n) <= free) ||
-        affordable('weapon', b.forge[b.weapon]) || affordable('outfit', b.plate[b.outfit])
+        forged.some((slot) => affordable(Loot.stoneOf(slot), levelOf(b, slot)))
     })
+  }
+  // Which item sits in a slot, and how far it is enhanced.
+  const worn = (b, slot) => (slot === 'weapon' ? b.weapon : b.wear[slot])
+  const levels = (b, slot) => (slot === 'weapon' ? b.forge : b.plate[slot])
+  const levelOf = (b, slot) => levels(b, slot)?.[worn(b, slot)] || 0
+  const bare = () => ({ wear: Object.fromEntries(slots.slice(1).map((id) => [id, 0])), plate: Object.fromEntries(pieces.map((id) => [id, [0, 0, 0, 0]])) })
+  // An outfit worn before 1.19 becomes its four pieces. The shirt keeps its level and the rest get half of it.
+  function split(b) {
+    const { wear, plate } = bare(), old = four(b.plate) ? b.plate : [0, 0, 0, 0]
+    for (const slot of pieces) {
+      wear[slot] = [1, 2, 3].includes(b.outfit) ? b.outfit : 0
+      plate[slot] = old.map((n) => Math.min(Loot.MAX, slot === 'body' ? n : Math.ceil(n / 2)))
+    }
+    delete b.outfit
+    return Object.assign(b, { wear, plate })
   }
   const total = (b) => b.ranks.reduce((a, n) => a + Loot.rankTotal(n), 0)
   function get(k) {
@@ -207,35 +263,41 @@ const Heroes = (() => {
     const empty = weapons(k).map(() => 0)
     if (b && typeof b === 'object' && (!Array.isArray(b.forge) || b.forge.length !== empty.length ||
         !b.forge.every(n => Number.isInteger(n) && n >= 0 && n <= 15))) b.forge = empty
-    if (b && typeof b === 'object' && !(four(b.plate) && b.plate.every((n) => n <= Loot.MAX))) b.plate = armor.map(() => 0)
+    if (b && typeof b === 'object') {
+      if (!b.wear || typeof b.wear !== 'object') split(b)
+      const clean = bare()
+      for (const slot of slots.slice(1)) if (armor[slot][b.wear[slot]] && owns(k, slot, b.wear[slot], stock)) clean.wear[slot] = b.wear[slot]
+      for (const slot of pieces) if (four(b.plate?.[slot]) && b.plate[slot].every((n) => n <= Loot.MAX)) clean.plate[slot] = b.plate[slot]
+      Object.assign(b, clean)
+    }
     if (
       b &&
       weapons(k)[b.weapon] &&
-      armor[b.outfit] &&
       Array.isArray(b.ranks) &&
       b.ranks.length === attrs.length &&
       b.ranks.every((n) => Number.isInteger(n) && n >= 0 && n <= cap) &&
       total(b) <= budget(k)
     ) {
       if (!owns(k, 'weapon', b.weapon, stock)) b.weapon = 0
-      if (!owns(k, 'outfit', b.outfit, stock)) b.outfit = 0
       return b
     }
-    return { weapon: 0, outfit: 0, forge: empty, plate: armor.map(() => 0), ranks: attrs.map(() => 0) }
+    return { weapon: 0, forge: empty, ...bare(), ranks: attrs.map(() => 0) }
   }
   function values(k, b) {
     const [maxMp, regen] = G.mana[G.heroes.indexOf(k)]
     const v = { max: G.cast[k][2], maxMp, regen, power: 0, armor: 0 }
-    for (const item of [weapons(k)[b.weapon], armor[b.outfit]])
-      for (const [id, n] of Object.entries(item[2])) v[id] = (v[id] || 0) + n
+    for (const slot of slots)
+      for (const [id, n] of Object.entries(goods(k, slot)[worn(b, slot)][2])) v[id] = (v[id] || 0) + n
     attrs.forEach(([, , , gives], i) => {
       for (const [id, n] of Object.entries(gives)) if (b.ranks[i]) v[id] = (v[id] || 0) + n * b.ranks[i]
     })
     v.enhance = b.forge[b.weapon]
     v.power += v.enhance
-    // Each armor level adds health, and every third one armor.
-    v.max += 3 * b.plate[b.outfit]
-    v.armor += Math.floor(b.plate[b.outfit] / 3)
+    // Each level of a piece adds health, and every fifth one armor.
+    for (const slot of pieces) {
+      v.max += levelOf(b, slot)
+      v.armor += Math.floor(levelOf(b, slot) / 5)
+    }
     return v
   }
   function apply(s) {
@@ -268,26 +330,48 @@ const Heroes = (() => {
   // Cells of art/stones.webp: four grades across, weapon stones above armor stones.
   const gem = (kind, grade) => `<i class="gem" role="img" aria-label="${gemName(kind, grade)}" style="--x:${(grade * 100) / 3}%;--y:${kind === 'weapon' ? 0 : 100}%"></i>`
   const gemName = (kind, grade) => L(...Loot.grades[grade]) + (kind === 'weapon' ? L(' · weapon', ' · อาวุธ') : L(' · armor', ' · เกราะ'))
-  const itemName = (k, slot, i) => L(...(slot === 'weapon' ? weapons(k) : armor)[i])
-  const itemText = (k, slot, i) => L(...(slot === 'weapon' ? weapons(k) : armor)[i].slice(3))
-  const stageName = (level) => L('Ch. ', 'บท ') + (Math.floor(level / G.CHAPTER) + 1) + L(' · Stage ', ' ด่าน ') + ((level % G.CHAPTER) + 1)
-  // What a stage can drop, for its page on the map.
+  // Rewards kept from before 1.19 may still name a whole outfit; it is shown as its shirt.
+  const good = (k, slot, i) => goods(k, slot === 'outfit' ? 'body' : slot)[i]
+  const itemName = (k, slot, i) => L(...good(k, slot, i))
+  const statName = (id) => { const row = stats.find((x) => x[0] === id); return L(row[1], row[2]) }
+  const percent = (id) => (['aim', 'evade', 'crit', 'mult'].includes(id) ? '%' : '')
+  // Weapons carry their own words; the rest is spelled out from its numbers.
+  const itemText = (k, slot, i) => {
+    const [, , gives, en, th] = good(k, slot, i)
+    if (en) return L(en, th)
+    const list = gives.atk && gives.atk === gives.matk ? { 'atk+matk': gives.atk } : gives
+    return Object.entries(list).map(([id, n]) => (id === 'atk+matk' ? L('Both attacks', 'โจมตีทั้งสองแบบ') : statName(id)) + (n > 0 ? ' +' : ' −') + Math.abs(n) + percent(id)).join(' · ') || L('Standard', 'พื้นฐาน')
+  }
+  // Cells of art/gear-arms.webp: ten heroes across, four versions down, then Seren's swords on the last row.
+  // Cells of art/gear-wear.webp: shirt, trousers, gloves, shoes, necklace, ring across, and the sets down.
+  const itemArt = (k, slot, i) => {
+    if (slot === 'outfit') slot = 'body'
+    const arms = slot === 'weapon'
+    const x = arms ? (k === 0 ? i : G.heroes.indexOf(k) - 1) : slots.indexOf(slot) - 1
+    const y = arms && k === 0 ? 4 : i
+    return `<i class="item ${arms ? 'arms' : 'wear'}" style="--x:${(x * 100) / (arms ? 9 : 5)}%;--y:${(y * 100) / (arms ? 4 : 3)}%"></i>`
+  }
+  // What a stage can drop, for its page on the map. Only the kinds of piece are told; what is still
+  // to be found stays a surprise, and what was found here is shown as itself.
   function drops(level) {
-    const b = bag(), mix = Loot.mix(level), pct = (n) => Math.round(n * 100) + '%', dry = b.dry[level] || 0
+    const b = bag(), mix = Loot.mix(level), pct = (n) => Math.round(n * 100) + '%'
     const first = read(key + '.clear.' + level) !== true
-    const list = Loot.items(level).map((v) => ({ v, mine: owns(...v, b) }))
-    const chance = Loot.gearChance(level, first, dry)
-    const sure = Loot.PATIENCE + 1 - dry
-    return `<section class="drops"><h3>${L('Drops here', 'ของที่ดรอป')}<small>${L('Gear on a win ', 'โอกาสได้อุปกรณ์ ')}<b>${pct(chance)}</b>${chance < 1 ? L(' · certain within ' + sure + (sure === 1 ? ' win' : ' wins'), ' · ได้แน่ภายใน ' + sure + ' ครั้ง') : ''}</small></h3>
-      <div class="dropGear">${list.map(({ v: [k, slot, i], mine }) => `<span class="${mine ? 'mine' : ''}" title="${itemText(k, slot, i)}"><img src="art/unit${k}.webp" alt=""><em>${itemName(k, slot, i)}<small>${tr(G.cast[k][0])}${mine ? L(' · ✓ owned', ' · ✓ มีแล้ว') : ''}</small></em></span>`).join('')}</div>
+    const list = Loot.items(level), found = list.filter((v) => owns(...v, b))
+    const kinds = slots.filter((slot) => list.some((v) => v[1] === slot))
+    const n = Loot.gearCount(level, first)
+    return `<section class="drops"><h3>${L('Drops here', 'ของที่ดรอป')}<small>${L('Every win gives ', 'ชนะทุกครั้งได้ ')}<b>${n}</b>${L(n === 1 ? ' piece of gear' : ' pieces of gear', ' ชิ้น')}${first ? L(' (first win)', ' (ครั้งแรก)') : ''}</small></h3>
+      <div class="dropKinds">${kinds.map((slot) => `<span>${outline(slot)}${slotName(slot)}</span>`).join('')}</div>
+      ${found.length ? `<div class="dropFound">${found.map(([k, slot, i]) => `<span title="${tr(G.cast[k][0])} · ${itemName(k, slot, i)}">${itemArt(k, slot, i)}<img src="art/unit${k}.webp" alt="${tr(G.cast[k][0])}"></span>`).join('')}</div>` : ''}
       <div class="dropStones">${mix.map((n, grade) => n ? `<span>${gem(Loot.lean(level) < 0.5 ? 'outfit' : 'weapon', grade)}${L(...Loot.grades[grade])} <b>${pct(n)}</b></span>` : '').join('')}<small>${L('for weapons ', 'หินอาวุธ ') + pct(Loot.lean(level)) + L(' · for armor ', ' · หินเกราะ ') + pct(1 - Loot.lean(level))}${Loot.isBoss(level) ? L(' · Eclipse mode: 1 Eclipse crystal for certain', ' · โหมดคราส: ได้ผลึกคราสแน่นอน 1 ก้อน') : ''}</small></div></section>`
   }
   let frame, tab = new URLSearchParams(location.search).get('tab') === 'growth' ? 'growth' : 'kit'
   // Cells of art/stat-icons.webp: the 13 stats in order, then sword, coat and laurel.
   const cell = (i) => `--x:${((i % 4) * 100) / 3}%;--y:${(Math.floor(i / 4) * 100) / 3}%`
   const icon = (i) => `<i class="ico" style="${cell(i)}"></i>`
+  // A kind of piece without telling which: the starting clothes, or the dark outline of a jewel.
+  const outline = (id) => (id === 'weapon' ? icon(13) : Loot.jewels.includes(id) ? '<span class="ghost">' + itemArt(0, id, 1) + '</span>' : itemArt(0, id, 0))
+  let slot = 'weapon'
   const auras = { 0: '#ffd36b', 1: '#a98bff', 2: '#ff7a62', 6: '#c07bff', 7: '#ffe39a', 8: '#ff6450', 9: '#7fd8ff', 10: '#ffab5c', 11: '#8ea8ff', 12: '#7fe08c', 14: '#ff8a3a' }
-  const weaponIcon = { 1: 6, 2: 9, 6: 5, 7: 6, 8: 12, 9: 6, 10: 12, 11: 6, 12: 6, 14: 6 }
   function statGrid(u,s) {
     const a = G.attributes(u,s)
     return '<div class="combatStats">' + [5,6,7,8,3,9,10,11,12].map(i => {
@@ -296,7 +380,7 @@ const Heroes = (() => {
     }).join('') + '</div>'
   }
   // Everything this hero can do, readable before any point is spent.
-  function skillBook(k) {
+  function skillBook(k, u) {
     const card = (style, name, tags, text, css) =>
       `<article class="${css}"><i class="art" style="${style}"></i><div><h4>${name}</h4><p class="tags">${tags.filter(Boolean).map((t) => '<span>' + t + '</span>').join('')}</p><p>${text}</p></div></article>`
     const cards = G.cast[k][4].map((id) => {
@@ -305,10 +389,10 @@ const Heroes = (() => {
         a.ultimate ? '✦ ' + L('Ultimate · needs a full gauge', 'ท่าไม้ตาย · ใช้เมื่อเกจเต็ม') : a.cost ? a.cost + L(' MP', ' มานา') : L('Free', 'ไม่เสียมานา'),
         a.range ? L('Range ', 'ระยะ ') + a.range : '',
         a.cooldown && !a.ultimate ? L('Cooldown ', 'คูลดาวน์ ') + a.cooldown + L(a.cooldown === 1 ? ' turn' : ' turns', ' เทิร์น') : '',
-      ], Locale.skillTip(id), a.ultimate ? 'tome ult' : 'tome')
+      ], Locale.skillTip(id, u) + '</p>' + Locale.recipeHtml(id, u) + '<p>', a.ultimate ? 'tome ult' : 'tome')
     })
     cards.push(card(passiveIcon(k), passiveText(k, 0), [L('Passive · always on', 'พาสซีฟ · ทำงานเอง')], passiveText(k, 2), 'tome passive'))
-    return `<div class="skillBook" ${tab === 'skills' ? '' : 'hidden'}><h3>${L('Skills', 'สกิล')}</h3><div class="skillCards">${cards.join('')}</div></div>`
+    return `<div class="skillBook" ${tab === 'skills' ? '' : 'hidden'}><h3>${L('Skills', 'สกิล')}</h3><p class="recipeNote">${L('Numbers grow with Attack and Magic attack. The target’s defense is taken off afterwards.', 'ตัวเลขเพิ่มตามโจมตีกายภาพและโจมตีเวทของฮีโร่ แล้วจึงหักป้องกันของเป้าหมาย')}</p><div class="skillCards">${cards.join('')}</div></div>`
   }
   function render(root, k, refresh) {
     const from = query.get('from') === 'tower' || G.maps[Number(query.get('from')) - 1] ? query.get('from') : ''
@@ -327,41 +411,36 @@ const Heroes = (() => {
     const combat = G.attributes({k,...v})
     // The attack attribute this hero's skills actually use; a few use both.
     const suits = (i) => (i === 0 ? !combat.spell : i === 1 && (combat.spell || [0, 2, 10].includes(k)))
-    const statName = (id) => { const row = stats.find((x) => x[0] === id); return L(row[1], row[2]) }
-    const percent = (id) => (['aim', 'evade', 'crit', 'mult'].includes(id) ? '%' : '')
-    const text = (item) => L(item[0], item[1])
-    const levels = { weapon: b.forge, outfit: b.plate }
-    const plus = (id, i) => (levels[id][i] ? ' +' + levels[id][i] : '')
-    // The forge for whichever weapon or armor is worn now.
+    const plus = (id, i) => (levels(b, id)?.[i] ? '<b class="plus">+' + levels(b, id)[i] + '</b>' : '')
+    // The forge for the piece worn in the chosen slot. Jewelry has none.
     const forgeBox = (id) => {
-      const n = levels[id][b[id]], grade = Loot.gradeOf(n), cost = Loot.cost(n), top = n === Loot.MAX
+      if (!forged.includes(id)) return `<p class="noForge">${L('Jewelry cannot be enhanced', 'เครื่องประดับตีบวกไม่ได้')}</p>`
+      const n = levelOf(b, id), grade = Loot.gradeOf(n), cost = Loot.cost(n), top = n === Loot.MAX, kind = Loot.stoneOf(id)
       const back = Loot.refund(n).reduce((a, x) => a + x, 0)
       const effect = id === 'weapon'
         ? L('Direct damage +1 per level', 'โจมตีตรง +1 ต่อขั้น')
-        : L('HP +3 per level · Armor +1 every 3 levels', 'ชีวิต +3 ต่อขั้น · เกราะ +1 ทุก 3 ขั้น')
+        : L('HP +1 per level · Armor +1 every 5 levels', 'ชีวิต +1 ต่อขั้น · เกราะ +1 ทุก 5 ขั้น')
       return `<div class="forge" style="--aura:${WeaponLight.tint(n) || '#a2afc3'}">
- <div><strong>+${n}${id === 'weapon' ? ' · ' + aura : ''}</strong><span class="purse">${top ? L('MAX', 'สูงสุด') : gem(id, grade) + `<span class="${stock[id][grade] < cost ? 'short' : ''}">${stock[id][grade]} / ${cost}</span>`}</span></div>
+ <div><strong>+${n}${id === 'weapon' ? ' · ' + aura : ''}</strong><span class="purse">${top ? L('MAX', 'สูงสุด') : gem(kind, grade) + `<span class="${stock[kind][grade] < cost ? 'short' : ''}">${stock[kind][grade]} / ${cost}</span>`}</span></div>
  <div class="forgeTrack">${Array.from({ length: Loot.MAX }, (_, i) => `<i class="${i < n ? 'lit' : ''}${Loot.tops.includes(i) ? ' step' : ''}" style="--lit:${WeaponLight.tint(i + 1) || '#b8c6da'}"></i>`).join('')}</div>
  <small>${effect} · ${L('Always succeeds', 'สำเร็จเสมอ')}</small>
  <div><button data-unforge="${id}" ${n ? '' : 'disabled'}>${L('Take apart', 'แยกคืนครึ่งหนึ่ง')}${back ? ' ' + back : ''}</button>
- <button data-forge="${id}" class="hot" ${top || stock[id][grade] < cost ? 'disabled' : ''}>${top ? L('MAX', 'สูงสุด') : L('Enhance', 'ตีบวก') + ' +' + (n + 1)}</button></div></div>`
+ <button data-forge="${id}" class="hot" ${top || stock[kind][grade] < cost ? 'disabled' : ''}>${top ? L('MAX', 'สูงสุด') : L('Enhance', 'ตีบวก') + ' +' + (n + 1)}</button></div></div>`
     }
     const satchel = `<div class="satchel"><h4>${L('Stones · shared by the whole party', 'กระเป๋าหิน · ใช้ร่วมกันทั้งทีม')}<small>${L('Tap three of a grade to fuse them into one of the next', 'แตะหินที่มีครบ 3 ก้อน เพื่อรวมเป็นเกรดถัดไป 1 ก้อน')}</small></h4>
  <div>${['weapon', 'outfit'].flatMap((kind) => Loot.grades.map((_, g) => {
    const n = stock[kind][g], fuse = g < 3 && n >= Loot.FUSE
    return `<button data-fuse="${kind}-${g}" class="${n ? '' : 'none'}" ${fuse ? '' : 'disabled'}>${gem(kind, g)}<b>${n}</b><small>${L(...Loot.grades[g])}</small>${fuse ? '<em>3 → 1</em>' : ''}</button>`
  })).join('')}</div></div>`
-    const gear = (id, label, list, art) =>
-      `<div class="gear" role="group" aria-label="${label}"><h4>${icon(art)}${label}</h4><div class="gearList">` +
-      list
-        .map(
-          (row, i) =>
-            owns(k, id, i, stock)
-              ? `<button data-gear="${id}" data-value="${i}" title="${L(row[3], row[4])}" aria-pressed="${b[id] === i}">${text(row)}${plus(id, i)}</button>`
-              : `<button class="locked" disabled title="${L(row[3], row[4])}">${text(row)}<small>${L('Found in ', 'ดรอปที่ ') + stageName(Loot.home(k, id, i))}</small></button>`,
-        )
-        .join('') +
-      `</div><small>${L(list[b[id]][3], list[b[id]][4])}</small></div>`
+    // The seven places on the body, each showing what is worn there.
+    const place = (id) => {
+      const i = worn(b, id), empty = !i && Loot.jewels.includes(id)
+      return `<button data-slot="${id}" class="${empty ? 'empty' : ''}" aria-pressed="${slot === id}" aria-label="${slotName(id)}: ${itemName(k, id, i)}">${empty ? outline(id) : itemArt(k, id, i)}${plus(id, i)}<small>${slotName(id)}</small></button>`
+    }
+    // Everything owned for the chosen slot. What has not been found is never mentioned.
+    const mine = goods(k, slot).map((_, i) => i).filter((i) => owns(k, slot, i, stock))
+    const satchelOf = `<div class="owned${mine.length > 4 ? ' many' : ''}" role="group" aria-label="${slotName(slot)}"><h4>${slotName(slot)}<small>${mine.length > 1 ? L('Tap a piece to wear it', 'แตะชิ้นที่อยากใส่') : L('Win battles to find more', 'ชนะด่านเพื่อหาเพิ่ม')}</small></h4>
+ <div>${mine.map((i) => `<button data-gear="${slot}" data-value="${i}" aria-pressed="${worn(b, slot) === i}">${!i && Loot.jewels.includes(slot) ? '<i class="item none">–</i>' : itemArt(k, slot, i)}<span><b>${itemName(k, slot, i)}</b>${plus(slot, i)}<small>${itemText(k, slot, i)}</small></span></button>`).join('')}</div>${mine.length > 4 ? `<small>${itemText(k, slot, worn(b, slot))}</small>` : ''}</div>`
     root.insertAdjacentHTML(
       'beforeend',
       `<section class="hall" style="--hero:${auras[k]};--soft:${auras[k]}55">
@@ -371,11 +450,9 @@ const Heroes = (() => {
  <div class="build">
  <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div>${statGrid({k,...v})}</div>
  <div class="panel"><div class="hallTabs">${[['kit', L('Equipment', 'อุปกรณ์')], ['growth', L('Attributes', 'ค่าสถานะ')], ['skills', L('Skills', 'สกิล')]].map(([id, label]) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}<button data-try>${L('Try this hero', 'ทดลองฮีโร่ตัวนี้')} ›</button></div>
- <div class="kit" ${tab === 'kit' ? '' : 'hidden'}><div>
- ${gear('weapon', L('Weapon', 'อาวุธ'), weapons(k), weaponIcon[k] ?? 13)}
- ${forgeBox('weapon')}
- </div><div>${gear('outfit', L('Armor', 'ชุดเกราะ'), armor, 14)}
- ${forgeBox('outfit')}</div>
+ <div class="kit" ${tab === 'kit' ? '' : 'hidden'}>
+ <div class="places">${slots.map(place).join('')}</div>
+ <div class="bench">${satchelOf}${forgeBox(slot)}</div>
  ${satchel}</div>
  <div class="growth" ${tab === 'growth' ? '' : 'hidden'}><h3>${L('Attributes', 'ค่าสถานะ')} <b class="purse"><img src="art/point.webp" alt="${L('Status points','แต้มสเตตัส')}">${free} / ${budget(k)}</b></h3>
  <p class="hallNote">${L('First clear of a stage: 1 point for everyone, and 1 more for each hero who fought. Win a cleared stage with a new hero to earn that hero’s point too.', 'ผ่านด่านครั้งแรก ทุกคนได้ 1 แต้ม คนที่ลงสนามได้เพิ่มอีก 1 · พาตัวอื่นกลับไปชนะด่านเดิม ตัวนั้นก็ได้แต้มของด่านนั้นด้วย')}</p>
@@ -383,7 +460,7 @@ const Heroes = (() => {
  <div class="vitals">${[0, 1, 4].map((i) => `<span>${icon(i)}${L(stats[i][1], stats[i][2])} <b>${v[stats[i][0]]}</b></span>`).join('')}</div>
  ${attrs.map(([en, th, art, gives], i) => `<div class="rank">${icon(art)}<span>${L(en, th)}${suits(i) ? ` <em>${L('Suits this hero', 'เหมาะกับตัวนี้')}</em>` : ''}<small>${Object.entries(gives).map(([id, n]) => statName(id) + ' +' + n + percent(id)).join(' · ')}</small></span><button data-minus="${i}" aria-label="− ${L(en, th)}" ${!b.ranks[i] ? 'disabled' : ''}>−</button><b class="pips" role="img" aria-label="${b.ranks[i]} / ${cap}"><strong>${b.ranks[i]}</strong>${Array.from({ length: cap }, (_, n) => `<i class="${n < b.ranks[i] ? 'lit' : ''}"></i>`).join('')}</b><button data-plus="${i}" aria-label="+ ${L(en, th)}" ${b.ranks[i] >= cap || Loot.rankCost(b.ranks[i]) > free ? 'disabled' : ''}>+<small>${b.ranks[i] < cap ? Loot.rankCost(b.ranks[i]) : ''}</small></button></div>`).join('')}
  <button id="refund" ${total(b) ? '' : 'disabled'}>${L('Refund points', 'คืนแต้มทั้งหมด')}</button>
- </div>${skillBook(k)}</div></div>
+ </div>${skillBook(k, { k, ...v })}</div></div>
 
  </section>`,
     )
@@ -403,9 +480,16 @@ const Heroes = (() => {
       if (!ok) alert(L('Could not save changes', 'บันทึกการเปลี่ยนแปลงไม่ได้'))
       refresh()
     }
+    for (const btn of root.querySelectorAll('[data-slot]'))
+      btn.onclick = () => {
+        slot = btn.dataset.slot
+        refresh()
+      }
     for (const btn of root.querySelectorAll('[data-gear]'))
       btn.onclick = () => {
-        b[btn.dataset.gear] = Number(btn.dataset.value)
+        const i = Number(btn.dataset.value)
+        if (slot === 'weapon') b.weapon = i
+        else b.wear[slot] = i
         commit()
       }
     for (const btn of root.querySelectorAll('.rank button'))
@@ -421,20 +505,20 @@ const Heroes = (() => {
     }
     for (const btn of root.querySelectorAll('[data-forge]'))
       btn.onclick = () => {
-        const id = btn.dataset.forge, n = levels[id][b[id]]
-        if (n >= Loot.MAX || stock[id][Loot.gradeOf(n)] < Loot.cost(n)) return
+        const id = btn.dataset.forge, n = levelOf(b, id), kind = Loot.stoneOf(id)
+        if (n >= Loot.MAX || stock[kind][Loot.gradeOf(n)] < Loot.cost(n)) return
         spend(() => {
-          stock[id][Loot.gradeOf(n)] -= Loot.cost(n)
-          levels[id][b[id]]++
+          stock[kind][Loot.gradeOf(n)] -= Loot.cost(n)
+          levels(b, id)[worn(b, id)]++
         })
       }
     for (const btn of root.querySelectorAll('[data-unforge]'))
       btn.onclick = () => {
-        const id = btn.dataset.unforge, n = levels[id][b[id]], back = Loot.refund(n)
+        const id = btn.dataset.unforge, n = levelOf(b, id), back = Loot.refund(n)
         if (!confirm(L('Take +' + n + ' back to +0? Only half of the stones return.', 'แยก +' + n + ' กลับเป็น +0 หรือไม่ ได้หินคืนแค่ครึ่งเดียว'))) return
         spend(() => {
-          back.forEach((x, g) => (stock[id][g] += x))
-          levels[id][b[id]] = 0
+          back.forEach((x, g) => (stock[Loot.stoneOf(id)][g] += x))
+          levels(b, id)[worn(b, id)] = 0
         })
       }
     for (const btn of root.querySelectorAll('[data-fuse]'))
@@ -452,7 +536,7 @@ const Heroes = (() => {
     const canvas = root.querySelector('.heroArt canvas'),
       c = canvas.getContext('2d'),
       img = new Image()
-    if (k === 0) SerenSword.equip(v.blade ?? 0, b.outfit)
+    if (k === 0) SerenSword.equip(v.blade ?? 0, b.wear.body)
     img.onload = async () => {
       if (k === 0) await SerenSword.ready
       let prior = -1
@@ -480,9 +564,10 @@ const Heroes = (() => {
     if (!u.gear) return ''
     const w = u.k === 0 && practiceSword != null ? practiceSword + 1 : u.gear.weapon
     const name = (item) => L(item[0], item[1])
+    const others = u.gear.wear ? slots.slice(1).filter((id) => u.gear.wear[id] || levelOf(u.gear, id)) : []
     return [
       (w || u.enhance) && name(weapons(u.k)[w]) + (u.enhance ? ' +' + u.enhance : ''),
-      (u.gear.outfit || u.gear.plate?.[u.gear.outfit]) && name(armor[u.gear.outfit]) + (u.gear.plate?.[u.gear.outfit] ? ' +' + u.gear.plate[u.gear.outfit] : ''),
+      others.length && name(armor[others[0]][u.gear.wear[others[0]]]) + (others.length > 1 ? L(' and ' + (others.length - 1) + ' more', ' และอีก ' + (others.length - 1) + ' ชิ้น') : ''),
       u.bladeUsed && L('Blade effect spent', 'ใช้พลังดาบแล้ว'),
     ]
       .filter(Boolean)
@@ -490,5 +575,6 @@ const Heroes = (() => {
   }
   return {
     towerBest,
-    towerReward, starMask, starTotal, render, apply, reward, spare, drops, gem, gemName, itemName, itemText, equipment, labSword, statGrid }
+    caster: (k) => ({ k, ...values(k, get(k)) }),
+    towerReward, starMask, starTotal, render, apply, reward, spare, drops, gem, gemName, itemName, itemText, itemArt, slotName, equipment, labSword, statGrid }
 })()

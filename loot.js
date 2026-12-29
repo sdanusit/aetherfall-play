@@ -1,4 +1,4 @@
-// What a victory pays: stones in four grades, and the weapons and armor each stage hides.
+// What a victory pays: stones in four grades, and the weapons, armor and jewelry each stage hides.
 // Pure numbers. Heroes keeps the bag, and the pages only read these tables.
 const Loot = (() => {
   const G = typeof module === 'undefined' ? Game : require('./rules.js')
@@ -33,35 +33,34 @@ const Loot = (() => {
   // Hunting stages lean to weapon stones, holding and shattering ones to armor stones.
   const lean = (level) => ({ boss: 0.5, survive: 0.3, crystals: 0.3 })[G.maps[level].objective] ?? 0.7
 
-  // Each chapter hides one line of weapons and one of armor, a few pieces per stage.
-  // [hero, 'weapon' | 'outfit', index]. Seren finds her five swords one at a time.
+  // What a hero can wear. Four pieces of armor can be enhanced; a necklace and a ring cannot.
+  const pieces = ['body', 'legs', 'hands', 'feet']
+  const jewels = ['neck', 'ring']
+  const slots = ['weapon', ...pieces, ...jewels]
+  // Weapons and armor drink different stones.
+  const stoneOf = (slot) => (slot === 'weapon' ? 'weapon' : 'outfit')
+
+  // Each chapter hides one line of weapons, one set of armor and one of each jewel.
+  // Every stage gives two kinds of piece, for any hero, and a few weapons.
+  // [hero, slot, index]. Seren finds her five swords one at a time.
   const lines = [
-    { weapon: 1, outfit: 3, swords: { 2: 1, 5: 2 } },
-    { weapon: 2, outfit: 2, swords: { 5: 3 } },
-    { weapon: 3, outfit: 1, swords: { 2: 4, 5: 5 } },
+    { weapon: 1, armor: 3, jewel: 1, swords: { 2: 1, 5: 2 } },
+    { weapon: 2, armor: 2, jewel: 2, swords: { 5: 3 } },
+    { weapon: 3, armor: 1, jewel: 3, swords: { 2: 4, 5: 5 } },
   ]
-  const spread = [
-    { weapon: [1, 2], outfit: [0, 8] },
-    { weapon: [6, 7], outfit: [1, 2] },
-    { weapon: [14, 9], outfit: [10] },
-    { weapon: [8, 10], outfit: [6, 7] },
-    { weapon: [11, 12], outfit: [9, 11] },
-    { weapon: [], outfit: [12, 14] },
-  ]
+  const arms = [[1, 2], [6, 7], [14, 9], [8, 10], [11, 12], []]
+  const wear = [['body', 'feet'], ['hands', 'neck'], ['legs', 'ring'], ['hands', 'feet'], ['legs', 'neck'], ['body', 'ring']]
   function items(level) {
     const line = lines[chapter(level)], stage = level % G.CHAPTER
     if (!line) return []
     return [
       ...(line.swords[stage] ? [[0, 'weapon', line.swords[stage]]] : []),
-      ...spread[stage].weapon.map((k) => [k, 'weapon', line.weapon]),
-      ...spread[stage].outfit.map((k) => [k, 'outfit', line.outfit]),
+      ...arms[stage].map((k) => [k, 'weapon', line.weapon]),
+      ...wear[stage].flatMap((slot) => G.heroes.map((k) => [k, slot, jewels.includes(slot) ? line.jewel : line.armor])),
     ]
   }
-  const home = (k, slot, i) => G.maps.findIndex((_, level) => items(level).some((v) => v[0] === k && v[1] === slot && v[2] === i))
-  // After this many wins without a piece, the next win always brings one.
-  const PATIENCE = 4
-  const gearChance = (level, first, misses = 0) =>
-    misses >= PATIENCE || (first && isBoss(level)) ? 1 : isBoss(level) ? 0.5 : 0.35
+  // Every win brings a piece, with one more the first time and one more from a boss.
+  const gearCount = (level, first) => 1 + (first ? 1 : 0) + (isBoss(level) ? 1 : 0)
   const EXTRA = 0.3
   // Stones that always fall, before the chance of one more.
   const count = (level, first, hard) => (first ? 2 : 1) + (isBoss(level) ? 1 : 0) + (hard ? 1 : 0)
@@ -73,23 +72,27 @@ const Loot = (() => {
   }
   const stone = (level, random, grade = pick(mix(level), random)) => ({ kind: random() < lean(level) ? 'weapon' : 'outfit', grade })
   // One victory. `owned(item)` says what the player already has, and a repeat is broken into stones.
-  function roll({ level, hard = false, first = false, stars = 0, party = [], misses = 0, owned = () => false }, random = Math.random) {
+  // Pieces mostly fit the heroes who fought, and weapons are likelier than their share of the list.
+  function roll({ level, hard = false, first = false, stars = 0, party = [], owned = () => false }, random = Math.random) {
     const best = mix(level).findLastIndex((n) => n > 0)
     const total = count(level, first, hard) + stars + (random() < EXTRA ? 1 : 0)
     // A boss always drops one stone of the chapter's best grade, and in Eclipse one Eclipse crystal.
     const stones = Array.from({ length: total }, (_, i) =>
       stone(level, random, isBoss(level) && i === 0 ? (hard ? 3 : best) : isBoss(level) && hard && first && i === 1 ? 3 : undefined))
-    let gear = null
-    const list = items(level)
-    if (random() < gearChance(level, first, misses)) {
-      const fresh = list.filter((v) => !owned(v))
-      // A guaranteed piece is never a repeat while something is still missing.
-      const pool = fresh.length && gearChance(level, first, misses) === 1 ? fresh : list
-      const item = pool[pick(pool.map((v) => (owned(v) ? 1 : 3) * (party.includes(v[0]) ? 3 : 1)), random)]
-      gear = { k: item[0], slot: item[1], i: item[2], repeat: owned(item) }
-      if (gear.repeat) for (let i = 0; i < 2; i++) stones.push({ kind: gear.slot, grade: best })
+    const gear = []
+    let left = items(level)
+    for (let n = 0; n < gearCount(level, first) && left.length; n++) {
+      const fresh = left.filter((v) => !owned(v))
+      const mine = fresh.filter((v) => party.includes(v[0]))
+      // The first victory never repeats a piece, and its first find is for somebody who fought.
+      const pool = first && n === 0 && mine.length ? mine : first && fresh.length ? fresh : left
+      const item = pool[pick(pool.map((v) => (owned(v) ? 1 : 3) * (party.includes(v[0]) ? 6 : 1) * (v[1] === 'weapon' ? 4 : 1)), random)]
+      left = left.filter((v) => v !== item)
+      const repeat = owned(item)
+      gear.push({ k: item[0], slot: item[1], i: item[2], repeat })
+      if (repeat) for (let i = 0; i < 2; i++) stones.push({ kind: stoneOf(item[1]), grade: best })
     }
-    return { stones, gear, misses: gear ? 0 : misses + 1 }
+    return { stones, gear }
   }
   // Tower floors pay on a new record, and sometimes on the way there.
   function tower(floor, record, random = Math.random) {
@@ -98,6 +101,6 @@ const Loot = (() => {
     const grade = () => floor < 5 ? 0 : floor < 10 ? pick([0.4, 0.6], random) : boss ? 3 : pick([0, 0, 0.75, 0.25], random)
     return Array.from({ length: record && boss ? 2 : 1 }, () => ({ kind: random() < 0.5 ? 'weapon' : 'outfit', grade: grade() }))
   }
-  return { MAX, FUSE, PATIENCE, EXTRA, grades, tops, gradeOf, cost, paid, refund, rankCost, rankTotal, mix, lean, items, home, gearChance, count, isBoss, roll, tower }
+  return { MAX, FUSE, EXTRA, grades, tops, gradeOf, cost, paid, refund, rankCost, rankTotal, mix, lean, pieces, jewels, slots, stoneOf, items, gearCount, count, isBoss, roll, tower }
 })()
 if (typeof module !== 'undefined') module.exports = Loot

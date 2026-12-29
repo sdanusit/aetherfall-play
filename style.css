@@ -2065,27 +2065,6 @@ html:lang(th) .skyTitle {
   filter: drop-shadow(0 0 12px var(--soft));
 }
 .dais canvas { position: relative; z-index: 1; display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 6px #040918) }
-.gear { margin-top: .75em }
-.gear h4 { display: flex; align-items: center; gap: .4em; font-size: 1em }
-.gearList { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; margin-top: .35em }
-.gearList button {
-  min-height: 40px;
-  padding: .2em .4em;
-  color: #dbe8f5;
-  font: 700 .86em/1.2 Lato, Thonburi, sans-serif;
-  background: linear-gradient(#14304f, #091629);
-  border: 1px solid #7e6a45;
-  border-radius: .7em .15em;
-  box-shadow: inset 0 0 0 2px #050d1c88;
-}
-#home .gear > small { display: block; margin-top: .4em; padding: 0; color: #a5e3f5; font-size: .82em; line-height: 1.35; letter-spacing: normal; text-transform: none }
-.gearList button:is(:hover, :focus-visible) { border-color: #ffe1a0 }
-.gearList [aria-pressed='true'] {
-  color: #ffeab8;
-  border-color: #ffd98a;
-  background: linear-gradient(#6b4a1d, #2a1a12);
-  box-shadow: inset 0 0 0 2px #160d0a, 0 0 11px #ffc65a66;
-}
 .kit p, .hallNote { color: #b7d6ed; font-size: .82em }
 .kit p { margin: .6em 0 0 }
 .rank {
@@ -2803,8 +2782,6 @@ html:lang(th) .skyTitle {
 .forge .hot{color:#352008;background:linear-gradient(#fff3c9,#e2ab4d 60%,#b87a2a);border-color:#fff0be;box-shadow:0 0 12px #ffc65a66}
 .forge .hot:disabled{box-shadow:none}
 .forgeTrack .step{margin-left:5px}
-.gearList .locked{opacity:.62;border-style:dashed;color:#9fb3c9}
-#home .gearList button small{display:block;margin:0;font:400 .82em/1.2 Lato,Thonburi,sans-serif;color:#8fd0ea;letter-spacing:normal;text-transform:none}
 #home .forge small,.prize small,.prizes .repeat{letter-spacing:normal;text-transform:none}
 .satchel{grid-column:1/-1;margin-top:.8em;padding-top:.6em;border-top:1px solid #cf9f5240}
 .satchel h4{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2em .8em;font-size:.95em}
@@ -2828,13 +2805,13 @@ html:lang(th) .skyTitle {
 .dropStones span{display:flex;align-items:center;gap:.25em}
 .dropStones .gem{width:1.8em}
 .dropStones small{color:#b3c3d8}
-.dropGear{display:grid;grid-template-columns:1fr 1fr;gap:.15em .6em;margin:.25em 0}
-.dropGear span{display:flex;align-items:center;gap:.4em;min-width:0}
-.dropGear img{width:2em;height:2em;object-fit:contain}
-.dropGear em{font-style:normal;line-height:1.15;color:#fff0d2}
-.dropGear small{display:block;font-size:.84em;color:#b3c3d8}
-.dropGear .mine{opacity:.6}
-.dropGear .mine small{color:#8fe3ae}
+.dropKinds{display:flex;flex-wrap:wrap;gap:.3em .9em;margin:.35em 0;color:#fff0d2}
+.dropKinds>span{display:flex;align-items:center;gap:.4em}
+.dropKinds .item,.dropKinds .ico{width:2em;height:2em;flex:none}
+.dropFound{display:flex;flex-wrap:wrap;gap:.3em;margin:.3em 0}
+.dropFound span{position:relative}
+.dropFound .item{width:2.5em}
+.dropFound img{position:absolute;right:-.2em;bottom:-.15em;width:1.35em;height:1.35em;object-fit:contain}
 .prize .gem{width:44px}
 .spoils .prizes{gap:4px 22px}
 .homeLinks small .gem{width:1.7em;margin:-.4em .1em -.4em 0;vertical-align:middle}
@@ -2843,3 +2820,61 @@ html:lang(th) .skyTitle {
 .prize.found small{color:#a5e3f5}
 .prizes .repeat{width:100%;text-align:center;color:#c6dbf1}
 @media (max-width:560px){.satchel>div{grid-template-columns:repeat(4,1fr)}}
+/* How a skill's number is made: fixed amount + attribute × share. */
+.recipe { margin:.4em 0 0; padding:.3em .6em; border-left:.18em solid #ffb765; border-radius:.2em; background:#ff9b3d17; color:#e6eefb; font-size:.92em; line-height:1.4 }
+.recipe span { color:#ffc98a }
+.recipe em { font-style:normal; white-space:nowrap }
+.recipe b { color:#fff3cf; font-size:1.12em }
+.recipe.mend { border-color:#5fe0a0; background:#4fdc9c17 }
+.recipe.mend span { color:#8df0bd }
+.recipeNote { margin:0 0 .7em; color:#b9cbe0; font-size:.88em }
+.tome p:empty { display:none }
+
+/* Item pictures, the seven places on the body and the bag of owned pieces. */
+.item{display:inline-block;flex:none;width:3.4em;aspect-ratio:1;border-radius:.35em;background-color:#0c1a30;background-position:var(--x) var(--y);background-repeat:no-repeat;font-style:normal}
+.item.arms{background-image:url(art/gear-arms.webp);background-size:1000% 500%}
+.item.wear{background-image:url(art/gear-wear.webp);background-size:600% 400%}
+.item.none{display:grid;place-content:center;color:#7f93ad;font-size:1em}
+.ghost{display:contents}
+.ghost .item{filter:grayscale(1) brightness(.55);opacity:.7}
+#home .panel>.kit{grid-template-columns:auto minmax(0,1fr);gap:0 1.2em}
+.places{display:grid;grid-template-columns:repeat(2,5.2em);gap:.35em;align-content:start}
+.places button{position:relative;display:grid;justify-items:center;gap:.15em;padding:.3em .2em .25em;color:#ffe9bd;background:linear-gradient(#14304f,#091629);border:1px solid #7e6a45;border-radius:.6em .15em;cursor:pointer}
+.places button:first-child{grid-column:1/-1}
+.places .item{width:3.35em}
+.places button:first-child .item{width:3.9em}
+#home .places small{font:400 .8em/1.2 Lato,Thonburi,sans-serif;color:#cfe3f6;letter-spacing:normal;text-transform:none}
+.places [aria-pressed=true],.owned [aria-pressed=true]{border-color:#ffd98a;box-shadow:0 0 11px #ffc65a77,inset 0 0 14px #ffc65a33}
+.places .empty{border-style:dashed}
+.plus{font:700 .85em/1.2 var(--serif);color:#ffe39a;text-shadow:0 0 3px #000,0 1px 2px #000}
+.places .plus{position:absolute;top:.25em;right:.4em}
+.owned h4{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2em .8em;font-size:1.05em}
+#home .owned small{font:400 .82em/1.3 Lato,Thonburi,sans-serif;color:#a5e3f5;letter-spacing:normal;text-transform:none}
+.owned>div{display:grid;grid-template-columns:1fr 1fr;gap:.4em;margin:.4em 0 .7em}
+.owned button{position:relative;display:flex;align-items:center;gap:.55em;min-height:44px;padding:.3em .45em;text-align:left;color:#ffe9bd;background:linear-gradient(#14304f,#091629);border:1px solid #7e6a45;border-radius:.6em .15em;cursor:pointer}
+.owned button>span{min-width:0}
+.owned button b{font:700 .95em/1.2 var(--serif)}
+.owned button small{display:block}
+.owned .plus{margin-left:.4em}
+/* Six swords: names only, and the worn one explains itself below. */
+.many>div{grid-template-columns:repeat(3,1fr);margin-bottom:.35em}
+.many .item{width:2.8em}
+#home .many button small{display:none}
+#home .many>small{display:block;margin-bottom:.6em}
+#home .noForge{margin:.2em 0;color:#9fb3c9;font-size:.85em}
+.spoils .prize .gem{width:32px}
+.spoils .prize b{font-size:1.2em}
+.spoils .prizes{padding:10px 12px;gap:2px 12px}
+.spoils .prize.found{padding:2px 6px}
+.prize.found .item{width:54px}
+.prize.found img{width:44px;height:44px;margin-left:-22px;align-self:end}
+@media (max-width:560px){#home .panel>.kit{grid-template-columns:minmax(0,1fr)}.places{grid-template-columns:repeat(4,1fr);margin-bottom:.8em}.places button:first-child{grid-column:auto}.places button:first-child .item{width:3.35em}.owned>div{grid-template-columns:minmax(0,1fr)}}
+
+/* The three stars of the stage, under its goal. */
+#goals{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:3px;max-width:430px;font:400 15px/1.35 Lato,Thonburi,sans-serif;color:#d6e4f3}
+#goals:empty{display:none}
+#goals>:last-child{flex-basis:100%}
+#goals i{display:inline-block;width:1.3em;font-style:normal;color:#ffd98a}
+#goals .lit{color:#ffe7a6}
+#goals .lost{color:#8c9bb0}
+#goals .lost i{color:#ff9d8a}

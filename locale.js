@@ -114,55 +114,55 @@ const Locale = (() => {
   ]
   const tips = {
     0: 'เลือกช่องสีฟ้า เดินก่อนหรือหลังใช้สกิลก็ได้',
-    1: 'ฟันเป้าหมายติดกัน 38 ฟื้นมานา 10',
-    2: 'โจมตี 26 และผลัก 2 ช่อง ชนกันเสียเพิ่มคนละ 30 · ตกเหวล้มทันที',
-    3: 'กระโดดลงช่องว่าง ทำดาเมจ 48 แก่ศัตรูและสิ่งของรอบจุดลง จากนั้นยกพื้นให้สูงขึ้น',
-    4: 'โจมตี 30 ช็อตศัตรูอื่นในน้ำที่เชื่อมถึงกันอีกตัวละ 30 ฟื้นมานา 10',
-    5: 'ท่วมพื้นที่รูปกากบาท ฟื้นชีวิตฝ่ายเรา 34 เชื่อมแอ่งน้ำเพื่อขยายระยะสายฟ้า',
+    1: 'ฟันเป้าหมายติดกัน {d} ฟื้นมานา 10',
+    2: 'โจมตี {d} และผลัก 2 ช่อง ชนกันเสียเพิ่มคนละ 30 · ตกเหวล้มทันที',
+    3: 'กระโดดลงช่องว่าง ทำดาเมจ {d} แก่ศัตรูและสิ่งของรอบจุดลง จากนั้นยกพื้นให้สูงขึ้น',
+    4: 'โจมตี {d} ช็อตศัตรูอื่นในน้ำที่เชื่อมถึงกันอีกตัวละ {d} ฟื้นมานา 10',
+    5: 'ท่วมพื้นที่รูปกากบาท ฟื้นชีวิตฝ่ายเรา {h} เชื่อมแอ่งน้ำเพื่อขยายระยะสายฟ้า',
     6: 'ย้ายตราเวทได้ 6 ช่อง หรือสลับตัวละครสองตัว เลือกตราหรือตัวละครก่อน',
     7: '',
-    8: 'ยิง 32 ไฟลามในพุ่มและหนามที่เชื่อมกันทำดาเมจเพิ่ม 24 ต่อทุกคน ฟื้นมานา 10',
-    9: 'กิ่งหนามรูปกากบาททำดาเมจ 16 ตรึงศัตรูและปิดการพรางตัว 1 เทิร์น เผาหนามได้ถึงเทิร์นถัดไป',
-    10: 'วางตรารูปกากบาทที่โจมตีทุกฝ่าย 55 เมื่อจบเทิร์น จุดไฟในพุ่มไม้ได้ ใช้พับมิติย้ายตราได้',
+    8: 'ยิง {d} ไฟลามในพุ่มและหนามที่เชื่อมกันทำดาเมจเพิ่ม 24 ต่อทุกคน ฟื้นมานา 10',
+    9: 'กิ่งหนามรูปกากบาททำดาเมจ {d} ตรึงศัตรูและปิดการพรางตัว 1 เทิร์น เผาหนามได้ถึงเทิร์นถัดไป',
+    10: 'วางตรารูปกากบาทที่โจมตีทุกฝ่าย {d} เมื่อจบเทิร์น จุดไฟในพุ่มไม้ได้ ใช้พับมิติย้ายตราได้',
     11: 'ลดความเสียหายที่ได้รับครึ่งหนึ่งจนถึงเทิร์นหน้า ฟื้นมานา 15% เลือกตัวเองเพื่อยืนยัน',
-    14: 'Deal 34. Gain another 22 damage on a rear strike.',
+    14: 'Deal {d}. Gain another 22 damage on a rear strike.',
     15: 'Hide until next turn. Enemies cannot target you directly.',
-    16: 'Dash to an empty tile and slash nearby foes for 32. Rise one level, or fly higher.',
-    17: 'Deal 25 with a beam of sunlight.',
-    18: 'Heal 52 HP and cleanse negative effects.',
+    16: 'Dash to an empty tile and slash nearby foes for {d}. Rise one level, or fly higher.',
+    17: 'Deal {d} with a beam of sunlight.',
+    18: 'Heal {h} HP and cleanse negative effects.',
     19: 'Give an ally 30 MP and Guard.',
-    20: 'Deal 36 plus 1 for every 4 HP lost.',
-    21: 'Deal 45 and heal for the HP drained, up to 35.',
-    22: 'Strike in a radius of 2 for 54.',
-    23: 'Deal 30 with a lance of ice.',
-    24: 'Deal 32, freeze water and bind foes around the target.',
+    20: 'Deal {d} plus 1 for every 4 HP lost.',
+    21: 'Deal {d} and heal for the HP drained, up to 35.',
+    22: 'Strike in a radius of 2 for {d}.',
+    23: 'Deal {d} with a lance of ice.',
+    24: 'Deal {d}, freeze water and bind foes around the target.',
     25: 'Raise up to three breakable ice walls.',
-    26: 'Deal 40.',
+    26: 'Deal {d}.',
     27: 'Raise low ground, even under yourself or an ally, or bridge a ravine.',
-    28: 'Deal 50 to a foe and sink high ground beneath the target by one level.',
-    29: 'Deal 26 plus up to 10 MP drained. Silence enemy seals for one round.',
+    28: 'Deal {d} to a foe and sink high ground beneath the target by one level.',
+    29: 'Deal {d} plus up to 10 MP drained. Silence enemy seals for one round.',
     30: 'Stop a foe for one round. Prevent movement, attacks and counters.',
     31: 'Restore movement and action to another ally who has already acted.',
-    32: 'A forest spirit deals 28.',
-    33: 'Bind nearby foes and drain 28. Heal 15 per foe.',
+    32: 'A forest spirit deals {d}.',
+    33: 'Bind nearby foes and drain {d}. Heal 15 per foe.',
     34: 'Create a life rune. Either side restores 18 HP here at the start of each turn.',
     35: 'Breathe elemental magic. The effect depends on your spirit.',
     36: 'Recover 30% MP. Costs an action, once per hero per battle.',
     37: 'Give an ally two turns of flight. Cross gaps, obstacles and enemies. Ignore climb surcharges and fall damage.',
-    38: 'Deal 28. 12 more to a foe already ablaze.',
-    39: 'A dragon of fire pierces every foe on 4 tiles in a straight line for 30. Allies are safe. 12 more to foes already ablaze.',
-    51: 'Deal 80 to foes within 2 tiles and set them ablaze at once, brand or not.',
-    52: 'Needs a branded or burning foe. Branded: 40 and sets it ablaze. Ablaze: 60, puts the fire out and brands again. Sparks deal 25 to adjacent foes.',
-    40: 'Strike a cross for 90. Push foes out and raise the center.',
-    41: 'Push foes within 2 tiles one step away from Lyra. Shock connected water for 75 and heal allies for 45.',
-    42: 'Choose 3 tiles. Deal 65 each, +10 per height level. Burn the ground for 2 rounds.',
-    43: 'Pick a landing tile. Backstab up to 5 nearby enemies for 68 each without counters.',
-    44: 'Revive at 50% HP or heal 80. Cleanse and heal the area for 2 rounds.',
-    45: 'Deal 80 plus missing HP. Smash obstacles and open a ravine. Take 50% more damage for one round.',
-    46: 'Freeze all water. Stop foes in water for a round, deal 65 within 2 tiles and raise ice walls.',
-    47: 'Pick 3 tiles. Pillars deal 60 to foes on and next to them, once each. Foes directly under a pillar are stunned for a turn.',
+    38: 'Deal {d}. 12 more to a foe already ablaze.',
+    39: 'A dragon of fire pierces every foe on 4 tiles in a straight line for {d}. Allies are safe. 12 more to foes already ablaze.',
+    51: 'Deal {d} to foes within 2 tiles and set them ablaze at once, brand or not.',
+    52: 'Needs a branded or burning foe. Branded: {d} and sets it ablaze. Ablaze: 20 more, puts the fire out and brands again. Sparks deal {b} to adjacent foes.',
+    40: 'Strike a cross for {d}. Push foes out and raise the center.',
+    41: 'Push foes within 2 tiles one step away from Lyra. Shock connected water for {d} and heal allies for {h}.',
+    42: 'Choose 3 tiles. Deal {d} each, +10 per height level. Burn the ground for 2 rounds.',
+    43: 'Pick a landing tile. Backstab up to 5 nearby enemies for {d} each without counters.',
+    44: 'Revive at 50% HP or heal {h}. Cleanse and heal the area for 2 rounds.',
+    45: 'Deal {d} plus missing HP. Smash obstacles and open a ravine. Take 50% more damage for one round.',
+    46: 'Freeze all water. Stop foes in water for a round, deal {d} within 2 tiles and raise ice walls.',
+    47: 'Pick 3 tiles. Pillars deal {d} to foes on and next to them, once each. Foes directly under a pillar are stunned for a turn.',
     48: 'Restore HP, positions and terrain within 2 tiles to the start of this turn. MP and actions stay spent.',
-    49: 'Choose an empty tile. Summon a spirit for 3 rounds based on the terrain or fire.',
+    49: 'Choose an empty tile. Summon a spirit for 3 rounds that strikes for {d}, a Phoenix for 20 more, based on the terrain or fire.',
   }
   names.set('Wings', 'ติดปีก')
   function term(value) {
@@ -193,14 +193,30 @@ const Locale = (() => {
       surge: choose('The dam bursts!', 'เขื่อนแตก น้ำทะลัก!'),
     }[id]
   }
-  function skillTip(i) {
+  // Whoever owns a skill, as they are before any upgrade.
+  const owner = (i) => ({ k: Game.heroes.find((k) => Game.cast[k][4].includes(i)) ?? 7 })
+  // Numbers in a tip come from the hero who would cast it.
+  const fill = (text, i, u = owner(i)) => text.replace(/\{([dbh])\}/g, (_, part) => Game.formula(u, i, part).total)
+  // How each number is made: a fixed amount plus a share of an attack attribute.
+  function recipe(i, u = owner(i)) {
+    const parts = Game.formulas[i] || {}
+    return ['d', 'b', 'h'].filter((part) => parts[part]).map((part) => {
+      const f = Game.formula(u, i, part)
+      const name = { d: choose('Damage', 'ดาเมจ'), b: choose('Sparks', 'สะเก็ดไฟ'), h: choose('Healing', 'ฟื้นเลือด') }[part]
+      const stat = f.stat === 'matk' ? choose('Magic attack', 'โจมตีเวท') : choose('Attack', 'โจมตีกายภาพ')
+      return { name, part, total: f.total, text: (f.fixed ? f.fixed + ' + ' : '') + stat + ' ' + f.value + ' × ' + f.times }
+    })
+  }
+  const recipeHtml = (i, u) => recipe(i, u).map((r) =>
+    '<div class="recipe ' + (r.part === 'h' ? 'mend' : '') + '"><span>' + r.name + '</span> ' + r.text + ' <em>= <b>' + r.total + '</b></em></div>').join('')
+  function skillTip(i, u) {
     const hint = {
       1: choose('Ice shell: +30', 'เกราะน้ำแข็งแตก +30'),
       8: choose('Ignites poison, melts ice, steams water', 'จุดพิษ ละลายน้ำแข็ง สร้างหมอกบนน้ำ'),
       5: choose('Extinguishes fire into steam', 'ดับไฟเป็นหมอก'),
       23: choose('On water: ice + bind', 'ศัตรูในน้ำ: พื้นแข็ง + ตรึง'),
     }[i]
-    return baseTip(i) + (hint ? ' · ' + hint : '')
+    return fill(baseTip(i), i, u) + (hint ? ' · ' + hint : '')
   }
   function baseTip(i) {
     const original = Game.skills[i].tip
@@ -249,6 +265,8 @@ const Locale = (() => {
     term,
     element,
     skillTip,
+    recipe,
+    recipeHtml,
     toggle,
     event,
     get code() {

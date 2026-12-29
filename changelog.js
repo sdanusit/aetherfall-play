@@ -2,6 +2,18 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.19', '2026-12-29', [
+      ['Armor is now worn in pieces: shirt, trousers, gloves and shoes, plus a necklace and a ring. Armor pieces can each be enhanced', 'ชุดเกราะแยกเป็นชิ้นแล้ว มีเสื้อ กางเกง ถุงมือ รองเท้า เพิ่มสร้อยคอกับแหวน และตีบวกเกราะได้ทุกชิ้น'],
+      ['The equipment page shows pictures of what you own. Pieces you have not found stay a surprise', 'หน้าอุปกรณ์โชว์รูปของที่มีจริง ชิ้นที่ยังไม่เจอจะไม่บอกว่าคืออะไร'],
+      ['Every win now brings a piece of gear, two on the first win of a stage, and one more from a boss', 'ชนะทุกครั้งได้อุปกรณ์ 1 ชิ้น ผ่านด่านครั้งแรกได้ 2 ชิ้น ด่านบอสได้เพิ่มอีก 1'],
+      ['What each of the three stars asks for is shown under the mission during battle, with live progress', 'ฉากต่อสู้บอกเงื่อนไข 3 ดาวใต้ภารกิจแล้ว พร้อมนับความคืบหน้าให้'],
+      ['Armor you already had becomes its four pieces, and enhanced levels carry over', 'เกราะที่มีอยู่แล้วกลายเป็นครบทั้ง 4 ชิ้น และขั้นตีบวกยังอยู่'],
+    ]],
+    ['1.18', '2026-12-29', [
+      ['A red arrow now points at every foe you can hit from where you stand, with your chance to hit above it', 'มีลูกศรแดงชี้บนหัวศัตรูทุกตัวที่โจมตีถึงจากจุดที่ยืน พร้อมเปอร์เซ็นต์โอกาสโดน'],
+      ['Every attack and healing skill now shows its formula: a fixed amount plus your Attack or Magic attack times a multiplier. Ultimates gain the most, and healing grows with Magic attack', 'สกิลโจมตีและฟื้นเลือดทุกท่าแสดงสูตรแล้ว เป็นค่าคงที่บวกโจมตีกายภาพหรือโจมตีเวทคูณตัวคูณ ท่าไม้ตายได้ตัวคูณมากสุด และท่าฟื้นเลือดแรงขึ้นตามโจมตีเวท'],
+      ['Blessings are now only in the Endless Tower. Winning a campaign stage leads straight to the next one', 'พรมีเฉพาะในหอคอยไร้ยอดแล้ว ชนะด่านแคมเปญแล้วไปด่านถัดไปได้เลย'],
+    ]],
     ['1.17', '2026-12-29', [
       ['Fire on a foe standing in water now helps you: the steam blinds it for 25% lower hit chance until the turn ends, and no longer shields it', 'ยิงไฟใส่ศัตรูในน้ำมีประโยชน์แล้ว หมอกไอน้ำบังตาให้มันแม่นน้อยลง 25% จนจบเทิร์น และไม่ช่วยกำบังมันอีก'],
     ]],

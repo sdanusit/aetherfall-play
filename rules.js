@@ -44,20 +44,20 @@ const Game = (() => {
   ]
   const skills = [
     ['Move', 0, 0, 'Choose a blue tile. You can move before or after acting.'],
-    ['Slash', 0, 1, 'Deal 38 damage to an adjacent target. Gain 10 MP.'],
-    ['Repulse', 1, 2, 'Hit for 26 and push 2 tiles. Collision: 30 to both. A fall defeats the target.'],
+    ['Slash', 0, 1, 'Deal {d} damage to an adjacent target. Gain 10 MP.'],
+    ['Repulse', 1, 2, 'Hit for {d} and push 2 tiles. Collision: 30 to both. A fall defeats the target.'],
     [
       'Dawnfall',
       3,
       3,
-      'Leap to a free tile. Deal 48 to adjacent foes and objects, then raise the landing into high ground.',
+      'Leap to a free tile. Deal {d} to adjacent foes and objects, then raise the landing into high ground.',
     ],
-    ['Arc Bolt', 0, 4, 'Deal 30. Electrify all connected water for 30 to other foes. Gain 10 MP.'],
+    ['Arc Bolt', 0, 4, 'Deal {d}. Electrify all connected water for {d} to other foes. Gain 10 MP.'],
     [
       'High Tide',
       2,
       4,
-      'Flood a cross. Heal allies there for 34. Join pools to extend the reach of Arc Bolt.',
+      'Flood a cross. Heal allies there for {h}. Join pools to extend the reach of Arc Bolt.',
     ],
     [
       'Time Fold',
@@ -66,18 +66,18 @@ const Game = (() => {
       'Move a spell seal up to 6 tiles, or exchange two units. Choose a seal or unit first.',
     ],
     ['Renew', 0, 0, ''],
-    ['Firebow', 0, 5, 'Deal 32. Ignite connected brush or thorns for 24 extra to anyone inside. Gain 10 MP.'],
+    ['Firebow', 0, 5, 'Deal {d}. Ignite connected brush or thorns for 24 extra to anyone inside. Gain 10 MP.'],
     [
       'Briar',
       1,
       5,
-      'Thorns deal 16 in a cross and bind foes without cover for one turn. Ignite the thorns through next turn.',
+      'Thorns deal {d} in a cross and bind foes without cover for one turn. Ignite the thorns through next turn.',
     ],
     [
       'Starfall',
       3,
       6,
-      'Mark a cross for 55 damage to all at turn end. Ignites brush. Time Fold can move the seal.',
+      'Mark a cross for {d} damage to all at turn end. Ignites brush. Time Fold can move the seal.',
     ],
     ['Guard', 0, 0, 'Halve incoming damage until next turn and recover 15% MP. Select yourself to confirm.'],
   ].map(([name, cost, range, tip]) => ({ name, cost, range, tip }))
@@ -109,56 +109,56 @@ const Game = (() => {
   function define(id, name, cost, range, kind, tip, base = 0) {
     skills[id] = { name, cost, range, kind, tip, base, ultimate: id >= 40 && id !== 52 }
   }
-  define(14, 'Twin Fang', 0, 1, 'arc', 'ฟัน 34 · ได้โบนัสเพิ่ม 22 เมื่อตีหลัง', 34)
+  define(14, 'Twin Fang', 0, 1, 'arc', 'ฟัน {d} · ได้โบนัสเพิ่ม 22 เมื่อตีหลัง', 34)
   define(15, 'Vanish', 20, 0, 'arc', 'หายตัวจนถึงเทิร์นหน้า ศัตรูจะไม่เล็งโจมตีโดยตรง')
-  define(16, 'Shadowstep', 30, 5, 'arc', 'พุ่งไปช่องว่าง ฟันรอบตัว 32 · ขึ้นได้ 1 ระดับ ยกเว้นตอนบิน')
-  define(17, 'Sun Ray', 0, 4, 'gold', 'ลำแสง 25', 25)
-  define(18, 'Grace', 20, 5, 'heal', 'ฟื้น 52 HP และล้างสถานะเสีย')
+  define(16, 'Shadowstep', 30, 5, 'arc', 'พุ่งไปช่องว่าง ฟันรอบตัว {d} · ขึ้นได้ 1 ระดับ ยกเว้นตอนบิน')
+  define(17, 'Sun Ray', 0, 4, 'gold', 'ลำแสง {d}', 25)
+  define(18, 'Grace', 20, 5, 'heal', 'ฟื้น {h} HP และล้างสถานะเสีย')
   define(19, 'Mana Gift', 30, 4, 'heal', 'ส่ง 30 MP ให้เพื่อนและตั้งรับให้เป้าหมาย')
-  define(20, 'Cleave', 0, 1, 'fire', 'โจมตี 36 บวก 1 ต่อ HP ที่เสียไป 4 หน่วย', 36)
-  define(21, 'Blood Pact', 15, 1, 'fire', 'ฟัน 45 ฟื้น HP ตามเลือดที่ดูดได้ สูงสุด 35', 45)
-  define(22, 'Whirlwind', 30, 0, 'gold', 'หมุนโจมตีทุกด้านระยะ 2 ทำดาเมจ 54')
-  define(23, 'Ice Lance', 0, 4, 'guard', 'หอกน้ำแข็ง 30', 30)
-  define(24, 'Frost Lock', 20, 4, 'guard', 'โจมตี 32 · แช่แข็งน้ำและตรึงศัตรูรอบจุดร่าย')
+  define(20, 'Cleave', 0, 1, 'fire', 'โจมตี {d} บวก 1 ต่อ HP ที่เสียไป 4 หน่วย', 36)
+  define(21, 'Blood Pact', 15, 1, 'fire', 'ฟัน {d} ฟื้น HP ตามเลือดที่ดูดได้ สูงสุด 35', 45)
+  define(22, 'Whirlwind', 30, 0, 'gold', 'หมุนโจมตีทุกด้านระยะ 2 ทำดาเมจ {d}')
+  define(23, 'Ice Lance', 0, 4, 'guard', 'หอกน้ำแข็ง {d}', 30)
+  define(24, 'Frost Lock', 20, 4, 'guard', 'โจมตี {d} · แช่แข็งน้ำและตรึงศัตรูรอบจุดร่าย')
   define(25, 'Ice Wall', 35, 4, 'guard', 'สร้างกำแพงน้ำแข็ง 3 ช่อง พังได้')
-  define(26, 'Maul', 0, 1, 'gold', 'ทุบเป้าหมาย 40', 40)
+  define(26, 'Maul', 0, 1, 'gold', 'ทุบเป้าหมาย {d}', 40)
   define(27, 'Rampart', 20, 4, 'gold', 'ยกพื้นต่ำเป็นที่สูง ใช้ใต้ตัวเองหรือเพื่อนได้ หรือสร้างสะพานข้ามเหว')
-  define(28, 'Fault', 35, 4, 'gold', 'โจมตีศัตรู 50 และทำให้ที่สูงใต้เป้าหมายยุบลงหนึ่งระดับ')
-  define(29, 'Clockbolt', 0, 4, 'arc', 'โจมตี 26 บวก MP ที่ดูดได้สูงสุด 10 · ปิดผนึกเวทวางตรา 1 รอบ', 26)
+  define(28, 'Fault', 35, 4, 'gold', 'โจมตีศัตรู {d} และทำให้ที่สูงใต้เป้าหมายยุบลงหนึ่งระดับ')
+  define(29, 'Clockbolt', 0, 4, 'arc', 'โจมตี {d} บวก MP ที่ดูดได้สูงสุด 10 · ปิดผนึกเวทวางตรา 1 รอบ', 26)
   define(30, 'Stasis', 30, 4, 'arc', 'หยุดเวลาเป้าหมาย ข้ามการเดิน โจมตีและสวน 1 รอบ')
   define(31, 'Encore', 40, 4, 'arc', 'คืนสิทธิ์เดินและออกท่าให้เพื่อนที่ใช้แอ็กชันแล้ว ยกเว้นตัวเอง')
-  define(32, 'Wisp', 0, 4, 'leaf', 'วิญญาณป่า 28', 28)
-  define(33, 'Wild Roots', 20, 4, 'leaf', 'ตรึงศัตรูและดูดพลัง 28 รอบจุดร่าย ฟื้น 15 ต่อศัตรู')
+  define(32, 'Wisp', 0, 4, 'leaf', 'วิญญาณป่า {d}', 28)
+  define(33, 'Wild Roots', 20, 4, 'leaf', 'ตรึงศัตรูและดูดพลัง {d} รอบจุดร่าย ฟื้น 15 ต่อศัตรู')
   define(34, 'Spirit Well', 35, 4, 'heal', 'สร้างรูนชีวิต ผู้ยืนอยู่ทั้งสองฝ่ายฟื้นพลังชีวิต 18 ตอนเริ่มแต่ละเทิร์น')
   define(35, 'Breath', 0, 3, 'arc', 'ลมหายใจอสูร · ผลตามธาตุของอสูร', 40)
   define(36, 'Potion', 0, 0, 'heal', 'ฟื้น 30% MP ใช้แอ็กชัน · คนละครั้งต่อด่าน')
   define(37, 'Sky Wings', 25, 4, 'heal', 'ติดปีกให้เพื่อน 2 เทิร์น บินข้ามเหว สิ่งกีดขวางและศัตรู ปีนฟรีและไม่เจ็บเมื่อตก')
-  define(40, 'Heaven’s Judgment', 0, 4, 'gold', 'ดาบสวรรค์ 90 รูปกากบาท ผลักออกและยกจุดกลาง')
+  define(40, 'Heaven’s Judgment', 0, 4, 'gold', 'ดาบสวรรค์ {d} รูปกากบาท ผลักออกและยกจุดกลาง')
   define(
     41,
     'Wrath of the Ocean',
     0,
     5,
     'arc',
-    'คลื่นรัศมี 2 ผลักศัตรูออกจากไลรา 1 ช่อง ช็อตน้ำที่เชื่อมถึงกัน 75 ฟื้นฝ่ายเรา 45',
+    'คลื่นรัศมี 2 ผลักศัตรูออกจากไลรา 1 ช่อง ช็อตน้ำที่เชื่อมถึงกัน {d} ฟื้นฝ่ายเรา {h}',
   )
-  define(42, 'Thousand Suns', 0, 6, 'fire', 'เลือก 3 ช่อง ยิงจุดละ 65 ที่สูง +10 ต่อระดับ เผาพื้น 2 รอบ')
+  define(42, 'Thousand Suns', 0, 6, 'fire', 'เลือก 3 ช่อง ยิงจุดละ {d} ที่สูง +10 ต่อระดับ เผาพื้น 2 รอบ')
   define(
     43,
     'Dance of the Eclipse',
     0,
     5,
     'arc',
-    'เลือกจุดจบกระบวนท่า ฟันหลังศัตรูใกล้จุดนั้นสูงสุด 5 ตัว ตัวละ 68 ไม่โดนสวน',
+    'เลือกจุดจบกระบวนท่า ฟันหลังศัตรูใกล้จุดนั้นสูงสุด 5 ตัว ตัวละ {d} ไม่โดนสวน',
   )
-  define(44, 'Miracle of Eden', 0, 5, 'heal', 'ชุบชีวิต 50% หรือฟื้น 80 HP ล้างสถานะและรักษา 2 รอบ')
+  define(44, 'Miracle of Eden', 0, 5, 'heal', 'ชุบชีวิต 50% หรือฟื้น {h} HP ล้างสถานะและรักษา 2 รอบ')
   define(
     45,
     'Ragnarok',
     0,
     2,
     'fire',
-    'โจมตี 80 บวก HP ที่เสียไป ทำลายสิ่งกีดขวาง เปิดเหวที่จุดกลาง รับความเสียหายเพิ่ม 50% หนึ่งรอบ',
+    'โจมตี {d} บวก HP ที่เสียไป ทำลายสิ่งกีดขวาง เปิดเหวที่จุดกลาง รับความเสียหายเพิ่ม 50% หนึ่งรอบ',
   )
   define(
     46,
@@ -166,16 +166,16 @@ const Game = (() => {
     0,
     6,
     'guard',
-    'แช่แข็งน้ำทั่วสนาม ศัตรูในน้ำหยุด 1 รอบ โจมตีระยะ 2 ทำดาเมจ 65 สร้างกำแพงรอบนอก',
+    'แช่แข็งน้ำทั่วสนาม ศัตรูในน้ำหยุด 1 รอบ โจมตีระยะ 2 ทำดาเมจ {d} สร้างกำแพงรอบนอก',
   )
-  define(47, 'Genesis', 0, 6, 'gold', 'เลือก 3 ช่อง เสาหินถล่ม 60 ใส่ศัตรูในช่องและช่องติดกัน ศัตรูที่โดนเสาตรงตัวสตัน 1 เทิร์น')
+  define(47, 'Genesis', 0, 6, 'gold', 'เลือก 3 ช่อง เสาหินถล่ม {d} ใส่ศัตรูในช่องและช่องติดกัน ศัตรูที่โดนเสาตรงตัวสตัน 1 เทิร์น')
   define(48, 'The Lost Second', 0, 6, 'arc', 'ย้อน HP ตำแหน่งและพื้นในระยะ 2 กลับต้นเทิร์น ไม่คืน MP หรือสิทธิ์ใช้สกิล')
-  define(49, 'Awakening', 0, 5, 'leaf', 'เลือกที่ว่าง อัญเชิญอสูร 3 รอบตามพื้น น้ำ ไฟ พุ่มไม้ น้ำแข็ง ที่สูง หรือหิน')
+  define(49, 'Awakening', 0, 5, 'leaf', 'เลือกที่ว่าง อัญเชิญอสูร 3 รอบ โจมตี {d} (ฟีนิกซ์แรงกว่า 20) ตามพื้น น้ำ ไฟ พุ่มไม้ น้ำแข็ง ที่สูง หรือหิน')
   // Skill 50 belongs to Azhar, so Ignis uses 51 for his finisher and 52 for his third skill.
-  define(38, 'Fireball', 0, 4, 'fire', 'ลูกไฟ 28 · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่', 28)
-  define(39, 'Flame Dragon', 25, 4, 'fire', 'มังกรไฟพุ่งเป็นเส้นตรง 4 ช่อง ทะลุศัตรูทุกตัว 30 ไม่โดนเพื่อน · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่')
-  define(51, 'Phoenix Storm', 0, 5, 'fire', 'พายุฟีนิกซ์รัศมี 2 โจมตีศัตรู 80 และทำให้ไฟลุกทันทีโดยไม่ต้องมีตราก่อน')
-  define(52, 'Detonate', 35, 4, 'fire', 'ใช้กับศัตรูที่มีตราเพลิงหรือไฟลุก · มีตรา 40 และไฟลุก · ไฟลุกอยู่ 60 ไฟดับแล้วติดตราใหม่ · สะเก็ดไฟ 25 โดนศัตรูที่ติดกัน')
+  define(38, 'Fireball', 0, 4, 'fire', 'ลูกไฟ {d} · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่', 28)
+  define(39, 'Flame Dragon', 25, 4, 'fire', 'มังกรไฟพุ่งเป็นเส้นตรง 4 ช่อง ทะลุศัตรูทุกตัว {d} ไม่โดนเพื่อน · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่')
+  define(51, 'Phoenix Storm', 0, 5, 'fire', 'พายุฟีนิกซ์รัศมี 2 โจมตีศัตรู {d} และทำให้ไฟลุกทันทีโดยไม่ต้องมีตราก่อน')
+  define(52, 'Detonate', 35, 4, 'fire', 'ใช้กับศัตรูที่มีตราเพลิงหรือไฟลุก · มีตรา {d} และไฟลุก · ไฟลุกอยู่ แรงขึ้น 20 ไฟดับแล้วติดตราใหม่ · สะเก็ดไฟ {b} โดนศัตรูที่ติดกัน')
   heroes.forEach((k, i) => cast[k][4].push(k === 14 ? 51 : 40 + i))
   ;[0, 0, 15, 35, 0, 20, 20, 0, 0, 15, 35, 0].forEach((n, i) => (skills[i].cost = n))
   // Cooldown counts full player turns skipped after casting. Absolute turns
@@ -317,8 +317,8 @@ const Game = (() => {
     const t = at(s, p),
       kind = skills[a].kind
     const list = footprint(s, a, p)
-    const damage = (q, n) => {
-      spellDamage(s,u,q,n,fx,kind,[24,28,33,39,40,41,46,51,52].includes(a) ? true : undefined)
+    const damage = (q, n, part = 'd') => {
+      spellDamage(s,u,q,forBlow(u, a, n, part),fx,kind,arcane.includes(a) ? true : undefined)
     }
     const wall = (q, k) => {
       if (open(s, q)) s.board[q].obj = { kind: k, hp: props[k][1], max: props[k][1] }
@@ -329,7 +329,7 @@ const Game = (() => {
       delete s.board[q].flame
     }
     if (skills[a].base) {
-      let n = skills[a].base
+      let n = forBlow(u, a, skills[a].base)
       if (a === 20) n += Math.floor((u.max - u.hp) / 4)
       if (a === 14 && t && strike(s, u, t, n).side === 'rear') n += 22
       if (a === 35) n = u.damage
@@ -371,7 +371,7 @@ const Game = (() => {
         break
       case 18:
         cleanse(t)
-        heal(s, t, 52, fx)
+        heal(s, t, outright(u, a), fx)
         break
       case 19:
         gain(t, 30)
@@ -445,7 +445,7 @@ const Game = (() => {
           if (v.enemy) {
             damage(v.p, 75)
             if (v.hp && list.includes(v.p)) swept.push(v)
-          } else heal(s, v, 45, fx)
+          } else heal(s, v, outright(u, a), fx)
         }
         // Resolve the outer rank first. Prefer the axis pointing away from Lyra.
         for (const v of swept.sort((a, b) => dist(b.p, u.p) - dist(a.p, u.p))) {
@@ -472,7 +472,7 @@ const Game = (() => {
         for (const q of list) s.board[q].eden = 2
         for (const v of s.units.filter((v) => !v.enemy && v.k !== 13 && list.includes(v.p))) {
           cleanse(v)
-          if (v.hp) heal(s, v, 80, fx)
+          if (v.hp) heal(s, v, outright(u, a), fx)
           else if (open(s, v.p)) {
             v.hp = Math.ceil(v.max / 2)
             count(s, u, 'healed', v.hp)
@@ -535,7 +535,7 @@ const Game = (() => {
         delete t.burning
         damage(p, ablaze ? 60 : 40)
         ignite(s, p, fx, t)
-        for (const q of near(p)) if (at(s, q)?.enemy) damage(q, 25)
+        for (const q of near(p)) if (at(s, q)?.enemy) damage(q, 25, 'b')
         fx.push({ p, kind, element: 'blast' })
         break
       }
@@ -602,7 +602,7 @@ const Game = (() => {
           name,
           element,
           role: 'Spirit · ' + name,
-          damage: element === 'fire' ? 65 : 45,
+          damage: (element === 'fire' ? 65 : 45) + formula(u, a).extra,
           owner: u.id,
           hp,
           max: hp,
@@ -1601,6 +1601,47 @@ const Game = (() => {
       crit: Math.min(100,crit + (u.crit || 0)), mult: mult + (u.mult || 0),
     }
   }
+  // What each skill takes from its caster: a fixed amount plus a share of one attack attribute.
+  // The first number is what a hero without upgrades deals to a foe with four points of resistance (or heals),
+  // so the fixed part follows from it. The second is the share. Parts: d damage, b a second blow, h healing.
+  const formulas = {
+    1: { d: [38, 1] }, 2: { d: [26, 0.5] }, 3: { d: [48, 1] },
+    4: { d: [30, 1] }, 5: { h: [34, 0.5] },
+    8: { d: [32, 1] }, 9: { d: [16, 0.5] }, 10: { d: [55, 1], raw: true },
+    14: { d: [34, 1] }, 16: { d: [32, 0.8] },
+    17: { d: [25, 1] }, 18: { h: [52, 1] },
+    20: { d: [36, 1] }, 21: { d: [45, 1] }, 22: { d: [54, 1.2] },
+    23: { d: [30, 1] }, 24: { d: [32, 0.8] },
+    26: { d: [40, 1] }, 28: { d: [50, 1.2] },
+    29: { d: [26, 1] },
+    32: { d: [28, 1] }, 33: { d: [28, 0.8] },
+    38: { d: [28, 0.8] }, 39: { d: [30, 0.8] }, 52: { d: [40, 1], b: [25, 0.5] },
+    40: { d: [90, 1.5] }, 41: { d: [75, 1.5], h: [45, 1] }, 42: { d: [65, 1.2] }, 43: { d: [68, 1.2] },
+    44: { h: [80, 1.5] }, 45: { d: [80, 1.5] }, 46: { d: [65, 1.5] }, 47: { d: [60, 1.2] },
+    49: { d: [45, 1] }, 51: { d: [80, 1.5] },
+  }
+  // These are magic even in the hands of a fighter.
+  const arcane = [9, 24, 28, 33, 39, 40, 41, 46, 51, 52]
+  function formula(u, a, part = 'd') {
+    const row = formulas[a]?.[part]
+    if (!row) return null
+    const [base, times] = row, now = attributes(u), born = profile(u)
+    const magic = part === 'h' || arcane.includes(+a) || now.spell
+    const value = magic ? now.matk : now.atk, start = born[magic ? 1 : 0]
+    const fixed = base + (part === 'h' || formulas[a].raw ? 0 : 4) - Math.round(times * start)
+    const total = fixed + Math.round(times * value)
+    return { stat: magic ? 'matk' : 'atk', value, times, fixed, total, extra: total - fixed - Math.round(times * start), grown: value - start }
+  }
+  // The base to hand to a blow: contest() then adds the attribute itself once.
+  const forBlow = (u, a, n, part) => {
+    const f = formula(u, a, part)
+    return f ? n + f.extra - f.grown : n
+  }
+  // The amount for anything that meets no defense: healing and seals.
+  const outright = (u, a, part = 'h') => {
+    const f = formula(u, a, part)
+    return formulas[a][part][0] + f.extra
+  }
   // Existing skill powers are calibrated against four points of resistance.
   function contest(u,t,base,spell) {
     const a = attributes(u), b = attributes(t)
@@ -1614,7 +1655,13 @@ const Game = (() => {
   function spellDamage(s,u,p,n,fx,kind,magic) {
     const t = at(s,p)
     if (t?.enemy) hit(s,p,Math.max(1,contest(u,t,n,magic).net),fx,kind,null,false,false,false,u)
-    else if (obj(s,p)) hit(s,p,n,fx,kind)
+    else if (obj(s,p)) hit(s,p,Math.max(1, n + lift(u, magic)),fx,kind)
+  }
+  // Objects have no defense, so contest() never sees them: add what the caster has gained here.
+  function lift(u, magic) {
+    if (!u || u.enemy) return 0
+    const a = attributes(u), i = Number(magic ?? a.spell)
+    return (i ? a.matk : a.atk) - profile(u)[i]
   }
   function strike(s, u, t, base, from = u.p, aimed = true) {
     const d = dist(from, t.p)
@@ -1705,6 +1752,7 @@ const Game = (() => {
       victim = t || o
     if (!victim) return
     if (!t && o.kind === 7) return crackDam(s, p, o, fx)
+    if (source && !t && !fall) n = Math.max(1, n + lift(source))
     const detail = source && t ? strike(s, source, t, n, source.p, aimed) : null
     const before = t && phase(t)
     const shot = detail || (areaSource && t && {damage:n,crit:attributes(areaSource).crit,multiplier:attributes(areaSource).mult})
@@ -2128,7 +2176,7 @@ const Game = (() => {
     const dx = Math.sign(X(p) - X(u.p)),
       dy = Math.sign(Y(p) - Y(u.p))
     const t = at(s, p)
-    hit(s, p, 26, fx, 'gold', u)
+    hit(s, p, forBlow(u, 2, 26), fx, 'gold', u)
     if (!t?.hp) return
     let slide = 2
     for (let i = 0; i < slide; i++) {
@@ -2322,6 +2370,18 @@ const Game = (() => {
   function act(s, u, a, p, first = null, options = {}) {
     return credited(u, () => actNow(s, u, a, p, first, options))
   }
+  // Skills with a strength roll to hit. The rest always land.
+  const strength = (a) => skills[a].base || { 1: 38, 2: 26, 4: 30, 8: 32 }[a]
+  // Every foe this skill can be aimed at right now, by unit id, with its chance to hit.
+  function aims(s, u, a, first = null) {
+    const out = {}
+    if (a <= 0) return out
+    for (const p of targets(s, u, a, first)) {
+      const t = at(s, p)
+      if (t?.enemy) out[t.id] = strength(a) ? strike(s, u, t, strength(a)).accuracy : 100
+    }
+    return out
+  }
   function actNow(s, u, a, p, first, options) {
     if (!u.hp || u.enemy || s.result || !a || !targets(s, u, a, first).includes(p)) return false
     if (a === 6 && (first === null || !targets(s, u, a).includes(first))) return false
@@ -2349,7 +2409,7 @@ const Game = (() => {
     note(s, u.name + ' used ' + skills[a].name + '.')
     if ([1, 4, 8, 14, 17, 20, 23, 26, 32, 38].includes(a)) gain(u, 10)
     const t = at(s, p)
-    const base = skills[a].base || { 1: 38, 2: 26, 4: 30, 8: 32 }[a]
+    const base = strength(a)
     let info = t?.enemy && base ? strike(s, u, t, base) : null
     if (info && info.accuracy < 100 && !options.preview) {
       // Undo restores the draw as well as the board. Hovering never consumes it.
@@ -2368,7 +2428,7 @@ const Game = (() => {
         break
       case 3:
         u.p = p
-        for (const q of near(p)) if (!at(s, q) || at(s, q).enemy) hit(s, q, 48, fx, 'gold', u, false)
+        for (const q of near(p)) if (!at(s, q) || at(s, q).enemy) hit(s, q, forBlow(u, a, 48), fx, 'gold', u, false)
         s.board[p].h = Math.max(1, height(s, p))
         break
       case 4:
@@ -2384,10 +2444,10 @@ const Game = (() => {
           const t = at(s, q)
           if (a === 5) floodTile(s, q, fx)
           else s.board[q].thornsUntil = s.turn + 1
-          if (a === 5 && t && !t.enemy) heal(s, t, 34, fx)
+          if (a === 5 && t && !t.enemy) heal(s, t, outright(u, a), fx)
           if (a === 9 && t?.enemy) {
             t.briar = t.bound = true
-            spellDamage(s,u,q,16,fx,'leaf',true)
+            spellDamage(s,u,q,forBlow(u, a, 16),fx,'leaf',true)
           }
         }
         break
@@ -2411,7 +2471,7 @@ const Game = (() => {
         flashFire(s, p, fx, t)
         break
       case 10:
-        s.marks.push({ p, n: 55, fire: true, by: u.id })
+        s.marks.push({ p, n: outright(u, a, 'd'), fire: true, by: u.id })
         break
       case 11:
         u.guard = true
@@ -2622,10 +2682,10 @@ const Game = (() => {
     return kind === 'turns' ? s.turn <= n : (s.feats?.[kind] || 0) >= n
   }
   // One star each: victory, nobody fallen, and the chapter's own challenge.
+  const unbroken = (s) => s.units.every((u) => u.enemy || u.k === 13 || u.hp > 0)
   function stars(s) {
     if (s.result !== 'won') return 0
-    const safe = s.units.every((u) => u.enemy || u.k === 13 || u.hp > 0)
-    return 1 + 2 * safe + 4 * questMet(s)
+    return 1 + 2 * unbroken(s) + 4 * questMet(s)
   }
   // The same save always offers the same three blessings.
   function offers(s) {
@@ -3007,6 +3067,7 @@ const Game = (() => {
     reinforcements,
     fallen,
     questMet,
+    unbroken,
     stars,
     offers,
     phase,
@@ -3014,6 +3075,9 @@ const Game = (() => {
     hasCover,
     fogged,
     FOG,
+    aims,
+    formula,
+    formulas,
     flammable,
     spiritOf,
     manaBonus,
