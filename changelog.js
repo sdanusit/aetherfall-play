@@ -2,6 +2,31 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.16', '2026-12-29', [
+      ['All 18 stages are redrawn on a field a third larger, each with its own shape and its water in a different place', 'จัดสนามใหม่ทั้ง 18 ด่าน ใหญ่ขึ้นหนึ่งในสาม แต่ละด่านหน้าตาไม่ซ้ำกัน น้ำอยู่คนละที่'],
+      ['Mountains nobody can enter. Shove a foe into one for heavy damage', 'มีภูเขาที่เดินเข้าไม่ได้ ผลักศัตรูไปกระแทกภูเขาจะเจ็บหนัก'],
+      ['Storm crystals: break one and lightning runs through all the water it touches, friends included', 'ผลึกสายฟ้า ตีแตกแล้วไฟฟ้าวิ่งไปทั่วน้ำที่ติดกัน โดนทุกตัวในน้ำรวมทั้งพวกเรา'],
+      ['Boulders: strike one and it rolls over everybody in its way', 'หินกลิ้ง ตีแล้วกลิ้งทับทุกคนที่ขวางทาง'],
+      ['Two new foes: Stonehorn charges you into water, walls and ravines, and the Mire Shaman heals its friends', 'ศัตรูใหม่ 2 ตัว เขาศิลาพุ่งชนให้ตกน้ำ อัดภูเขา หรือตกเหว และหมอผีบึงรักษาพวกเดียวกัน'],
+      ['Foes use crystals and boulders against you, step around danger, and some guard a post until you come close', 'ศัตรูใช้ผลึกกับหินเล่นงานเราได้ หลบจุดอันตราย และบางตัวเฝ้าจุดจนกว่าเราจะเข้าใกล้'],
+      ['Kael’s arrows are now lances of light that burst on the target', 'ลูกธนูของเคลเป็นลำแสงพุ่งแรง แล้วระเบิดแสงใส่เป้าหมาย'],
+      ['A battle left open on an old field starts again on the new one. Heroes, gear and cleared stages are kept', 'ด่านที่เล่นค้างบนสนามเก่าจะเริ่มใหม่ ส่วนฮีโร่ อุปกรณ์ และด่านที่ผ่านแล้วยังอยู่ครบ'],
+    ]],
+    ['1.15', '2026-12-29', [
+      ['Enhance stones now come in four grades, with separate stones for weapons and armor. Later chapters drop better ones', 'หินตีบวกแบ่งเป็น 4 เกรด แยกหินอาวุธกับหินเกราะ บทหลัง ๆ ดรอปเกรดสูงขึ้น'],
+      ['Armor can be enhanced: more HP, and more armor every 3 levels', 'ตีบวกชุดเกราะได้แล้ว เพิ่มพลังชีวิตทุกขั้น และเพิ่มเกราะทุก 3 ขั้น'],
+      ['Weapons and armor are found in stages. The map shows what each stage drops and how likely it is', 'อาวุธและเกราะต้องหาจากด่าน หน้าแผนที่บอกว่าด่านไหนดรอปอะไร โอกาสเท่าไร'],
+      ['Four wins without gear make the fifth certain, and a repeat breaks into 2 stones', 'ชนะ 4 ครั้งยังไม่ได้อุปกรณ์ ครั้งที่ 5 ได้แน่นอน ของซ้ำแยกเป็นหิน 2 ก้อน'],
+      ['Three stones of a grade fuse into one of the next', 'รวมหิน 3 ก้อนเป็นเกรดถัดไป 1 ก้อนได้'],
+      ['High attribute ranks cost more points, and heroes who fight earn more than those who rest', 'ค่าสถานะขั้นสูงใช้แต้มมากขึ้น และฮีโร่ที่ลงสนามได้แต้มมากกว่าตัวที่พัก'],
+      ['Everything you own stays: gear and levels are kept, spare stones become star shards, and points are returned', 'ของเดิมอยู่ครบ อาวุธ เกราะ และขั้นตีบวกไม่หาย หินที่เหลือเป็นเศษดาว แต้มคืนให้อัปใหม่'],
+    ]],
+    ['1.14', '2026-12-29', [
+      ['Home page: one big Play button takes a new player straight to the first stage, and becomes Continue later', 'หน้าแรกมีปุ่มใหญ่ “เริ่มเล่น” พาเข้าด่านแรกทันที ถ้าเคยเล่นแล้วจะเป็น “เล่นต่อ”'],
+      ['Chapter 1, stage 3: one of the boss’s guards is now an ordinary Hollow', 'บท 1 ด่าน 3 ง่ายลง ลูกน้องบอสตัวหนึ่งเปลี่ยนเป็นฮอลโลว์ธรรมดา'],
+      ['The upgrade button after a victory stands out while you have points to spend', 'หลังชนะ ปุ่มอัปสเตตัสจะเป็นสีทองจนกว่าจะใช้แต้มกับหินหมด'],
+      ['Each player keeps their own tower record', 'สถิติหอคอยแยกของแต่ละผู้เล่นแล้ว'],
+    ]],
     ['1.13', '2026-12-26', [
       ['Allies assist from any side: hit a foe with a first skill, and a hero who can also reach it strikes too', 'ช่วยตีง่ายขึ้น ใช้สกิลแรกตีศัตรูที่เพื่อนตีถึง เพื่อนจะตีซ้ำให้ ไม่ต้องยืนตรงข้ามกันแล้ว'],
       ['Standing on opposite sides is now a Pincer: a stronger hit with a bonus effect', 'ยืนฝั่งตรงข้ามกันเรียกว่า “หนีบ” ตีแรงกว่าและมีผลพิเศษ'],

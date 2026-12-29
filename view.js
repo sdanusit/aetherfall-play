@@ -115,8 +115,7 @@ const View = (() => {
     c.restore()
   }
   // Camera offsets are in stage pixels. HUD coordinates never pass through this transform.
-  const initialZoom = navigator.maxTouchPoints > 0 ? 1.22 : 1.14
-  let zoom = initialZoom,
+  let zoom = 1,
     panX = 0,
     panY = 0
   const touches = new Map()
@@ -133,14 +132,28 @@ const View = (() => {
     // Let the nearest and farthest tiles slide clear of the skill bar and the turn order.
     const spare = innerHeight / (2 * scale),
       hud = Math.min(top / scale, 115),
-      reach = 9 / (1 - 9 * perspective),
-      back = 9 / (1 + 9 * perspective),
+      near = Math.max(...G.cells.map((p) => G.X(p) + G.Y(p) - 9)),
+      far = Math.max(...G.cells.map((p) => 9 - G.X(p) - G.Y(p))),
+      reach = near / (1 - near * perspective),
+      back = far / (1 + far * perspective),
       lowest = 450 + (centerY + (reach + 1) * h - 450) * zoom,
       highest = 450 + (centerY - (back + 1) * h - 90 - 450) * zoom
     panY = Math.max(
       Math.min(-spare * (zoom - 1), 725 + hud - lowest),
       Math.min(Math.max(spare * (zoom - 1), 165 - hud - highest), panY),
     )
+  }
+  // A battle opens with the whole field in view if its tiles are big enough to touch, and otherwise on the party.
+  const FINGER = 64
+  function frameParty() {
+    zoom = Math.max(1, Math.min(1.5, FINGER / (2 * w * scale)))
+    const party = G.alive(model.s, false).map((u) => coord(u.p))
+    if (party.length) {
+      const middle = (i) => party.reduce((n, v) => n + v[i], 0) / party.length
+      panX = (800 - middle(0)) * zoom
+      panY = (450 - middle(1)) * zoom
+    }
+    clampCamera()
   }
   function anchor(x, y, distance = 1) {
     return { x: (x - 800 - panX) / zoom, y: (y - 450 - panY) / zoom, distance, zoom }
@@ -375,8 +388,10 @@ const View = (() => {
     dpr = Math.min(devicePixelRatio, 2, 2560 / W)
     canvas.width = W * dpr
     canvas.height = H * dpr
+    // Tiles are as wide as lets both far corners of the field into view at normal zoom.
     h = 36.25 + dy * 0.082
-    w = Math.min(66 + dx * 0.06, h / 0.6 + dx * 0.018)
+    w = Math.min((780 + dx) / 13.65, h / 0.6 + dx * 0.018)
+    h = Math.min(h, w * 0.66)
     clampCamera()
     cache = null
   }
@@ -1974,13 +1989,15 @@ const View = (() => {
       ellipse(x, y, 36 - 8 * beat, 17 - 4 * beat, null, col, 2)
     }
     const o = hover != null && s.board[hover]?.obj
-    if (o?.kind === 6)
-      for (const p of G.slidePath(s, hover)) {
-        c.save()
-        topClip(p, ...coord(p))
-        poly(diamond(p, 0.94), '#d9f2ff70', '#ffffff', 2)
-        c.restore()
-      }
+    // A boulder rolls away from whoever strikes it, so its lane follows the active hero.
+    const lane = [6, 8, 9].includes(o?.kind) ? G.trapPath(s, hover, s.units[model.id]?.enemy ? null : s.units[model.id]?.p) || [] : []
+    for (const p of lane) {
+      c.save()
+      topClip(p, ...coord(p))
+      const [fill, edge] = o.kind === 8 ? ['#ffe04a60', '#fff6b8'] : o.kind === 9 ? ['#ff9c4a60', '#ffd9a8'] : ['#d9f2ff70', '#ffffff']
+      poly(diamond(p, 0.94), fill, edge, 2)
+      c.restore()
+    }
     // Once cracked, or when pointed at, the dam shows how far its water would reach.
     if (map.dam) {
       const p = G.cells.find((p) => s.board[p].obj?.kind === 7)
@@ -2033,12 +2050,41 @@ const View = (() => {
       ellipse(x + (rand(i * 5) - 0.5) * wide * 0.6, y - 34 + t * 50, 2.6, 4 - t * 2, 'rgba(190,247,255,' + 0.85 * (1 - t) + ')')
     }
   }
+  // Small arcs leap around a storm crystal now and then.
+  function crackle(p, x, y) {
+    const beat = Math.floor(now / 130) + p * 7
+    if (rand(beat) < 0.45) return
+    const a = rand(beat + 1) * tau, r = 26 + rand(beat + 2) * 16
+    const at = (k) => [x + Math.cos(a + k * 0.5) * r + (rand(beat + k * 9) - 0.5) * 9, y - 34 + Math.sin(a + k * 0.5) * r * 0.8 + (rand(beat + k * 5) - 0.5) * 9]
+    const points = [0, 1, 2, 3].map(at)
+    poly(points, null, '#47d9ff', 4, false)
+    poly(points, null, '#f4ffff', 1.6, false)
+  }
+  // Mountains share one foot line with the tile. Two shapes, mirrored and sized a little differently, make a range.
+  // One that would hide somebody, or a tile being chosen, turns to glass.
+  const behind = (p) => [G.offset(p, -1, -1), G.offset(p, -1, 0), G.offset(p, 0, -1)]
+  function mountain(p) {
+    const [x, y] = coord(p), img = art.mountains
+    const kin = [[1, 0], [0, 1], [-1, 0], [0, -1]].filter(([a, b]) => G.rock(model.s, G.offset(p, a, b))).length
+    const tall = 0.9 + 0.075 * kin + 0.12 * rand(p * 3), side = rand(p * 5) < 0.5 ? -1 : 1
+    const [back, ...near] = behind(p)
+    const hides = (q) => q != null && (G.at(model.s, q) || G.obj(model.s, q) || (!model.busy && (hover === q || model.legal.includes(q))))
+    const veil = hides(back) ? 0.42 : near.some((q) => q != null && G.at(model.s, q)) ? 0.8 : 1
+    const wide = 139 / (1 - perspective * (G.X(p) + G.Y(p) - 9)), size = 300, high = wide * tall
+    c.save()
+    c.globalAlpha *= veil
+    c.translate(x, y + h * 1.12)
+    c.scale(side, 1)
+    c.drawImage(img, G.theme(model.s.level) * size, (rand(p * 7) < 0.45 ? 1 : 0) * size, size, size, -wide / 2, -high, wide, high)
+    c.restore()
+  }
   function prop(p, o) {
     const [x, y] = coord(p),
       k = o.kind,
-      size = [102, 82, 0, 73, 105, 91, 88, 104][k]
+      size = [102, 82, 0, 73, 105, 91, 88, 104, 92, 82][k]
     shadow(x + 4, y + 5, 62)
     if (k === 1 || k === 4) glow(x, y - 40, 72, k === 1 ? '#00ffe6' : '#dc27ff', 0.47)
+    if (k === 8) glow(x, y - 34, 84, '#ffe25e', 0.36 + 0.16 * (reducedMotion.matches ? 0 : Math.sin(now / 240 + p)))
     if (k === 5) iceWall(p, x, y, o.hp < o.max)
     else if (k === 6) cornice(p, x, y, o.dir)
     else if (k === 7) dam(x, y, o)
@@ -2048,13 +2094,14 @@ const View = (() => {
         const v = (now * 0.0006 + rand(i)) % 1
         glow(x + rand(i + p) * 65 - 32, y - v * 100, 5, '#fffabc', Math.sin(v * pi))
       }
+    if (k === 8 && !reducedMotion.matches) crackle(p, x, y)
     if (k === 7) {
       // Two pips, one for each blow it can still take.
       for (let i = 0; i < o.max; i++) {
         const a = x + (i - 0.5) * 24, b = y - size - 6
         poly([[a, b - 8], [a + 9, b], [a, b + 8], [a - 9, b]], i < o.hp ? '#6fe9ff' : '#142433', '#0a1622', 2.4)
       }
-    } else if (o.hp < o.max || k === 4 || (hover === p && k !== 6))
+    } else if (o.hp < o.max || k === 4 || (hover === p && ![6, 8, 9].includes(k)))
       health(x, y - size - 1, o.hp / o.max, k === 4 ? '#ed75ff' : '#ffdd87')
   }
   function health(x, y, f, color, len = 44) {
@@ -2450,7 +2497,11 @@ const View = (() => {
     [[36,0,305,325],[390,0,321,322],[739,0,313,325],[1060,0,386,325]],
     [[12,330,330,358],[352,332,357,356],[731,325,329,363],[1064,337,383,351]],
     [[25,720,308,345],[351,720,350,345],[730,690,286,375],[1012,720,434,345]],
+    [[0,0,255,294],[279,0,270,287],[573,0,265,242],[862,0,270,246]],
+    [[0,323,229,275],[253,323,282,258],[559,323,252,293],[835,323,294,264]],
   ]
+  // The first three rows live on one sheet, the later recruits on a second.
+  const raiderArt = (job) => (G.raiders[job].row < 3 ? 'raiders' : 'raiders2')
   function drawRaider(u,x,y,size,sample,restFrame=0) {
     const row = G.raiders[u.job].row
     const frame = !sample ? restFrame : anim.walk ? (Math.floor(Motion.stride(anim)*2)%2 ? 1 : 0)
@@ -2460,7 +2511,7 @@ const View = (() => {
     c.save()
     c.translate(x,y)
     c.scale((sample?.flip ?? u.flip) ? -scale : scale,scale)
-    c.drawImage(art.raiders,...rect,-rect[2]/2 - (row===2 && frame===3 ? 40 : 0),-rect[3],rect[2],rect[3])
+    c.drawImage(art[raiderArt(u.job)],...rect,-rect[2]/2 - (row===2 && frame===3 ? 40 : 0),-rect[3],rect[2],rect[3])
     if (!held(u)) {
       const t = reducedMotion.matches ? 0 : now/230 + u.id
       if (row===2 && !sample) glow(-108,-154,23+6*Math.cos(t*3),'#ff8224',.85)
@@ -3070,6 +3121,9 @@ const View = (() => {
   const ignis = IgnisFire.create({
     c, art, rand, coord, glow, poly, ellipse, still: () => reducedMotion.matches, now: () => now,
   })
+  const lance = LightBeam.create({
+    c, rand, coord, glow, poly, ellipse, still: () => reducedMotion.matches, now: () => now,
+  })
   const setPiece = Spectacle.create({
     fire: ignis,
     c: ctx,
@@ -3569,6 +3623,10 @@ const View = (() => {
     const [sx, sy] = coord(a.from),
       [tx, ty] = coord(a.target)
     if (ignis.owns(a.a)) return ignis.cast(a)
+    if (lance.owns(a)) {
+      lance.charge(a)
+      return lance.flight(a)
+    }
     const col = palette[a.kind]
     const dir = Math.sign(tx - sx) || 1
     const hero = model.s.units[a.id]
@@ -3644,44 +3702,18 @@ const View = (() => {
       glow(sx, sy - 40, 60, col, 0.4 * Math.sin(pi * t))
     } else {
       const charge = span(r, 0.05, 0.75) * (1 - span(t, a.release, a.hit + 0.07))
-      const px = sx + dir * (a.bow ? 45 : 10 + 22 * Math.sin(r * pi)),
-        py = sy - (a.bow ? 65 : 66 + 57 * span(r, 0.1, 0.8))
+      const px = sx + dir * (10 + 22 * Math.sin(r * pi)),
+        py = sy - (66 + 57 * span(r, 0.1, 0.8))
       if (charge > 0) {
         c.globalAlpha = charge
-        glow(px, py, a.bow ? 24 : 44, col, 0.86)
-        if (a.bow) {
-          const pull = span(r, 0.12, 0.88) * (1 - span(t, a.release, a.release + 0.055))
-          const nock = sx + dir * (34 - 47 * pull)
-          poly(
-            [
-              [px, py - 32],
-              [nock, py],
-              [px, py + 32],
-            ],
-            null,
-            '#fff8cc',
-            1.6,
-            false,
-          )
-          poly(
-            [
-              [nock, py],
-              [nock + dir * 68, py],
-            ],
-            null,
-            col,
-            3,
-            false,
-          )
-        } else {
-          circle(sx, sy, 55 * charge, col, 4)
-          for (let j = 0; j < 14; j++) {
-            const angle = j * 2.4 + r * 5,
-              rad = (1 - r) * 62 + 8
-            const x = px + Math.cos(angle) * rad,
-              y = py + Math.sin(angle) * rad
-            ellipse(x, y, 1.8, 2.3, j % 3 === 0 ? '#ffffff' : col)
-          }
+        glow(px, py, 44, col, 0.86)
+        circle(sx, sy, 55 * charge, col, 4)
+        for (let j = 0; j < 14; j++) {
+          const angle = j * 2.4 + r * 5,
+            rad = (1 - r) * 62 + 8
+          const x = px + Math.cos(angle) * rad,
+            y = py + Math.sin(angle) * rad
+          ellipse(x, y, 1.8, 2.3, j % 3 === 0 ? '#ffffff' : col)
         }
         c.globalAlpha = 1
       }
@@ -3691,61 +3723,7 @@ const View = (() => {
         const flight = clamp((t - a.release) / (a.hit - a.release))
         const x0 = sx + dir * 46,
           y0 = sy - 67
-        if (a.bow) {
-          const pos = (q) => [mix(x0, tx, q), mix(y0, ty - 46, q) - Math.sin(q * pi) * 30]
-          const [x, y] = pos(flight),
-            [bx, by] = pos(Math.max(0, flight - 0.22))
-          c.globalAlpha = 1 - span(v, 0, 0.4)
-          for (let j = 0; j < 10; j++) {
-            const f = flight - j * 0.022
-            if (f >= 0) glow(...pos(f), 9 - j * 0.6, col, 1 - j * 0.1)
-          }
-          poly(
-            [
-              [bx, by],
-              [x, y],
-            ],
-            null,
-            '#fffac1',
-            3,
-            false,
-          )
-          c.save()
-          c.translate(x, y)
-          c.rotate(Math.atan2(ty - 46 - y0 - 30 * pi * Math.cos(flight * pi), tx - x0))
-          poly(
-            [
-              [15, 0],
-              [-7, -6],
-              [-3, 0],
-              [-7, 6],
-            ],
-            '#fffcda',
-            col,
-            2,
-          )
-          poly(
-            [
-              [-4, 0],
-              [-58, 0],
-            ],
-            null,
-            '#ffe391',
-            3,
-            false,
-          )
-          poly(
-            [
-              [-43, 0],
-              [-59, -6],
-              [-55, 0],
-              [-59, 6],
-            ],
-            col,
-          )
-          c.restore()
-          glow(x, y, 16, col)
-        } else if (a.a === 35) {
+        if (a.a === 35) {
           // Spirit breath fans out.
           const reach = span(flight, 0, 1)
           const angle = Math.atan2(ty - 45 - y0, tx - x0)
@@ -4801,10 +4779,101 @@ const View = (() => {
     if (e.caption && e.element !== 'gust') label('✦ ' + Locale.element(e.element), x, y - 88 - v * 24, e.element === 'rock' ? '#ffd29a' : '#e9f4ff', 22)
     c.restore()
   }
+  // Lightning jumps from the broken crystal to every side, then runs through each tile of the water it touched.
+  function stormBurst(e, v) {
+    const [x, y] = coord(e.p), fade = 1 - v, still = reducedMotion.matches
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    glow(x, y - 26, 190 * (1 - 0.4 * v), '#ffe667', 0.95 * fade)
+    ellipse(x, y, 40 + v * 150, 20 + v * 74, null, '#fff3a8', 5 * fade)
+    const beat = still ? 0 : Math.floor(now / 55)
+    for (const q of e.path) {
+      const far = G.dist(q, e.p), t = Math.max(0, Math.min(1, (v * 950 - far * 45) / 520))
+      if (!t || t === 1) continue
+      const [a, b] = coord(q), power = Math.sin(pi * t)
+      c.globalAlpha = power
+      poly(diamond(q, 0.96), '#39c9ff66', '#c9f8ff', 2.5)
+      glow(a, b - 8, 74, '#4fd6ff', 0.75)
+      for (let k = 0; k < 3; k++) {
+        const n = beat + q * 3 + k * 11
+        const points = Array.from({ length: 6 }, (_, i) => [a - 52 + i * 21 + (rand(n + i) - 0.5) * 12, b - 5 + (rand(n + i * 7) - 0.5) * 34])
+        poly(points, null, '#35c8ff', 6, false)
+        poly(points, null, '#ffffff', 2, false)
+      }
+      const t2 = G.at(model.s, q)
+      if (t2) {
+        const bolt = Array.from({ length: 6 }, (_, i) => [a + (rand(beat + q + i * 5) - 0.5) * 46, b - 8 - i * 19])
+        poly(bolt, null, '#ffe667', 6, false)
+        poly(bolt, null, '#ffffff', 2.2, false)
+      }
+    }
+    if (v < 0.5 && !still)
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4, d = v * (150 + rand(i) * 120), z = 5 + rand(i + 4) * 9
+        c.globalAlpha = 1 - v * 2
+        poly([[x + d * Math.cos(a), y - 30 + d * Math.sin(a) * 0.6 - z], [x + d * Math.cos(a) + z * 0.6, y - 30 + d * Math.sin(a) * 0.6], [x + d * Math.cos(a), y - 30 + d * Math.sin(a) * 0.6 + z]], '#ffe88a')
+      }
+    c.restore()
+    if (e.caption) label('⚡ ' + Locale.element('burst'), x, y - 104 - v * 22, '#fff1a0', 26)
+  }
+  // The boulder travels its lane, bouncing a little, and breaks where it stops.
+  function rollingStone(e, v) {
+    const lane = [e.p, ...e.path].map(coord), still = reducedMotion.matches
+    const go = (still ? 1 : Math.min(1, v / 0.68)) * (lane.length - 1), i = Math.min(lane.length - 2, Math.floor(go)), f = go - i
+    const [x, y] = lane.length < 2 ? lane[0] : lane[i].map((n, j) => n + (lane[i + 1][j] - n) * f)
+    c.save()
+    if (v < 0.68 && !still) {
+      const img = art.prop9, size = 84, hop = Math.abs(Math.sin(go * pi)) * 13
+      for (let k = 0; k < 7; k++) {
+        const back = Math.max(0, go - 0.25 - k * 0.16), j = Math.min(lane.length - 2, Math.floor(back))
+        const [a, b] = lane.length < 2 ? lane[0] : lane[j].map((n, z) => n + (lane[j + 1][z] - n) * (back - j))
+        ellipse(a + (rand(k) - 0.5) * 40, b + 6 - rand(k + 3) * 14, 15 - k, 9 - k * 0.6, 'rgba(205,184,150,' + (0.5 - k * 0.06) + ')')
+      }
+      ellipse(x, y + 8, 34, 14, '#0008')
+      c.translate(x, y - 32 - hop)
+      c.rotate((lane.at(-1)[0] < lane[0][0] ? -1 : 1) * go * 2.4)
+      // The wedge stays behind: only the round part of the picture rolls.
+      c.beginPath()
+      c.arc(0, 0, size * 0.46, 0, tau)
+      c.clip()
+      c.drawImage(img, 0, 0, img.width * 0.97, img.height * 0.9, -size / 2, -size / 2, size, size)
+    } else {
+      const f2 = still ? v : (v - 0.68) / 0.32
+      c.globalAlpha = 1 - f2
+      for (let k = 0; k < 13; k++) {
+        const a = k * 2.4, d = f2 * (46 + rand(k) * 58), z = 5 + rand(k + 7) * 9, up = Math.sin(pi * f2) * (18 + rand(k + 2) * 34)
+        const px = x + d * Math.cos(a), py = y - 10 + d * Math.sin(a) * 0.5 - up
+        poly([[px - z, py], [px - z * 0.2, py - z], [px + z, py - z * 0.2], [px + z * 0.3, py + z]], k % 2 ? '#a39c90' : '#77706a', '#2c2723', 1.2)
+      }
+    }
+    c.restore()
+    if (e.caption) label('✦ ' + Locale.element('roll'), ...lane[0].map((n, j) => n - (j ? 96 + v * 20 : 0)), '#ffd9a8', 24)
+  }
+  // Somebody was thrown against a mountain.
+  function slam(e, v) {
+    const [x, y] = coord(e.p), [a, b] = coord(e.wall), mx = (x + a) / 2, my = (y + b) / 2 - 34, fade = 1 - v
+    c.save()
+    c.globalAlpha = Math.min(1, fade * 2)
+    glow(mx, my, 100 * (1 - 0.3 * v), '#ffd9a0', 0.8 * fade)
+    for (let i = 0; i < 9; i++) {
+      const t = i * 0.7, d = 16 + v * 78
+      poly([[mx + Math.cos(t) * d * 0.45, my + Math.sin(t) * d * 0.4], [mx + Math.cos(t) * d, my + Math.sin(t) * d * 0.85]], null, '#fff3d2', 4 * fade, false)
+    }
+    if (!reducedMotion.matches)
+      for (let i = 0; i < 10; i++) {
+        const t = i * 2.4, d = v * (30 + rand(i) * 60), z = 4 + rand(i + 5) * 7, px = mx + d * Math.cos(t), py = my + d * Math.sin(t) * 0.5 + v * v * 60
+        poly([[px - z, py], [px, py - z], [px + z, py]], i % 2 ? '#a88b6c' : '#6f5642', '#33211a', 1)
+      }
+    c.restore()
+    if (e.caption) label('✦ ' + Locale.element('slam'), mx, my - 74 - v * 20, '#ffe0b0', 24)
+  }
   function elementalBurst(e, v) {
     if (e.element === 'shatter' && !reducedMotion.matches) return iceBreak(e, v)
     if (e.element === 'surge') return surge(e)
     if (['bolt', 'rock', 'slide', 'gust'].includes(e.element)) return nature(e, v)
+    if (e.element === 'burst') return stormBurst(e, v)
+    if (e.element === 'roll') return rollingStone(e, v)
+    if (e.element === 'slam') return slam(e, v)
     const [x, y] = coord(e.p)
     const tint = palette[e.kind]
     const f = 1 - v
@@ -4921,6 +4990,7 @@ const View = (() => {
     }
     if (e.contact) return contact(e, v)
     if (e.burst) return burst(e, v)
+    if (e.lance) return lance.impact(e, v)
     if (e.chain != null) {
       const [x, y] = coord(e.p),
         [xx, yy] = coord(e.chain)
@@ -5112,6 +5182,7 @@ const View = (() => {
       if (model.s.board[p].rune && (!outlining || G.at(model.s, p)))
         objects.push([coord(p)[1] + 18, () => floorRune(p, true)])
       if (o) objects.push([coord(p)[1], () => prop(p, o)])
+      if (G.rock(model.s, p)) objects.push([coord(p)[1], () => mountain(p)])
     }
     // A starting number goes behind any hero standing in front of it, but over runes and scenery.
     if (model.s.deploying)
@@ -5534,7 +5605,7 @@ const View = (() => {
         const caption = !sounded.has(e.element)
         if (caption) AudioScene.play(e.element)
         sounded.add(e.element)
-        effects.push({ ...e, caption, start: now + 80, ms: e.element === 'surge' ? 2000 : e.element === 'slide' ? 1300 : e.element === 'gust' ? 1200 : 950, ...(e.element === 'surge' && { start: now, before: painted }) })
+        effects.push({ ...e, caption, start: now + 80, ms: e.element === 'surge' ? 2000 : e.element === 'slide' ? 1300 : e.element === 'gust' ? 1200 : e.element === 'burst' ? 1250 : e.element === 'roll' ? 500 + 110 * e.path.length : 950, ...(e.element === 'surge' && { start: now, before: painted }) })
         continue
       }
       const start = now
@@ -5563,7 +5634,10 @@ const View = (() => {
         })
       }
       if (anim?.a !== 14 && e.kind !== 'miss' && (!e.num || counts[e.p] === 1))
-        effects.push({ p: e.p, kind: e.kind, slash: !!anim?.melee, ms: anim?.melee ? 380 : 560, start })
+        if (anim && lance.owns(anim)) {
+          effects.push({ p: e.p, from: anim.from, kind: anim.kind, lance: true, ms: anim.fast ? 620 : 900, start })
+          if (e.num && !anim.fast) hitStop(45)
+        } else effects.push({ p: e.p, kind: e.kind, slash: !!anim?.melee, ms: anim?.melee ? 380 : 560, start })
     }
   }
   // Load only what the current battle draws. Anything else waits until it is needed.
@@ -5598,14 +5672,16 @@ const View = (() => {
   const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
     const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
-    if ((G.maps[level].tiles || []).some(([, t]) => t.obj?.kind === 6)) list.add('prop6')
+    if (G.maps[level].tiles.some(([, t]) => t.obj?.kind === 6)) list.add('prop6')
     if (G.maps[level].dam) list.add('prop7')
+    for (const [kind, ground, key] of [[8, 0, 'prop8'], [9, 0, 'prop9'], [0, 'rock', 'mountains']])
+      if (G.maps[level].tiles.some(([, t]) => (kind ? t.obj?.kind === kind : t.ground === ground))) list.add(key)
     // Rift crystals can call either basic foe.
     const called = G.maps[level].objective === 'crystals' ? [{ k: 3 }, { k: 4 }] : []
     const cast = [...party.map((k) => ({ k })), ...foes, ...called]
     if (party.includes(12)) cast.push({ k: 13 })
     for (const { k, job } of cast) {
-      if (G.raiders[job]) list.add('raiders')
+      if (G.raiders[job]) list.add(raiderArt(job))
       list.add('unit' + k).add('idle' + k).add(CombatFrames.key(k))
       if (k < 3) list.add('bust' + k)
       if (k >= 6) list.add('attack' + k)
@@ -5633,6 +5709,7 @@ const View = (() => {
     model = m
     bindNavigation()
     resize()
+    frameParty()
     window.addEventListener('resize', resize)
     requestAnimationFrame(frame)
   }
@@ -5657,6 +5734,7 @@ const View = (() => {
       anim = null
       effects = []
       reactions.clear()
+      frameParty()
     },
     dirty() {
       cache = null

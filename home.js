@@ -54,12 +54,16 @@ function homeScreen() {
             '</div>' +
             Profiles.chip() +
             '<div class="homeLinks">' +
-            (latest ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1])) : '') +
+            // One obvious way in: straight to the first stage for a new player, back to the battle for everyone else.
+            (latest
+              ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1]))
+              : homeButton('startGame', L('Play', 'เริ่มเล่น'), L('Chapter ', 'บท ') + (Math.floor(frontier() / Game.CHAPTER) + 1) +
+                  L(' · Stage ', ' · ด่าน ') + ((frontier() % Game.CHAPTER) + 1) + ' · ' + tr(Game.maps[frontier()].name))) +
             homeButton('campaignGame', L('Campaign', 'แคมเปญ'), L('Choose a chapter', 'เลือกด่านที่ต้องการเล่น')) +
             homeButton('towerGame', L('Endless Tower', 'หอคอยไร้ยอด'), climb && climb.result !== 'lost'
               ? L('Continue · Floor ', 'ปีนต่อ · ชั้น ') + climb.tower.floor
               : Heroes.towerBest() ? L('Best · Floor ', 'สถิติ · ชั้น ') + Heroes.towerBest() : L('Random floors · One life', 'สุ่มด่าน · พลาดแล้วเริ่มใหม่')) +
-            homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare() ? '<img src="art/point.webp" alt=""><img src="art/stone.webp" alt=""> ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
+            homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare(slots[latest - 1]?.party || [0, 1, 2]) ? '<img src="art/point.webp" alt="">' + Heroes.gem('weapon', 0) + ' ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
             homeButton(
               'practiceGame',
               L('Practice', 'สนามทดลอง'),
@@ -101,6 +105,7 @@ function homeScreen() {
       $('practiceGame').onclick = enterLab
       $('towerGame').onclick = () => resume('tower')
       if (latest) $('resumeGame').onclick = () => resume(latest)
+      else $('startGame').onclick = () => resume(frontier() + 1)
     } else {
       $('homeBack').onclick = () => {
         location.hash = 'home'

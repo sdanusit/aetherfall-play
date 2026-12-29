@@ -387,7 +387,21 @@ const AudioScene = (() => {
       for (let i = 0; i < 5; i++) sweep(260 - i * 30, 60, 0.7, 0.55 / (1 + i * 0.4), i % 2 ? 0.5 : -0.5, 0.18 + i * 0.21, 0.08)
       return
     }
-    if (k === 'rock') return stone(0, true)
+    if (k === 'rock' || k === 'slam') return stone(0, true)
+    if (k === 'burst') {
+      // Glass breaks, then the charge runs away through the water.
+      fracture(0, false)
+      sample('crack', 0.9, 1.3)
+      sample('boom', 0.8, 0.85, 0, 0.04)
+      for (let i = 0; i < 7; i++) sweep(5200 - i * 420, 380, 0.24, 0.42, i % 2 ? 0.55 : -0.55, 0.05 + i * 0.075, 0.01, 2)
+      return
+    }
+    if (k === 'roll') {
+      stone(0, false)
+      tone(62, 0.9, 0.3, 'sine', 0.04, 44, 0.2)
+      for (let i = 0; i < 6; i++) sweep(330 + (i % 2) * 120, 110, 0.2, 0.5, i * 0.12 - 0.3, i * 0.13, 0.03)
+      return sample('boom', 0.6, 0.8, 0, 0.75)
+    }
     if (k === 'slide') {
       sample('crack', 0.7, 0.7)
       tone(58, 1.7, 0.3, 'sine', 0.05, 36, 0.3)

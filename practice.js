@@ -3,9 +3,8 @@ const Practice = (() => {
   const G = typeof module === 'undefined' ? Game : require('./rules.js')
   const enemies = [3, 4, 5, ...Object.keys(G.raiders)]
   function template(foe) {
-    if (!G.raiders[foe]) return G.start(foe === 5 ? 2 : 0).units.find((u) => u.k === foe)
-    const level = G.maps.findIndex((m) => m.foes.some(([, , job]) => job === foe))
-    return G.start(level).units.find((u) => u.job === foe)
+    const raider = G.raiders[foe]
+    return G.makeUnit([raider ? (raider.range > 1 ? 4 : 3) : foe, 0, raider ? foe : undefined], 0, foe === 5 ? 2 : 0)
   }
   function start(hero = 0, foe = 3, chain = false) {
     const elements = chain === 'elements'
@@ -13,6 +12,7 @@ const Practice = (() => {
     const party = elements ? [6, 2, 9, 0, 1] : [hero, ...G.heroes.filter((k) => k !== hero).slice(0, 2)]
     const s = G.start(0, [], false, party)
     const target = template(foe)
+    s.board = G.yard()
     // One foe card per training tile, without campaign reinforcements.
     s.units.length = party.length + 3
     s.waves = []

@@ -241,9 +241,9 @@ function unitInfo(u) {
       L('Steam · Ranged damage −50%', 'หมอกไอน้ำ · ดาเมจระยะไกล −50%'),
   ].filter(Boolean)
   return (
-    '<div class="heroCard"><img alt="" src="art/unit' +
-    u.k +
-    '.webp"><div><b>' +
+    '<div class="heroCard">' +
+    (G.raiders[u.job] ? Story.portrait(u.k, u.job) : '<img alt="" src="art/unit' + u.k + '.webp">') +
+    '<div><b>' +
     tr(u.name) +
     '</b> · ' +
     tr(u.role) +
@@ -428,16 +428,17 @@ function lessons() {
   box.hidden = !show
   if (!show) return
   const steps = [
-    ['shock', L('Shock the river', 'ช็อตสายน้ำ'), L('Lyra → Arc Bolt → an enemy standing in water. Everyone in that water is hit.', 'ไลรา → สายฟ้า → ศัตรูที่ยืนในน้ำ ทุกตัวในน้ำเดียวกันจะโดนด้วย')],
+    ['shock', L('Shock the river', 'ช็อตสายน้ำ'), L('Aim Lyra’s Arc Bolt at a foe in water, or break the storm crystal on the shore. Everyone in that water is hit.', 'ให้ไลรายิงสายฟ้าใส่ศัตรูในน้ำ หรือทุบผลึกสายฟ้าริมน้ำ ทุกตัวในน้ำนั้นจะโดนพร้อมกัน')],
     ['fall', L('Shove a foe into a chasm', 'ผลักศัตรูตกเหว'), L('Seren → Repulse. Stand opposite the chasm and look for the red FALL warning.', 'เซเรน → ผลัก ยืนให้ศัตรูอยู่ระหว่างเรากับเหว แล้วดูคำเตือน “ตกเหว” ก่อนยืนยัน')],
     ['assist', L('Fight together', 'ช่วยกันตี'), L('Use a first skill on a foe that an ally can also reach. The green line shows who helps.', 'ใช้สกิลแรกตีศัตรูที่เพื่อนก็ตีถึง เส้นสีเขียวบอกว่าใครจะช่วยตี')],
   ]
   const now = steps.find(([id]) => !s.feats[id])
-  box.innerHTML = '<strong>' + (now ? L('Learn by fighting', 'ฝึกระหว่างสู้') : L('All three learned!', 'ครบทั้งสามท่าแล้ว!')) + '</strong>' +
-    steps.map((v) => '<p class="' + (s.feats[v[0]] ? 'done' : v === now ? 'now' : '') + '">' +
-      (s.feats[v[0]] ? '✓ ' : '○ ') + v[1] + (v === now ? '<br><small>' + v[2] + '</small>' : '') + '</p>').join('') +
-    '<button>' + L('Hide', 'ซ่อน') + '</button>'
-  box.lastElementChild.onclick = () => {
+  // Only the move being learned is spelled out, so the panel stays clear of the party’s starting corner.
+  box.innerHTML = '<div><strong>' + (now ? L('Learn by fighting', 'ฝึกระหว่างสู้') : L('All three learned!', 'ครบทั้งสามท่าแล้ว!')) + '</strong>' +
+    '<span>' + steps.map((v) => (s.feats[v[0]] ? '✓' : v === now ? '●' : '○')).join(' ') + '</span>' +
+    '<button>' + L('Hide', 'ซ่อน') + '</button></div>' +
+    (now ? '<p>' + now[1] + '<br><small>' + now[2] + '</small></p>' : '')
+  box.querySelector('button').onclick = () => {
     s.noLessons = true
     save()
     lessons()
@@ -524,6 +525,8 @@ async function warnReinforcements() {
 function beginBattle() {
   if (!free() || !m.s.deploying) return
   delete m.s.deploying
+  // Names this battle, so its reward is paid once even if a manual save replays the ending.
+  m.s.run = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36)
   refresh()
   save()
   A.play('confirm')
@@ -883,6 +886,11 @@ function intentInfo(t) {
   const parts = []
   if (v.recovering) parts.push(v.resource === 'mana' ? L('MP rune', 'รูนมานา') : L('HP rune', 'รูนชีวิต'))
   if (v.stopped) parts.push(L('Skip action', 'ข้ามการกระทำ'))
+  else if (v.guarding) parts.push(L('Guards its post until you come close', 'เฝ้าจุดนี้ จะขยับเมื่อเราเข้าใกล้'))
+  else if (v.prop != null) {
+    parts.push(L('Strikes the ', 'จะตี') + tr(G.props[G.obj(m.s, v.prop).kind][0]))
+    for (const victim of v.splash) parts.push('✹ ' + tr(m.s.units[victim.id].name) + ' −' + victim.damage)
+  } else if (v.mend != null) parts.push(L('Heals ', 'รักษา ') + tr(m.s.units[v.mend].name))
   else if (v.target != null) {
     parts.push((v.ultimate ? L('Ultimate', 'ท่าไม้ตาย') : L('Attack', 'โจมตี')) +
       ' → ' + tr(m.s.units[v.target].name) + ' −' + v.damage)
@@ -892,6 +900,7 @@ function intentInfo(t) {
     for (const victim of v.splash || []) parts.push('✹ ' + tr(m.s.units[victim.id].name) + ' −' + victim.damage)
     if (v.gain) parts.push('✦ +' + v.gain)
     if (v.chain) parts.push(L('Pincer ', 'หนีบ ') + tr(m.s.units[v.chain.id].name) + ' −' + v.chain.damage)
+    if (v.bash) parts.push(v.bash.damage ? L('Slams it into the wall −', 'พุ่งชนอัดกำแพง −') + v.bash.damage : L('Drives it back', 'พุ่งชนจนถอย'))
     if (v.gap != null) parts.push(L('Lethal shove', 'ผลักตกเหว'))
     else if (v.lethal) parts.push(L('Lethal', 'ถึงตาย'))
     if (v.seals.length) parts.push(L('Delayed seals ', 'ตราระเบิดภายหลัง ') + v.seals.map(x => x.n).join(' / '))
@@ -972,6 +981,7 @@ function terrain(p) {
           ice: L('Ice · Slide up to 4 tiles', 'น้ำแข็ง · ผลักไกล 4 ช่อง'),
           snow: L('Snow · Costs 1 more step · Fire melts it', 'หิมะ · เดินเปลืองเพิ่ม 1 · ไฟละลายเป็นน้ำ'),
           gap: L('Ravine · Impassable', 'เหวลึก · เดินข้ามไม่ได้'),
+          rock: L('Mountain · Nobody can enter. Shove a foe into it for heavy damage', 'ภูเขา · ไม่มีใครเดินเข้าได้ ผลักศัตรูไปกระแทกจะเจ็บหนัก'),
           bridge: L('Stone bridge', 'สะพานหิน'),
         }[t.ground] +
         (t.h ? (t.ground === 'stone' ? '' : '<br>') + icon('high') + Locale.elevation(t.h) : '') +
@@ -1487,9 +1497,18 @@ async function enemyTurn() {
         spell = u.k === 4
       await V.play(
         Motion.attack(u, G.eclipseReady(s, u) ? 50 : spell ? 12 : 13, t.p, u.job === 'winter' ? 'guard' : spell && u.job !== 'bomber' ? 'arc' : 'fire', fast),
-        () => G.attack(s, u, plan.target, report),
+        () => G.attack(s, u, plan.target, report, plan),
       )
       if (report.chain) await playChain(s, report.chain)
+    } else if (plan.prop != null || plan.mend != null) {
+      // Striking an object on the field, or healing a friend, is an action like any other.
+      const p = plan.prop ?? s.units[plan.mend].p,
+        spell = u.k === 4
+      await V.play(
+        Motion.attack(u, spell ? 12 : 13, p, plan.mend != null ? 'heal' : spell && u.job !== 'bomber' ? 'arc' : 'fire', fast),
+        () => G.attack(s, u, null, null, plan),
+      )
+      if (plan.prop != null) await wait(duration(620))
     } else {
       G.attack(s, u, null)
       await wait(duration(100))
@@ -2161,15 +2180,25 @@ function battleReport(s) {
     '</tbody></table>' +
     (report.wild ? '<div class="wild">' + L('Fire, traps and seals dealt another ', 'ไฟ กับดัก และตราเวทในสนามทำดาเมจใส่ศัตรูอีก ') + report.wild + L(' damage', '') + '</div>' : '')
 }
-function rewardBox({ points, stones }) {
-  const item = (icon, n, name) => (n ? '<span class="prize"><img src="art/' + icon + '.webp" alt=""><b>+' + n + '</b>' + name + '</span>' : '')
-  return (
-    '<div class="prizes"><strong>' + L('Rewards', 'รางวัล') + '</strong>' +
-    (points || stones
-      ? item('point', points, L('status points for every hero', 'แต้มสเตตัสให้ฮีโร่ทุกคน')) + item('stone', stones, L('stones for the shared pool', 'หินตีบวกเข้ากองกลาง'))
-      : '<span class="prize">' + L('All rewards here are collected', 'รับรางวัลของด่านนี้ครบแล้ว') + '</span>') +
-    '</div>'
-  )
+const newGear = (reward) => reward?.gear && !reward.gear.repeat
+function rewardBox({ team, who, bench, stones, gear }) {
+  const line = []
+  if (gear && !gear.repeat)
+    line.push('<span class="prize found"><img src="art/unit' + gear.k + '.webp" alt=""><span><small>' + L('New gear for ', 'ของใหม่ของ') + tr(G.cast[gear.k][0]) + '</small><b>' +
+      Heroes.itemName(gear.k, gear.slot, gear.i) + '</b><small>' + Heroes.itemText(gear.k, gear.slot, gear.i) + '</small></span></span>')
+  if (team && (bench || who?.length))
+    line.push('<span class="prize"><img src="art/point.webp" alt=""><b>+' + team + '</b>' + (bench
+      ? L('points for heroes who fought · +' + bench + ' for the rest', 'แต้มให้ตัวที่ลงสนาม · ตัวอื่น +' + bench)
+      : L('point for ', 'แต้มให้ ') + who.map((k) => tr(G.cast[k][0])).join(', ')) + '</span>')
+  // The same stone is shown once, with how many fell.
+  const pile = new Map()
+  for (const v of Array.isArray(stones) ? stones : []) pile.set(v.kind + v.grade, { ...v, n: (pile.get(v.kind + v.grade)?.n || 0) + 1 })
+  for (const v of [...pile.values()].sort((a, b) => b.grade - a.grade || (a.kind < b.kind ? 1 : -1)))
+    line.push('<span class="prize">' + Heroes.gem(v.kind, v.grade) + '<b>+' + v.n + '</b>' + Heroes.gemName(v.kind, v.grade) + '</span>')
+  if (gear?.repeat)
+    line.push('<small class="repeat">' + L('A second ', 'ได้ ') + Heroes.itemName(gear.k, gear.slot, gear.i) + L(' was broken into 2 of these stones', ' ซ้ำ จึงแยกเป็นหิน 2 ก้อนรวมไว้ให้แล้ว') + '</small>')
+  return '<div class="prizes"><strong>' + L('Rewards', 'รางวัล') + '</strong>' +
+    (line.length ? line.join('') : '<span class="prize">' + L('This battle has already paid its rewards', 'รับรางวัลของการต่อสู้นี้ไปแล้ว') + '</span>') + '</div>'
 }
 // Three manual save slots per player, next to the autosave.
 function saves() {
@@ -2204,7 +2233,7 @@ function towerResult(silent) {
   const s = m.s, won = s.result === 'won', { floor, seed } = s.tower
   if (won && !s.reward) {
     s.record = floor > Heroes.towerBest()
-    s.reward = Heroes.towerReward(floor)
+    s.reward = Heroes.towerReward(s)
     save()
   }
   if (!silent) A.play(s.result)
@@ -2224,7 +2253,7 @@ function towerResult(silent) {
     tr(map().name) + ' · ' + s.turn + L(' turns · Best floor ', ' เทิร์น · สถิติชั้น ') + Heroes.towerBest() +
       (won && s.record ? L(' · New record!', ' · สถิติใหม่!') : '') +
       battleReport(s) +
-      (won && s.reward?.stones ? rewardBox(s.reward) : '') +
+      (won && s.reward?.stones?.length ? rewardBox(s.reward) : '') +
       '<br><br>' +
       (won
         ? L('Everyone recovers a third of their health before the next floor, and fallen heroes return with a third.', 'ก่อนขึ้นชั้นถัดไป ทุกคนฟื้นชีวิตหนึ่งในสาม คนที่ล้มจะกลับมาด้วยชีวิตหนึ่งในสาม') +
@@ -2271,7 +2300,7 @@ async function finish(silent = false) {
   const earned = G.stars(s)
   // Paid once per battle, even if the result screen is opened again.
   if (won && !training && !s.reward) {
-    s.reward = Heroes.reward(s.level, earned)
+    s.reward = Heroes.reward(s, earned)
     save()
   }
   const reward = won && s.reward
@@ -2312,10 +2341,12 @@ async function finish(silent = false) {
               ])
   if (won && !final && !choices.length)
     choices.push([L('Next chapter','ไปด่านถัดไป'), () => newBattle(s.level+1, [...s.perks], s.hard), 'primary'])
-  if (reward && (reward.points || reward.stones))
+  if (reward && (reward.team || reward.stones?.length))
     choices.unshift([
       L('Upgrade heroes', 'อัปสเตตัสฮีโร่') + '<span>' + L('Come back here to continue', 'เสร็จแล้วกลับมาเล่นต่อที่หน้านี้ได้') + '</span>',
-      () => (location.href = 'index.html?from=' + slot + '&tab=growth#hero-' + s.party[0]),
+      () => (location.href = 'index.html?from=' + slot + (newGear(reward) ? '#hero-' + reward.gear.k : '&tab=growth#hero-' + s.party[0])),
+      // Skipping upgrades is what makes the first boss a wall, so the button stands out until they are spent.
+      ...(Heroes.spare(s.party) ? ['primary'] : []),
     ])
   choices.push([L('Story Map','แผนที่เนื้อเรื่อง'), () => location.href='index.html#campaign'])
   choices.push([L('Home', 'หน้าหลัก'), goHome])

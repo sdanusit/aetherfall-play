@@ -22,7 +22,7 @@ const Profiles = (() => {
   }
   // Fixed for the life of the page, so another tab changing player cannot mix two players' saves.
   let active = load().active
-  const PROGRESS = /^aetherfall\.(campaign|journey|heroes|stars|last|bonds|save)\b/
+  const PROGRESS = /^aetherfall\.(campaign|journey|heroes|stars|last|bonds|save|tower)\b/
   const scope = (k, id = active) => (id > 1 && PROGRESS.test(k) ? k.replace('aetherfall.', 'aetherfall.p' + id + '.') : k)
   const peek = (k, id = active) => raw(scope(k, id))
   function write(change) {

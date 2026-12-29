@@ -60,6 +60,8 @@ const Story = (() => {
     if (job === 'gale') return L('Shocks shared water · Rules the storm', 'ช็อตน้ำผืนเดียวกัน · คุมพายุ')
     if (job === 'bomber') return L('Adjacent heroes take 16', 'ระเบิดใส่คนข้างเคียง 16')
     if (job === 'sentinel') return L('Armor 10 · Weak to magic', 'เกราะ 10 · แพ้เวท')
+    if (job === 'ram') return L('Drives heroes into water, mountains and ravines', 'พุ่งชนเราลงน้ำ อัดภูเขา หรือตกเหว')
+    if (job === 'mender') return L('Heals allies 28 HP · Defeat it first', 'รักษาพวกมัน 28 HP · ควรจัดการก่อน')
     if (job === 'siphon') return L('Steals 15 MP on hit', 'โจมตีดูด 15 MP')
     if (job === 'eater') return L('Heals 16 HP on hit', 'โจมตีฟื้น 16 HP')
     return ''
@@ -101,6 +103,7 @@ const Story = (() => {
           <figure class="scout"><img src="art/stage${i + 1}.webp" width="720" height="405" alt="${L('Battlefield', 'สนามรบ')}"><figcaption>${tr(map.goal)}</figcaption></figure>
           <p class="tale">${tr(map.story)}</p>
           <div class="roster">${Array.from(enemies, ([name, { u, count }]) => `<div><u>${portrait(u.k, u.job)}</u><span>${name} ×${count}<small>HP ${u.max} · ${L('Range', 'ระยะ')} ${Game.reach(u, s)} ${trait(u.job)}</small></span></div>`).join('')}</div>
+          ${Heroes.drops(i)}
           <ul class="hints"><li>✧ ${Locale.route(i)}</li><li>★ ${questText(i)} · ★ ${L('No hero falls', 'ไม่มีฮีโร่ล้ม')}</li></ul>
         </div>
         <footer>${saved
