@@ -14,6 +14,7 @@ const Status = (() => {
     add(u.bound && !held && !u.stopped && !u.briar && !u.frost, 'bind')
     add(u.exposed, 'exposed')
     add(u.silent, 'silent')
+    add(u.enemy && u.blind >= s.turn, 'blind')
     add(u.burning, 'burning', false, u.burning)
     add(!u.burning && u.brand >= s.turn, 'brand', false, u.brand - s.turn + 1)
     add(u.poison, 'poison', false, u.poison)
@@ -35,6 +36,7 @@ const Status = (() => {
       bind: () => [L('Bound', 'ถูกตรึง'), L('Cannot move · Attacks always hit', 'เดินไม่ได้ · ถูกโจมตีโดนแน่นอน')],
       exposed: () => [L('Exposed', 'เปราะบาง'), L('Takes 50% more damage', 'รับดาเมจเพิ่ม 50%')],
       silent: () => [L('Silenced', 'ใบ้'), L('No seals or special moves', 'ใช้ตราเวทและท่าพิเศษไม่ได้')],
+      blind: () => [L('Blinded by steam', 'หมอกบังตา'), L('Hit chance −25% until the turn ends', 'แม่นยำ −25% จนจบเทิร์น')],
       poison: () => [
         L('Poison', 'พิษ'),
         L((s.perks?.includes(12) ? 14 : 6) + ' damage a turn · ' + e.n + ' left', 'เสียเลือด ' + (s.perks?.includes(12) ? 14 : 6) + ' ต่อเทิร์น · เหลือ ' + e.n + ' เทิร์น'),
@@ -99,6 +101,9 @@ const Status = (() => {
     silent(g) {
       fill(g, 'M-5-7H5A2.5 2.5 0 0 1 7.5-4.5V1A2.5 2.5 0 0 1 5 3.5H0L-4 7.5V3.5H-5A2.5 2.5 0 0 1-7.5 1V-4.5A2.5 2.5 0 0 1-5-7Z', '#e6d8ff')
       line(g, 'M-2.6-4.4L2.6.8M2.6-4.4L-2.6.8', '#5a1636', 2)
+    },
+    blind(g) {
+      line(g, 'M-8-2.6C-4.4 3 4.4 3 8-2.6M-5.4.4L-7.2 3.6M-1.9 1.6L-2.6 5.4M1.9 1.6L2.6 5.4M5.4.4L7.2 3.6', '#dcecf5', 2.1)
     },
     poison(g) {
       fill(g, 'M0-8.5C3-4 5.8-1 5.8 2.4A5.8 5.8 0 0 1-5.8 2.4C-5.8-1-3-4 0-8.5Z', '#8dec4f')

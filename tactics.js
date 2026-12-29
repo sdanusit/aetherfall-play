@@ -147,7 +147,9 @@ const Tactics = (() => {
       const detail = {
         combust: L('30 + 15 adjacent · consumes poison', '30 · รอบข้าง 15 · ใช้พิษหมด'),
         shatter: L('+30 · control remains', '+30 · ยังถูกตรึง'),
-        mist: L('Ranged ÷2 until next turn', 'ระยะไกล ÷2 ถึงเทิร์นหน้า'),
+        mist: after.units.some((v) => v.enemy && v.hp > 0 && v.blind >= s.turn && !(s.units[v.id]?.blind >= s.turn))
+          ? L('Foe hit chance −25% this turn', 'ศัตรูแม่น −25% เทิร์นนี้')
+          : L('Foes inside −25% hit chance', 'ศัตรูในหมอกแม่น −25%'),
         melt: L('Ice → water', 'น้ำแข็ง → น้ำ'),
         frost: L('Water → ice · bind', 'น้ำ → น้ำแข็ง · ตรึง'),
         brand: L('2 turns · next fire sets it ablaze', '2 เทิร์น · โดนไฟอีกครั้งจะไฟลุก'),
@@ -394,7 +396,7 @@ const Tactics = (() => {
           Locale.elevation(tile.h),
       ) +
       (u.wings ? row(L('Flight', 'ติดปีก'), u.wings + L(' turns', ' เทิร์น')) : '') +
-      (tile.mist ? row(Locale.element('mist'), L('Ranged ÷2', 'ระยะไกล ÷2')) : '') +
+      (tile.mist ? row(Locale.element('mist'), u.enemy ? L('Hit −25%', 'แม่น −25%') : L('Ranged ÷2', 'ระยะไกล ÷2')) : '') +
       (tile.ground === 'brush'
         ? row(L('Camouflage', 'พรางตัว'), L('Ranged damage −50%', 'ดาเมจระยะไกล −50%'))
         : '') +

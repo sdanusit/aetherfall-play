@@ -237,6 +237,7 @@ function unitInfo(u) {
     u.job === 'sniper' && L('Keeps distance · No seals', 'รักษาระยะ · ไม่วางตรา'),
     u.k === 5 && [null, L('I · Single seal', 'I · ตราเดี่ยว'), L('II · Second seal on distant hero', 'II · ตราที่สองใส่คนไกล'), L('III · Twin seals · Range 4', 'III · ตราคู่ · ระยะ 4')][G.phase(u)],
     !u.briar &&
+      !u.enemy &&
       (m.plan || m.s).board[u.p].mist &&
       L('Steam · Ranged damage −50%', 'หมอกไอน้ำ · ดาเมจระยะไกล −50%'),
   ].filter(Boolean)
@@ -987,8 +988,8 @@ function terrain(p) {
         (t.h ? (t.ground === 'stone' ? '' : '<br>') + icon('high') + Locale.elevation(t.h) : '') +
         '</em>') +
     (t.thornsUntil ? L('<br>Thorns · Flammable', '<br>กิ่งหนาม · ติดไฟได้') : '') +
-    (!boundByThorns && t.mist
-      ? L('<br>Steam · Ranged damage −50%', '<br>หมอกไอน้ำ · ดาเมจระยะไกล −50%')
+    (t.mist
+      ? L('<br>Steam · Foes −25% hit chance · Heroes take half ranged damage', '<br>หมอกไอน้ำ · ศัตรูแม่น −25% · ฮีโร่โดนระยะไกลครึ่งเดียว')
       : '') +
     (G.maps[s.level].flow && t.ground === 'water' ? L('<br>Current · Drift 1 tile at turn end', '<br>กระแสน้ำ · จบเทิร์นถูกพัดไป 1 ช่อง') : '') +
     strikeInfo(p) +
@@ -1826,8 +1827,8 @@ function guide() {
     [
       L('Elemental reactions', 'ปฏิกิริยาธาตุ'),
       L(
-        'Fire consumes poison for 30 damage plus 15 to adjacent enemies. Water never spreads poison. Ice Lance binds a target in water. Slash, Cleave, Blood Pact, Maul and Heaven’s Judgment break an ice shell for 30 extra without ending control. Firebow or Starfall melts ice or turns water to mist. Flood flames to make mist. Mist halves direct ranged damage until next turn.',
-        'ไฟจุดพิษ 30 ศัตรูติดกันโดน 15 พิษไม่ลามในน้ำ หอกน้ำแข็งตรึงศัตรูในน้ำ ฟันดาบ ผ่าศึก สัญญาเลือด ทุบ และพิพากษาสวรรค์ ทุบเกราะน้ำแข็งเพิ่ม 30 โดยยังตรึงอยู่ ธนูไฟหรือดาวตกละลายน้ำแข็ง ยิงลงน้ำหรือใช้น้ำดับไฟสร้างหมอก ลดดาเมจตรงระยะไกลครึ่งหนึ่งถึงเทิร์นหน้า',
+        'Fire consumes poison for 30 damage plus 15 to adjacent enemies. Water never spreads poison. Ice Lance binds a target in water. Slash, Cleave, Blood Pact, Maul and Heaven’s Judgment break an ice shell for 30 extra without ending control. Firebow or Starfall melts ice or turns water to mist. Flood flames to make mist. Steam blinds the foe inside: 25% lower hit chance until the turn ends. A hero standing in steam takes half ranged damage.',
+        'ไฟจุดพิษ 30 ศัตรูติดกันโดน 15 พิษไม่ลามในน้ำ หอกน้ำแข็งตรึงศัตรูในน้ำ ฟันดาบ ผ่าศึก สัญญาเลือด ทุบ และพิพากษาสวรรค์ ทุบเกราะน้ำแข็งเพิ่ม 30 โดยยังตรึงอยู่ ธนูไฟหรือดาวตกละลายน้ำแข็ง ยิงลงน้ำหรือใช้น้ำดับไฟสร้างหมอก ศัตรูที่โดนหมอกแม่นน้อยลง 25% จนจบเทิร์น ฮีโร่ที่ยืนในหมอกโดนระยะไกลครึ่งเดียว',
       ),
     ],
     [

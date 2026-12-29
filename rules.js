@@ -1556,8 +1556,11 @@ const Game = (() => {
   // Facing is in board coordinates. A rotated or displaced enemy keeps its last attack direction.
   const facing = (t) => t.facing || [-1, 1]
   function hasCover(s, u, p = u.p) {
-    return !u.briar && (s.board[p].ground === 'brush' || !!s.board[p].mist)
+    return !u.briar && (s.board[p].ground === 'brush' || (!u.enemy && !!s.board[p].mist))
   }
+  // Steam hides heroes and blinds foes. A foe caught in the burst stays blinded after walking out of it.
+  const FOG = 25
+  const fogged = (s, u, p = u.p) => !!u.enemy && (u.blind >= s.turn || !!s.board[p].mist)
   // Base ATK, MATK, DEF, MDEF, armor, accuracy, evade, crit chance and critical multiplier.
   const profiles = [
     [42,28,3,4,1,105,4,20,155], // Seren
@@ -1637,7 +1640,7 @@ const Game = (() => {
     const aimBonus = high ? height(s, from) * 10 : 0
     const accuracy = !aimed || t.bound ? 100 : Math.max(5,Math.min(100,
       stats.aim - target.evade - (bow && cover ? 20 : 0) - (far ? 15 : 0) +
-      aimBonus + (side === 'rear' ? 10 : 0)))
+      aimBonus + (side === 'rear' ? 10 : 0) - (fogged(s, u, from) ? FOG : 0)))
     return { ...contestInfo, base: raw-high-angle, high, angle, side, cover, ward, damage: beforeCrit, accuracy, far,
       aimBonus, crit: stats.crit, multiplier: stats.mult }
   }
@@ -1970,14 +1973,16 @@ const Game = (() => {
     return wet
   }
   // Resolve elements from actual contacts, never from the animation palette.
-  function steam(tile, p, fx) {
+  function steam(s, p, fx) {
+    const tile = s.board[p], t = at(s, p)
     delete tile.flame
     tile.mist = true
+    if (t?.enemy) t.blind = s.turn
     fx.push({ p, kind: 'guard', element: 'mist' })
   }
   function floodTile(s, p, fx) {
     const tile = s.board[p]
-    if (tile.flame) steam(tile, p, fx)
+    if (tile.flame) steam(s, p, fx)
     tile.ground = 'water'
   }
   function ignite(s, p, fx, t = at(s, p)) {
@@ -2023,7 +2028,7 @@ const Game = (() => {
       // Fire turns a drift and the snow around it into one pool.
       for (const q of area(p)) if (s.board[q].ground === 'snow') s.board[q].ground = 'water'
       fx.push({ p, kind: 'guard', element: 'melt' })
-    } else if (tile.ground === 'water') steam(tile, p, fx)
+    } else if (tile.ground === 'water') steam(s, p, fx)
     burn(s, p, fx)
   }
   function burn(s, p, fx) {
@@ -3007,6 +3012,8 @@ const Game = (() => {
     phase,
     attributes,
     hasCover,
+    fogged,
+    FOG,
     flammable,
     spiritOf,
     manaBonus,

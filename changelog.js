@@ -2,6 +2,9 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.17', '2026-12-29', [
+      ['Fire on a foe standing in water now helps you: the steam blinds it for 25% lower hit chance until the turn ends, and no longer shields it', 'ยิงไฟใส่ศัตรูในน้ำมีประโยชน์แล้ว หมอกไอน้ำบังตาให้มันแม่นน้อยลง 25% จนจบเทิร์น และไม่ช่วยกำบังมันอีก'],
+    ]],
     ['1.16', '2026-12-29', [
       ['All 18 stages are redrawn on a field a third larger, each with its own shape and its water in a different place', 'จัดสนามใหม่ทั้ง 18 ด่าน ใหญ่ขึ้นหนึ่งในสาม แต่ละด่านหน้าตาไม่ซ้ำกัน น้ำอยู่คนละที่'],
       ['Mountains nobody can enter. Shove a foe into one for heavy damage', 'มีภูเขาที่เดินเข้าไม่ได้ ผลักศัตรูไปกระแทกภูเขาจะเจ็บหนัก'],
