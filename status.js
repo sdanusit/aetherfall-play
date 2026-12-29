@@ -192,18 +192,18 @@ const Status = (() => {
     return size + 3
   }
   const urls = {}
+  const url = (e) => (urls[e.id] ||= icon(e).toDataURL())
   const html = (items, s) =>
     items.length
       ? '<ul class="statuses">' +
         items
           .map((e) => {
             const [name, effect] = info(e, s)
-            const src = (urls[e.id] ||= icon(e).toDataURL())
-            return '<li><img alt="" src="' + src + '"><span><b>' + name + '</b> ' + effect + '</span></li>'
+            return '<li><img alt="" src="' + url(e) + '"><span><b>' + name + '</b> ' + effect + '</span></li>'
           })
           .join('') +
         '</ul>'
       : ''
-  return { list, info, paint, html, icon, ids: Object.keys(glyphs) }
+  return { list, info, paint, html, icon, url, ids: Object.keys(glyphs) }
 })()
 if (typeof module === 'object') module.exports = Status

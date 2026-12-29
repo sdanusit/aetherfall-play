@@ -2,6 +2,13 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.20', '2026-12-30', [
+      ['Every pin on the story map shows how many of its three stars you have won', 'หมุดทุกด่านบนแผนที่เนื้อเรื่องบอกแล้วว่าได้กี่ดาวจาก 3 ดาว'],
+      ['Thai text uses a new, clearer typeface', 'ตัวหนังสือไทยเปลี่ยนเป็นฟอนต์ใหม่ IBM Plex Sans Thai อ่านง่ายขึ้น'],
+      ['Character details no longer cover the battlefield: heroes show at the bottom left and foes at the bottom right, as symbols. Point at a symbol, or tap it, to read more', 'สเตตัสตัวละครไม่บังฉากแล้ว ฮีโร่อยู่มุมซ้ายล่าง ศัตรูอยู่มุมขวาล่าง แสดงเป็นสัญลักษณ์ในกรอบเดียวกับชื่อและเลือด เอาเมาส์ชี้หรือแตะเพื่ออ่านรายละเอียด'],
+      ['Stars you have already earned are marked Done beside their mission, both in battle and on the stage page', 'ดาวดวงไหนเคยทำได้แล้ว จะขึ้น "✓ สำเร็จแล้ว" ทางขวาของภารกิจนั้น ทั้งในฉากต่อสู้และหน้าเลือกด่าน'],
+      ['Point the mouse at a character in the top bar and its portrait springs up larger', 'เอาเมาส์ชี้ตัวละครในแถบด้านบน รูปของตัวนั้นจะเด้งใหญ่ขึ้นมา'],
+    ]],
     ['1.19', '2026-12-29', [
       ['Armor is now worn in pieces: shirt, trousers, gloves and shoes, plus a necklace and a ring. Armor pieces can each be enhanced', 'ชุดเกราะแยกเป็นชิ้นแล้ว มีเสื้อ กางเกง ถุงมือ รองเท้า เพิ่มสร้อยคอกับแหวน และตีบวกเกราะได้ทุกชิ้น'],
       ['The equipment page shows pictures of what you own. Pieces you have not found stay a surprise', 'หน้าอุปกรณ์โชว์รูปของที่มีจริง ชิ้นที่ยังไม่เจอจะไม่บอกว่าคืออะไร'],

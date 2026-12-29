@@ -158,19 +158,14 @@ async function phaseScene() {
 function tip(html, x, y, above = false) {
   const el = $('tooltip')
   el.innerHTML = html
+  el.dataset.from = ''
   el.style.display = 'block'
-  // Anchor unit cards to Quest in stage coordinates, independent of camera zoom.
-  if (el.querySelector('.heroCard')) {
-    const mission = $('mission')
-    el.style.left = 'calc(var(--hud-left, 0px) + 14px)'
-    el.style.top = `calc(var(--hud-top, 0px) + ${mission.offsetHeight + 6}px)`
-    return
-  }
   el.style.left = Math.max(14, Math.min(1586 - el.offsetWidth, x - el.offsetWidth / 2)) + 'px'
   el.style.top = Math.max(8, Math.min(893 - el.offsetHeight, y - (above ? el.offsetHeight : 0))) + 'px'
 }
 function clear() {
   $('tooltip').style.display = 'none'
+  unpeek()
   if (m.pending != null) return
   $('tactics').hidden = true
   m.angles = null
@@ -259,6 +254,180 @@ function unitInfo(u) {
     Heroes.statGrid(u, m.s) +
     (effects.length ? '<em>' + effects.join(' · ') + '</em>' : '') + intentInfo(u) + strikeInfo(u.p)
   )
+}
+// Unit details stay in the bottom corners so they never cover the board: heroes left, foes right.
+// Each symbol carries its own explanation, opened by the mouse or a tap.
+let peeked = null
+let foe = null
+let foeTimer = 0
+function chips(u) {
+  const a = G.attributes(u, m.s)
+  const list = []
+  const add = (face, value, tip, css = '') => list.push({ face, value, tip, css })
+  const line = (id) => '<b>' + Heroes.statName(id) + ' ' + a[id] + (['aim', 'evade', 'crit', 'mult'].includes(id) ? '%' : '') + '</b>'
+  const stat = (id, text) => add(Heroes.statIcon(id), a[id], line(id) + '<br>' + text)
+  stat('atk', L('Makes physical skills hit harder', 'ยิ่งมาก ท่ากายภาพยิ่งแรง'))
+  stat('matk', L('Makes magic and healing stronger', 'ยิ่งมาก ท่าเวทและท่าฟื้นเลือดยิ่งแรง'))
+  add(Heroes.statIcon('def'), a.def, line('def') + '<br>' + line('armor') + '<br>' + L('Both reduce physical damage taken', 'ทั้งสองค่าลดดาเมจกายภาพที่ได้รับ'))
+  stat('mdef', L('Reduces magic damage taken', 'ลดดาเมจเวทที่ได้รับ'))
+  add(Heroes.statIcon('crit'), a.crit + '%', ['crit', 'mult', 'aim', 'evade'].map(line).join('<br>'))
+  if (u.enemy) {
+    add(icon('aim'), G.reach(u, m.s), '<b>' + L('Range ', 'ระยะโจมตี ') + G.reach(u, m.s) + '</b><br>' + L('Tiles this foe can strike from where it stands', 'จำนวนช่องที่ศัตรูตัวนี้โจมตีถึงจากจุดที่ยืน'))
+    add(icon('counter'), u.strain + '/' + u.limit, '<b>' + L('Break ', 'เสียหลัก ') + u.strain + ' / ' + u.limit + '</b><br>' + L('Damage fills it. When full, the foe loses its action', 'โดนตีแล้วเกจเพิ่ม พอเต็มศัตรูจะงดออกท่า'))
+  } else {
+    const steps = u.steps + Number(m.s.perks.includes(0))
+    add(icon('move'), u.moved ? '–' : steps, '<b>' + L('Move ', 'เดิน ') + steps + L(' tiles', ' ช่อง') + '</b>' + (u.moved ? '<br>' + L('Already moved this turn', 'เทิร์นนี้เดินไปแล้ว') : ''))
+  }
+  const spent = u.chainTurn === m.s.turn
+  add(icon('group'), spent ? '–' : '✓', '<b>' + L('Assist', 'ช่วยตี') + '</b><br>' + (spent ? L('Already used this turn', 'เทิร์นนี้ใช้ไปแล้ว') : L('Ready to join an ally’s attack once this turn', 'พร้อมช่วยเพื่อนตีได้ 1 ครั้งในเทิร์นนี้')))
+  const board = (m.plan || m.s).board[u.p]
+  for (const e of Status.list(u, m.s, !u.briar && board.ground === 'brush')) {
+    const [name, effect] = Status.info(e, m.s)
+    add('<img alt="" src="' + Status.url(e) + '">', e.n || '', '<b>' + name + '</b><br>' + effect, e.good ? 'good' : 'bad')
+  }
+  const strike = strikeInfo(u.p)
+  if (strike) add('<i class="sign">⚠</i>', '', strike, 'bad')
+  if (board.thornsUntil || board.rune || board.h || board.mist || board.ground !== 'stone' || G.mark(m.plan || m.s, u.p))
+    add(icon('high'), board.h || '', terrain(u.p))
+  return list
+}
+function chipRow(list) {
+  return '<div class="chips">' + list.map((c, i) =>
+    '<span class="chip ' + c.css + '" role="img" data-chip="' + i + '" aria-label="' +
+    c.tip.replace(/<br>|<\/div>/g, ' · ').replace(/<[^>]+>/g, '').replaceAll('"', '') + '">' + c.face + (c.value === '' ? '' : '<b>' + c.value + '</b>') + '</span>').join('') + '</div>'
+}
+function renderProfile(hero) {
+  const box = $('profile')
+  box.unit = hero.id
+  box.chips = chips(hero)
+  box.innerHTML =
+    '<img id="bust" src="art/' +
+    (hero.k >= 6 ? 'unit' : 'bust') +
+    hero.k +
+    '.webp" alt=""><div class="stats"><strong>' +
+    tr(hero.name) +
+    '</strong><small>' +
+    tr(hero.role) +
+    '</small><div class="stat"><b>' +
+    L('HP', 'ชีวิต') +
+    '</b><div class="track"><i style="width:' +
+    (100 * hero.hp) / hero.max +
+    '%"></i></div>' +
+    hero.hp +
+    ' / ' +
+    hero.max +
+    '</div><div class="stat"><b>' +
+    L('MP', 'มานา') +
+    '</b><div class="track">' +
+    '<i style="flex:none;width:' +
+    (100 * hero.mp) / (hero.maxMp || 1) +
+    '%"></i></div>' +
+    (training ? '∞' : hero.mp + ' / ' + hero.maxMp) +
+    '</div>' +
+    (hero.gauge != null && !training
+      ? '<div class="stat charge"><b>✦</b><div class="track"><i style="width:' + hero.gauge +
+        '%"></i></div>' + hero.gauge + ' / 100</div>'
+      : '') + chipRow(box.chips) + '</div>'
+}
+function renderFoe() {
+  const box = $('foe')
+  const u = foe && (m.plan || m.s).units[foe.id]
+  if (!u?.hp || m.busy || m.s.result) {
+    foe = null
+    box.hidden = true
+    return
+  }
+  box.unit = u.id
+  box.chips = chips(u)
+  const bar = (css, n, max) => '<div class="foeBar ' + css + '"><span><i style="width:' + (100 * n) / max + '%"></i></span><b>' + n + ' / ' + max + '</b></div>'
+  box.innerHTML =
+    (G.raiders[u.job] ? Story.portrait(u.k, u.job) : '<img alt="" src="art/unit' + u.k + '.webp">') +
+    '<div class="foeVitals"><strong>' + tr(u.name) + '</strong> <small>' + tr(u.role) + '</small>' +
+    bar('hp', u.hp, u.max) + (u.maxMp ? bar('mp', u.mp, u.maxMp) : '') + '</div>' +
+    chipRow(box.chips) + intentInfo(u)
+  box.hidden = false
+  // A foe standing in that corner is never covered: its panel moves up out of the way.
+  box.classList.remove('high')
+  const [x, y] = V.coord(u.p)
+  const [left, top] = V.point({ clientX: box.getBoundingClientRect().left, clientY: box.getBoundingClientRect().top })
+  box.classList.toggle('high', x > left - 60 && y > top - 20)
+}
+// Show a unit in its corner. A pinned foe stays until the board is tapped elsewhere.
+function showUnit(u, pin = false) {
+  if (u.enemy) {
+    clearTimeout(foeTimer)
+    foe = { id: u.id, pin: pin || (foe?.id === u.id && foe.pin) }
+    renderFoe()
+  } else {
+    peeked = u.id
+    document.querySelector('footer').classList.add('peek')
+    renderProfile(u)
+  }
+}
+function unpeek() {
+  if (peeked != null) {
+    peeked = null
+    document.querySelector('footer').classList.remove('peek')
+    renderProfile(profileHero())
+  }
+  // Leave time to bring the mouse from the board to the panel.
+  clearTimeout(foeTimer)
+  if (foe && !foe.pin) foeTimer = setTimeout(hideFoe, 1600)
+}
+function hideFoe() {
+  clearTimeout(foeTimer)
+  // The explanation of a panel that is going away goes with it.
+  if (foe && $('tooltip').dataset.from === 'foe') $('tooltip').style.display = 'none'
+  foe = null
+  $('foe').hidden = true
+}
+const profileHero = () => {
+  const u = (m.plan || m.s).units[m.id]
+  return u.enemy ? (m.plan || m.s).units[m.lastHero ?? 0] : u
+}
+// One symbol explains itself. The portrait and bars open the full card.
+function explainPanel(box, target) {
+  const u = (m.plan || m.s).units[box.unit]
+  if (!u) return
+  const chip = target.closest('[data-chip]')
+  const from = (chip || box).getBoundingClientRect()
+  const frame = box.getBoundingClientRect()
+  const below = box.classList.contains('high')
+  const [x, y] = V.point({
+    clientX: from.left + from.width / 2,
+    clientY: below ? frame.bottom + 10 : frame.top - 10,
+  })
+  tip(chip ? box.chips[chip.dataset.chip].tip : unitInfo(u), x, y, !below)
+  $('tooltip').dataset.from = box.id
+  $('tooltip').dataset.key = chip ? chip.dataset.chip : 'card'
+}
+function panelInput(box) {
+  const hide = () => ($('tooltip').style.display = 'none')
+  box.onpointerover = (e) => {
+    if (e.pointerType !== 'mouse') return
+    if (box.id === 'foe') clearTimeout(foeTimer)
+    explainPanel(box, e.target)
+  }
+  box.onpointerleave = (e) => {
+    if (e.pointerType !== 'mouse') return
+    hide()
+    if (box.id === 'foe') unpeek()
+  }
+  // On a touch screen the same tap opens and closes the explanation.
+  let open = ''
+  box.onpointerdown = (e) => {
+    const t = $('tooltip')
+    open = e.pointerType !== 'mouse' && t.style.display === 'block' && t.dataset.from === box.id ? t.dataset.key : ''
+  }
+  box.onclick = (e) => {
+    const key = e.target.closest('[data-chip]')?.dataset.chip ?? 'card'
+    if (open === key) return hide()
+    if (box.id === 'foe' && foe) {
+      foe.pin = true
+      clearTimeout(foeTimer)
+    }
+    explainPanel(box, e.target)
+  }
 }
 function skillInfo(a) {
   const k = G.skills[a],
@@ -466,10 +635,14 @@ function goals(s) {
   const { kind, n } = G.maps[s.level].quest, safe = G.unbroken(s), met = G.questMet(s)
   const won = s.result === 'won'
   const count = kind === 'turns' ? '' : ' (' + Math.min(n, s.feats?.[kind] || 0) + '/' + n + ')'
-  const row = (lit, lost, text) => '<span class="' + (lit ? 'lit' : lost ? 'lost' : '') + '"><i>' + (lit ? '★' : lost ? '✕' : '☆') + '</i>' + text + '</span>'
-  return row(won, false, L('Win the stage', 'ชนะด่าน')) +
-    row(won && safe, !safe, L('No hero falls', 'ไม่มีฮีโร่ล้ม')) +
-    row(kind === 'turns' ? won && met : met, kind === 'turns' && !met, questText(s.level) + count)
+  const row = (bit, lit, lost, text) => '<span class="' + (lit ? 'lit' : lost ? 'lost' : '') + '"><i>' + (lit ? '★' : lost ? '✕' : '☆') + '</i>' + text + starDone(s.level, bit) + '</span>'
+  return row(1, won, false, L('Win the stage', 'ชนะด่าน')) +
+    row(2, won && safe, !safe, L('No hero falls', 'ไม่มีฮีโร่ล้ม')) +
+    row(4, kind === 'turns' ? won && met : met, kind === 'turns' && !met, questText(s.level) + count)
+}
+// Marks a star this player already earned on an earlier win, apart from how the current battle is going.
+function starDone(level, bit) {
+  return Heroes.starMask(level) & bit ? ' <em class="earned">✓ ' + L('Done', 'สำเร็จแล้ว') + '</em>' : ''
 }
 function questText(level) {
   const { kind, n } = G.maps[level].quest
@@ -556,6 +729,7 @@ function beginBattle() {
 // Keep the last hero ID for turn history and Tab, but detach all targeting.
 const OVERVIEW = -2
 function deselect() {
+  hideFoe()
   discard()
   clearToast()
   m.action = OVERVIEW
@@ -652,45 +826,15 @@ function refresh() {
         if (m.pending != null) return
         if (m.action > 0 && (t.enemy || m.legal.includes(t.p))) return display(t.p)
         inspect(t)
-        buttonTip(
-          b,
-          unitInfo(t) +
-            (t.enemy ? L('<br>Red tiles show potential reach.', '<br>ช่องแดงแสดงระยะที่ศัตรูอาจโจมตีถึง') : ''),
-        )
+        showUnit(t)
       }
     }
     b.onpointerleave = clear
     $('faces').append(b)
   }
-  const hero = u.enemy ? s.units[m.lastHero ?? 0] : u
-  $('profile').innerHTML =
-    '<img id="bust" src="art/' +
-    (hero.k >= 6 ? 'unit' : 'bust') +
-    hero.k +
-    '.webp" alt=""><div class="stats"><strong>' +
-    tr(hero.name) +
-    '</strong><small>' +
-    tr(hero.role) +
-    '</small><div class="stat"><b>' +
-    L('HP', 'ชีวิต') +
-    '</b><div class="track"><i style="width:' +
-    (100 * hero.hp) / hero.max +
-    '%"></i></div>' +
-    hero.hp +
-    ' / ' +
-    hero.max +
-    '</div><div class="stat"><b>' +
-    L('MP', 'มานา') +
-    '</b><div class="track">' +
-    '<i style="flex:none;width:' +
-    (100 * hero.mp) / (hero.maxMp || 1) +
-    '%"></i></div>' +
-    (training ? '∞' : hero.mp + ' / ' + hero.maxMp) +
-    '</div>' +
-    (hero.gauge != null && !training
-      ? '<div class="stat charge"><b>✦</b><div class="track"><i style="width:' + hero.gauge +
-        '%"></i></div>' + hero.gauge + ' / 100</div>'
-      : '') + '</div>'
+  const hero = profileHero()
+  renderProfile(hero)
+  renderFoe()
   $('bar').innerHTML = ''
   $('formation').hidden = !s.deploying
   document.querySelector('footer').classList.toggle('deploying', !!s.deploying)
@@ -870,8 +1014,8 @@ function select(u) {
   m.id = u.id
   m.action = defaultMode(u)
   m.first = null
+  hideFoe()
   refresh()
-  tip(unitInfo(u))
 }
 function cycle() {
   const pool = G.alive(m.s, false)
@@ -935,12 +1079,7 @@ function showEnemy(t) {
   clear()
   inspect(t)
   hovered = t.p
-  const [x, y] = V.coord(t.p)
-  tip(
-    unitInfo(t),
-    x + (x < 800 ? 230 : -230),
-    Math.min(y - 100, 520),
-  )
+  showUnit(t, true)
 }
 // Rockfall or lightning announced for this tile. Lightning also covers the whole pool it lands in.
 function strikeInfo(p) {
@@ -1102,7 +1241,8 @@ function preview(e) {
               : L('Place ', 'วาง ') + tr(active().name)) +
           '</b><br>'
         : ''
-      tip(action + (u ? unitInfo(u) + '<br>' : '') + terrain(p), x + 230, y - 100)
+      if (u) showUnit(u)
+      if (action || !u) tip(action + terrain(p), x + 230, y - 100)
     }
     return
   }
@@ -1249,9 +1389,7 @@ function display(p) {
     )
   } else if (u) {
     if (u.enemy) inspect(u)
-    info =
-      unitInfo(u) +
-      (t.thornsUntil || t.rune || t.h || t.ground !== 'stone' || G.mark(s, p) ? '<br>' + terrain(p) : '')
+    showUnit(u)
   } else if (t.obj || G.mark(s, p) || t.thornsUntil || t.rune || t.h || t.ground !== 'stone')
     info = terrain(p)
   if (info) {
@@ -1417,6 +1555,7 @@ function targetWarning(p) {
 }
 function clicked(e) {
   if (!free()) return
+  hideFoe()
   const p = V.pick(e),
     u = G.at(m.plan, p)
   if (m.s.deploying) return u?.enemy ? showEnemy(u) : placeHero(p)
@@ -2428,6 +2567,7 @@ function audioButton(redraw = false) {
 function cancel() {
   if (modal) return closeDialog()
   if (!free()) return
+  hideFoe()
   // Self-only skills have no tile to go back to, so one press leaves the skill.
   const instant = m.pending != null && selfOnly()
   if (instant) m.pending = null
@@ -2650,6 +2790,8 @@ async function init() {
             'เซฟเดิม · เลือกเริ่มด่านนี้ใหม่ ในเมนูเพื่อใช้แผนที่ใหม่',
           ),
     )
+  panelInput($('profile'))
+  panelInput($('foe'))
   $('field').onpointermove = preview
   $('field').onclick = clicked
   $('field').onpointerleave = clear

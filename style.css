@@ -12,6 +12,31 @@
   src: url(art/lato.woff2);
   font-weight: 700;
 }
+/* Thai letters come from IBM Plex Sans Thai under the same family names, so every rule and canvas text picks them up. */
+@font-face {
+  font-family: Lato;
+  src: url(art/plex-thai.woff2);
+  font-weight: 400;
+  unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+@font-face {
+  font-family: Lato;
+  src: url(art/plex-thai-bold.woff2);
+  font-weight: 700;
+  unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+@font-face {
+  font-family: Cinzel;
+  src: url(art/plex-thai.woff2);
+  font-weight: 400;
+  unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+@font-face {
+  font-family: Cinzel;
+  src: url(art/plex-thai-bold.woff2);
+  font-weight: 700;
+  unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
 :root {
   --ink: #0a1426;
   --gold: #f4d799;
@@ -898,7 +923,7 @@ footer {
 }
 #party {
   font:
-    700 19px Thonburi,
+    700 19px Lato, Thonburi,
     sans-serif;
   color: #fff0c7;
   background: #102039de;
@@ -1021,7 +1046,7 @@ footer {
 }
 #talents div {
   font:
-    16px/1.4 Thonburi,
+    16px/1.4 Lato, Thonburi,
     sans-serif;
   padding: 7px 12px;
   background: #050e219e;
@@ -1658,7 +1683,7 @@ footer.deploying :is(#bar, #commit) {
   pointer-events: none;
 }
 
-footer.overview :is(#profile, #bar) {
+footer.overview:not(.peek) #profile, footer.overview #bar {
   display: none;
 }
 
@@ -2378,6 +2403,7 @@ html:lang(th) .skyTitle {
 .site .body {fill:var(--gem)} .site .lit {fill:var(--lit);opacity:.75} .site .pale {fill:var(--lit);opacity:.38} .site .deep {fill:var(--deep);opacity:.8}
 .site .glint {stroke:#fff;stroke-width:1.6;stroke-linecap:round}
 .site.low>span {top:auto;bottom:0;left:88%;transform:none;padding-left:1.1em;background:linear-gradient(90deg,#071328e8 70%,transparent)}
+.site.flip>span {top:auto;bottom:0;left:auto;right:88%;transform:none;padding-right:1.1em;background:linear-gradient(270deg,#071328e8 70%,transparent)}
 .site.done {--gem:#ffbd3e;--lit:#fff6cf;--deep:#b2620f}
 .site.boss {--gem:#e8354f;--lit:#ffc3c0;--deep:#6f0c2b}
 .site.boss svg {width:1.95em}
@@ -2878,3 +2904,59 @@ html:lang(th) .skyTitle {
 #goals .lit{color:#ffe7a6}
 #goals .lost{color:#8c9bb0}
 #goals .lost i{color:#ff9d8a}
+/* A star already earned on an earlier win. */
+.earned{font:700 .82em/1.3 Lato,Thonburi,sans-serif;color:#9ff0b4;white-space:nowrap}
+.hints .star{display:flex;align-items:baseline;justify-content:space-between;gap:.6em}
+
+/* The portrait under the mouse springs up from the turn strip. */
+.face{transition:transform .22s cubic-bezier(.3,1.9,.5,1);transform-origin:50% 35%}
+@media (hover:hover){.face:hover{z-index:3;transform:scale(1.5)}.face.active:hover{transform:scale(1.3)}}
+.face:focus-visible{z-index:3;transform:scale(1.3)}
+@media (prefers-reduced-motion:reduce){.face{transition:none}}
+
+/* Unit details live in the bottom corners: heroes left, foes right. Symbols explain themselves on hover or tap. */
+#profile > *, #foe{pointer-events:auto;cursor:help;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{position:relative;display:grid;justify-items:center;align-content:center;width:46px;height:50px;border:1px solid #a98b56;border-radius:9px 3px;background:linear-gradient(#17304ff2,#071326f2);font-size:14px;text-shadow:0 1px 3px #000}
+.chip:hover{border-color:#ffe7a6;background:linear-gradient(#28527cf5,#0c2240f5)}
+.chip.bad{border-color:#e0635f}
+.chip.good{border-color:#5cc4ff}
+.chip>*{pointer-events:none}
+.chip .rune{width:25px;height:25px;margin:1px 0 2px;vertical-align:0}
+.chip .ico{width:28px;height:28px}
+.chip img{width:28px;height:28px}
+.chip .sign{font:700 25px/1.1 Lato,sans-serif;color:#ffd267}
+.chip b{font:700 14px/1.15 Lato,sans-serif;color:#ffe9b8}
+/* The hero's symbols share one frame with the name and bars. The frame grows upward when conditions are added. */
+#profile{height:auto;min-height:153px;align-items:flex-end}
+#profile .stats{box-sizing:border-box;margin-left:208px;width:220px;padding:9px 0 9px}
+#profile .stats strong{font-size:27px;line-height:1.2;margin-right:7px}
+#profile .stats small{display:inline;font-size:13px;letter-spacing:0;margin:0}
+#profile .stat{margin-top:2px;font-size:15px;line-height:1.25}
+#profile .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:7px}
+#profile .chip{display:flex;align-items:center;justify-content:center;gap:3px;width:auto;height:29px;border-radius:7px 2px}
+#profile .chip :is(.ico,img){width:22px;height:22px;flex:none}
+#profile .chip .rune{width:19px;height:19px;margin:0;flex:none}
+#profile .chip .sign{font-size:19px}
+#foe{position:absolute;right:0;bottom:158px;width:420px;box-sizing:border-box;display:grid;grid-template-columns:78px 1fr;gap:6px 10px;align-items:center;padding:11px 16px 11px 14px;border:1px solid #d98a78;border-right:0;border-radius:14px 0 0 3px;background:linear-gradient(110deg,#2a1524f2,#0a1729f5 45%);box-shadow:0 6px 22px #0008}
+#foe[hidden]{display:none}
+#foe.high{bottom:auto;top:-545px}
+#foe>img,#foe>.raider{width:74px;height:74px;object-fit:contain}
+#foe strong{font-size:22px;color:#ffd9a6}
+#foe small{font-size:14px;letter-spacing:0}
+#foe .chips,#foe .intentInfo{grid-column:1/-1}
+#foe .intentInfo{margin:0;font-size:15px;line-height:1.35}
+.foeBar{display:flex;align-items:center;gap:9px;margin-top:3px}
+.foeBar span{flex:1;height:10px;border:1px solid #ffffff30;background:#050f20;transform:skew(-14deg)}
+.foeBar i{display:block;height:100%;background:linear-gradient(#ffb39d,#e2473f)}
+.foeBar.mp i{background:linear-gradient(#a9efff,#359cea)}
+.foeBar b{min-width:72px;text-align:right;font:700 15px Lato,sans-serif;color:#fff}
+#foe .chip{width:43px}
+
+/* Stars won so far, above every pin on the story map. */
+#home .site>.stars{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);display:flex;padding:.12em .4em;border:1px solid #cfa65a99;border-radius:1em;background:#071328e0;font:700 .68em/1.15 Lato,sans-serif;letter-spacing:.05em;white-space:nowrap;pointer-events:none}
+#home .site>.stars b{color:#a9b9cf;font-weight:inherit}
+#home .site>.stars .lit{color:#ffd24a;text-shadow:0 0 6px #ffb52c}
+/* Thai letters are taller in this typeface; keep the home page on one screen. */
+.skyTitle{line-height:1.2}
+#homeVersion{line-height:1.2}

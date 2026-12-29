@@ -66,6 +66,11 @@ const Story = (() => {
     if (job === 'eater') return L('Heals 16 HP on hit', 'โจมตีฟื้น 16 HP')
     return ''
   }
+  // How many of the three stars this stage has given so far, always in view above its pin.
+  function pinStars(j) {
+    const n = [1, 2, 4].filter((bit) => Heroes.starMask(j) & bit).length
+    return `<em class="stars" role="img" aria-label="${n} / 3 ${L('stars', 'ดาว')}">${[0, 1, 2].map((k) => `<b class="${k < n ? 'lit' : ''}">${k < n ? '★' : '☆'}</b>`).join('')}</em>`
+  }
   function render(i, slots, status) {
     const map = Game.maps[i],
       s = Game.start(i),
@@ -89,8 +94,8 @@ const Story = (() => {
           .map((leg, k) => `<path class="${reached[k] ? 'walked' : ''}" d="${curve([sites[k], ...leg, sites[k + 1]])}"/>`)
           .join('')}</svg>
         ${sites
-          .map(([x, y], k, all, j = first + k) => `<button class="site${cleared[j] ? ' done' : ''}${k === Game.CHAPTER - 1 ? ' boss' : ''}${y > 80 ? ' low' : x < 20 ? ' east' : x > 80 ? ' west' : ''}" data-node="${j + 1}" aria-pressed="${j === i}" style="left:${x}%;top:${y}%">
-          ${beacon}<span><i>${L('Stage ', 'ด่าน ')}${k + 1}${cleared[j] ? ' ✓' : ''}</i>${tr(Game.maps[j].name)}${cleared[j] ? `<em class="stars">${[1, 2, 4].map((n) => (Heroes.starMask(j) & n ? '★' : '☆')).join('')}</em>` : ''}</span></button>`)
+          .map(([x, y], k, all, j = first + k) => `<button class="site${cleared[j] ? ' done' : ''}${k === Game.CHAPTER - 1 ? ' boss' : ''}${y > 80 ? ' low' : all.some(([a, b]) => b > y && b - y < 26 && Math.abs(a - x) < 14) ? ' flip' : x < 20 ? ' east' : x > 80 ? ' west' : ''}" data-node="${j + 1}" aria-pressed="${j === i}" style="left:${x}%;top:${y}%">
+          ${beacon}<span><i>${L('Stage ', 'ด่าน ')}${k + 1}${cleared[j] ? ' ✓' : ''}</i>${tr(Game.maps[j].name)}</span>${pinStars(j)}</button>`)
           .join('')}
         <div class="acts" role="group">${chapters
           .map((c, j) => `<button data-chapter="${j}" aria-pressed="${j === part}"><b>${L('Chapter ', 'บท ') + (j + 1)}</b><span>${L(...c.name)}</span></button>`)
@@ -104,7 +109,8 @@ const Story = (() => {
           <p class="tale">${tr(map.story)}</p>
           <div class="roster">${Array.from(enemies, ([name, { u, count }]) => `<div><u>${portrait(u.k, u.job)}</u><span>${name} ×${count}<small>HP ${u.max} · ${L('Range', 'ระยะ')} ${Game.reach(u, s)} ${trait(u.job)}</small></span></div>`).join('')}</div>
           ${Heroes.drops(i)}
-          <ul class="hints"><li>✧ ${Locale.route(i)}</li><li>★ ${questText(i)} · ★ ${L('No hero falls', 'ไม่มีฮีโร่ล้ม')}</li></ul>
+          <ul class="hints"><li>✧ ${Locale.route(i)}</li>${[[1, L('Win the stage', 'ชนะด่าน')], [2, L('No hero falls', 'ไม่มีฮีโร่ล้ม')], [4, questText(i)]]
+            .map(([bit, text]) => `<li class="star"><span>${Heroes.starMask(i) & bit ? '★' : '☆'} ${text}</span>${starDone(i, bit)}</li>`).join('')}</ul>
         </div>
         <footer>${saved
           ? `<button data-stage="${i + 1}">${L('Restart', 'เริ่มใหม่')}</button><button class="go" data-resume="${i + 1}">${L('Continue', 'เล่นต่อ')}<small>${status(saved).split(' · ').pop()}</small></button>`

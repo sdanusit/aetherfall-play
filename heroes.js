@@ -576,5 +576,5 @@ const Heroes = (() => {
   return {
     towerBest,
     caster: (k) => ({ k, ...values(k, get(k)) }),
-    towerReward, starMask, starTotal, render, apply, reward, spare, drops, gem, gemName, itemName, itemText, itemArt, slotName, equipment, labSword, statGrid }
+    towerReward, starMask, starTotal, render, apply, reward, spare, drops, gem, gemName, itemName, itemText, itemArt, slotName, equipment, labSword, statGrid, statName, statIcon: (id) => icon(stats.findIndex((x) => x[0] === id)) }
 })()
