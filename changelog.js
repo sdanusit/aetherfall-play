@@ -2,6 +2,12 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.21', '2026-12-30', [
+      ['The victory screen has a new look: one framed plate per hero with even columns, the three stars under the title, and rewards in matching tiles', 'หน้าสรุปตอนชนะจัดใหม่ทั้งหน้า ฮีโร่แต่ละคนอยู่ในแผ่นกรอบทอง ช่องกว้างเท่ากัน ดาว 3 ดวงอยู่ใต้ชื่อ และรางวัลเรียงเป็นแผ่นเหมือนกัน'],
+      ['Elowen’s Ice Wall now stops every projectile, from either side: arrows, bolts, beams and fireballs. Foes that shoot must walk round it or break it', 'กำแพงน้ำแข็งของเอโลเว่นบังกระสุนได้จริงแล้ว ทั้งธนู สายฟ้า ลำแสง และลูกไฟ ของทั้งสองฝ่าย ศัตรูที่ยิงไกลต้องเดินอ้อมหรือทำลายกำแพงก่อน'],
+      ['Ice Wall can be turned with R or the Turn button, and can be raised right on top of foes: they take damage and are shoved one tile', 'หมุนแนวกำแพงได้ด้วยปุ่ม "หมุน" หรือ R และวางทับศัตรูได้ ตัวที่โดนจะเจ็บและถูกดันออก 1 ช่อง'],
+      ['Every blow of Seren’s greatsword now shatters the ice on a foe for 30 extra damage, including Repulse, Dawnfall and her assists', 'ดาบใหญ่ของเซเรนฟันโดนน้ำแข็งที่เกาะศัตรูแล้วแตกกระจายทุกท่า ดาเมจเพิ่ม 30 รวมถึงท่าผลัก ดาบอรุณ และตอนช่วยตี'],
+    ]],
     ['1.20', '2026-12-30', [
       ['Every pin on the story map shows how many of its three stars you have won', 'หมุดทุกด่านบนแผนที่เนื้อเรื่องบอกแล้วว่าได้กี่ดาวจาก 3 ดาว'],
       ['Thai text uses a new, clearer typeface', 'ตัวหนังสือไทยเปลี่ยนเป็นฟอนต์ใหม่ IBM Plex Sans Thai อ่านง่ายขึ้น'],

@@ -120,7 +120,7 @@ const Game = (() => {
   define(22, 'Whirlwind', 30, 0, 'gold', 'หมุนโจมตีทุกด้านระยะ 2 ทำดาเมจ {d}')
   define(23, 'Ice Lance', 0, 4, 'guard', 'หอกน้ำแข็ง {d}', 30)
   define(24, 'Frost Lock', 20, 4, 'guard', 'โจมตี {d} · แช่แข็งน้ำและตรึงศัตรูรอบจุดร่าย')
-  define(25, 'Ice Wall', 35, 4, 'guard', 'สร้างกำแพงน้ำแข็ง 3 ช่อง พังได้')
+  define(25, 'Ice Wall', 35, 4, 'guard', 'สร้างกำแพงน้ำแข็ง 3 ช่อง หมุนแนวได้ บังกระสุนทุกชนิดของทั้งสองฝ่าย · วางทับศัตรู: {d} และดันออก 1 ช่อง')
   define(26, 'Maul', 0, 1, 'gold', 'ทุบเป้าหมาย {d}', 40)
   define(27, 'Rampart', 20, 4, 'gold', 'ยกพื้นต่ำเป็นที่สูง ใช้ใต้ตัวเองหรือเพื่อนได้ หรือสร้างสะพานข้ามเหว')
   define(28, 'Fault', 35, 4, 'gold', 'โจมตีศัตรู {d} และทำให้ที่สูงใต้เป้าหมายยุบลงหนึ่งระดับ')
@@ -276,11 +276,12 @@ const Game = (() => {
       o = obj(s, p)
     if (a === 37) return t && !t.enemy && t !== u
     if (skills[a].base) return t?.enemy || o
-    if (a === 39) return dragonPath(u.p, p).some((q) => at(s, q)?.enemy || obj(s, q))
+    if (a === 39) return dragonPath(s, u.p, p).some((q) => at(s, q)?.enemy || obj(s, q))
     if (a === 52) return t?.enemy && (s.practice || t.burning || t.brand >= s.turn)
     if (a === 16) return open(s, p) && (u.wings || height(s, p) <= height(s, u.p) + 1)
     if (a === 34) return open(s, p) && !s.board[p].rune
-    if ([25, 43, 49].includes(a)) return open(s, p)
+    if (a === 25) return open(s, p) || (t?.enemy && !o)
+    if ([43, 49].includes(a)) return open(s, p)
     if (a === 27) return !t?.enemy && !o && !height(s, p)
     if (a === 28) return t ? t.enemy : o || height(s, p) > 0
     if (a === 18) return t && !t.enemy
@@ -290,13 +291,37 @@ const Game = (() => {
     if (a === 36) return !!s.practice || (!u.potion && u.mp < u.maxMp)
     return true
   }
-  // Four tiles straight ahead, over gaps and high ground alike.
-  function dragonPath(from, p) {
+  // Skills that fly from the caster to the target. Blades, ground magic and anything from the sky are not here.
+  const bolts = [4, 8, 9, 17, 23, 24, 29, 30, 32, 35, 38, 39]
+  // The ice wall standing in a projectile's way, or null. Nothing flies over one, whoever fired it.
+  // A shot that only grazes a corner passes, unless there is ice on both sides of the line.
+  function screen(s, from, to) {
+    const dx = X(to) - X(from), dy = Y(to) - Y(from), half = (Math.abs(dx) + Math.abs(dy)) / 2
+    let left = null, right = null
+    for (let i = 0; i <= Math.abs(dx); i++)
+      for (let j = 0; j <= Math.abs(dy); j++) {
+        if (!(i + j) || i + j === half * 2) continue
+        const q = offset(from, i * Math.sign(dx), j * Math.sign(dy))
+        if (q == null || obj(s, q)?.kind !== 5) continue
+        const side = dx * j * Math.sign(dy) - dy * i * Math.sign(dx)
+        if (side > -half && side <= half && (left == null || dist(from, q) < dist(from, left))) left = q
+        if (side < half && side >= -half && (right == null || dist(from, q) < dist(from, right))) right = q
+      }
+    return left == null || right == null ? null : dist(from, left) <= dist(from, right) ? left : right
+  }
+  // Foes that shoot. The rest have to come close.
+  const shoots = (u) => u.k === 4
+  // Three tiles in a row, along either axis.
+  const wallRow = (p, turned) => [p, ...(turned ? [offset(p, -1, 0), offset(p, 1, 0)] : [offset(p, 0, -1), offset(p, 0, 1)])].filter((q) => q != null)
+  // Four tiles straight ahead, over gaps and high ground alike. An ice wall swallows the dragon.
+  function dragonPath(s, from, p) {
     const dx = Math.sign(X(p) - X(from)), dy = Math.sign(Y(p) - Y(from))
     if (!!dx === !!dy) return []
-    return [1, 2, 3, 4].map((n) => offset(from, dx * n, dy * n)).filter((q) => q != null)
+    const path = [1, 2, 3, 4].map((n) => offset(from, dx * n, dy * n)).filter((q) => q != null)
+    const wall = path.findIndex((q) => obj(s, q)?.kind === 5)
+    return wall < 0 ? path : path.slice(0, wall + 1)
   }
-  function footprint(s, a, p) {
+  function footprint(s, a, p, turned) {
     if (a === 43)
       return [
         p,
@@ -306,7 +331,7 @@ const Game = (() => {
           .slice(0, 5)
           .map((t) => t.p),
       ]
-    if (a === 25) return [p, ...near(p).filter((q) => X(q) === X(p) && open(s, q))]
+    if (a === 25) return wallRow(p, turned).filter((q) => open(s, q) || (floor(s, q) && at(s, q)?.enemy))
     const radius = [22, 40, 41, 44, 45, 46, 48, 51].includes(a) ? 2 : [16, 24, 33, 52].includes(a) ? 1 : 0
     return area(p, radius).filter(
       (q) =>
@@ -316,7 +341,7 @@ const Game = (() => {
   function special(s, u, a, p, choices, fx) {
     const t = at(s, p),
       kind = skills[a].kind
-    const list = footprint(s, a, p)
+    const list = footprint(s, a, p, choices)
     const damage = (q, n, part = 'd') => {
       spellDamage(s,u,q,forBlow(u, a, n, part),fx,kind,arcane.includes(a) ? true : undefined)
     }
@@ -397,7 +422,25 @@ const Game = (() => {
         }
         break
       case 25:
-        list.forEach((q) => wall(q, 5))
+        // Foes caught in the row are shoved out of it, away from the caster if there is room, else the other way.
+        for (const q of list) {
+          const v = at(s, q)
+          if (v) {
+            damage(q, 22)
+            const away = choices ? Math.sign(Y(p) - Y(u.p)) || 1 : Math.sign(X(p) - X(u.p)) || 1
+            const dest = !v.hp ? null : [away, -away].map((d) => (choices ? offset(q, 0, d) : offset(q, d, 0)))
+              .find((n) => n != null && height(s, n) <= height(s, q) && (open(s, n) || (chasm(s, n) && !v.wings && !v.guard)))
+            if (dest != null) {
+              if (chasm(s, dest)) fall(s, v, dest, fx, q)
+              else {
+                v.p = dest
+                fx.push({ p: dest, kind: 'guard', drift: true, id: v.id })
+              }
+            }
+          }
+          wall(q, 5)
+          if (obj(s, q)) obj(s, q).turned = !!choices
+        }
         break
       case 27:
         if (floor(s, p)) s.board[p].h = 1
@@ -511,7 +554,7 @@ const Game = (() => {
         break
       }
       case 39:
-        for (const q of dragonPath(u.p, p)) {
+        for (const q of dragonPath(s, u.p, p)) {
           const v = at(s, q)
           fx.push({ p: q, kind })
           if (v && !v.enemy) continue
@@ -1200,7 +1243,7 @@ const Game = (() => {
     ['Brush', 0, 'Halves ranged hits. Firebow and Starfall ignite connected brush, even under allies.'],
     null, // Retired prop ID kept for save compatibility.
     ['Rift crystal', 90, 'Each crystal halves direct damage to Azhar. Seals and terrain bypass his ward.'],
-    ['Ice Wall', 32, 'Blocks movement. Shatter it to reopen the route.'],
+    ['Ice Wall', 32, 'Blocks movement and every projectile, from either side. Shatter it to reopen the route.'],
     ['Snow cornice', 1, 'Hit it to start an avalanche: 45 damage or more to everyone in its path, then a one-tile shove.'],
     ['Cracked dam', 2, 'Two hero attacks of any strength break it. The water then floods low ground across the field for good.'],
     ['Storm crystal', 1, 'Hit it and lightning bursts out: 45 damage or more to everyone beside it and to everyone in the water it touches, heroes included.'],
@@ -1431,6 +1474,12 @@ const Game = (() => {
   }
   const range = (s, u, a) => skills[a].range + bonus(s, u, a)
   function targets(s, u, a, first = null) {
+    const list = aimable(s, u, a, first)
+    return clearShots(s, u, a, list)
+  }
+  // The dragon is never stopped short of its aim: it simply ends at the wall.
+  const clearShots = (s, u, a, list) => (bolts.includes(a) && a !== 39 ? list.filter((p) => screen(s, u.p, p) == null) : list)
+  function aimable(s, u, a, first) {
     if (a === 0) return u.moved ? [] : Object.keys(paths(s, u)).map(Number)
     if (!allowed(u, a)) return []
     if (!s.practice && (u.acted || cooldown(s, u, a) || u.mp < skills[a].cost || (skills[a].ultimate && u.gauge < 100))) return []
@@ -1465,7 +1514,7 @@ const Game = (() => {
   function coverage(s, u, a, first = null) {
     if (a <= 0 || !skills[a]?.range) return []
     if (a === 6 && first !== null) return area(first, 6).filter((p) => floor(s, p))
-    return area(u.p, range(s, u, a)).filter(
+    return clearShots(s, u, a, area(u.p, range(s, u, a))).filter(
       (p) => (floor(s, p) || ([27, 48].includes(a) && !rock(s, p))) && (a !== 2 || X(p) === X(u.p) || Y(p) === Y(u.p)),
     )
   }
@@ -1481,16 +1530,16 @@ const Game = (() => {
     return [...set]
   }
   // What a player is shown. The last blow to the dam also marks everything it would drown.
-  function affected(s, a, p, from) {
-    const list = struck(s, a, p, from)
+  function affected(s, a, p, from, turned) {
+    const list = struck(s, a, p, from, turned)
     if (obj(s, p)?.kind === 7 && obj(s, p).hp === 1) return [...new Set([...list, ...floodPath(s, p)])]
     const chain = list.flatMap((q) => (at(s, q) ? [] : obj(s, q)?.kind === 8 ? burstPath(s, q) : obj(s, q)?.kind === 9 ? rollPath(s, q, from) : []))
     return chain.length ? [...new Set([...list, ...chain])] : list
   }
-  function struck(s, a, p, from) {
-    if (a === 39) return dragonPath(from, p)
+  function struck(s, a, p, from, turned) {
+    if (a === 39) return dragonPath(s, from, p)
     if (obj(s, p)?.kind === 6 && !at(s, p)) return [p, ...slidePath(s, p)]
-    if (a >= 14) return footprint(s, a, p)
+    if (a >= 14) return footprint(s, a, p, turned)
     if (a === 4 && s.board[p].ground === 'water') return flood(s, p, 'water')
     if (a === 8 && flammable(s.board[p])) return flood(s, p, 'brush')
     return [3, 5, 9, 10].includes(a) ? area(p).filter((q) => floor(s, q)) : [p]
@@ -1612,7 +1661,7 @@ const Game = (() => {
     17: { d: [25, 1] }, 18: { h: [52, 1] },
     20: { d: [36, 1] }, 21: { d: [45, 1] }, 22: { d: [54, 1.2] },
     23: { d: [30, 1] }, 24: { d: [32, 0.8] },
-    26: { d: [40, 1] }, 28: { d: [50, 1.2] },
+    25: { d: [22, 0.6] }, 26: { d: [40, 1] }, 28: { d: [50, 1.2] },
     29: { d: [26, 1] },
     32: { d: [28, 1] }, 33: { d: [28, 0.8] },
     38: { d: [28, 0.8] }, 39: { d: [30, 0.8] }, 52: { d: [40, 1], b: [25, 0.5] },
@@ -1621,7 +1670,7 @@ const Game = (() => {
     49: { d: [45, 1] }, 51: { d: [80, 1.5] },
   }
   // These are magic even in the hands of a fighter.
-  const arcane = [9, 24, 28, 33, 39, 40, 41, 46, 51, 52]
+  const arcane = [9, 24, 25, 28, 33, 39, 40, 41, 46, 51, 52]
   function formula(u, a, part = 'd') {
     const row = formulas[a]?.[part]
     if (!row) return null
@@ -2177,6 +2226,7 @@ const Game = (() => {
       dy = Math.sign(Y(p) - Y(u.p))
     const t = at(s, p)
     hit(s, p, forBlow(u, 2, 26), fx, 'gold', u)
+    shatter(s, t, fx)
     if (!t?.hp) return
     let slide = 2
     for (let i = 0; i < slide; i++) {
@@ -2219,6 +2269,7 @@ const Game = (() => {
     let best = null, idle = null
     for (const v of alive(s, false)) {
       if (v === u || dist(v.p, t.p) > range(s, v, v.actions[0])) continue
+      if (bolts.includes(v.actions[0]) && screen(s, v.p, t.p) != null) continue
       const reason = v.stopped || v.bound ? 'bound' : v.chainTurn === s.turn ? 'spent' : null
       if (reason) idle ||= { reason, helper: v.id }
       else {
@@ -2288,6 +2339,8 @@ const Game = (() => {
     const kind =
       skills[chain.action]?.kind || { 4: 'arc', 8: 'fire', 12: 'arc', 13: 'fire' }[chain.action] || 'gold'
     hit(s, t.p, chain.amount, fx, kind, v, chain.pincer)
+    // Seren's greatsword breaks ice whenever it lands, on her own turn or beside a friend.
+    if (v.k === 0) shatter(s, t, fx)
     if (chain.effect === 'poison' && t.hp) {
       t.poison = 2
       t.poisonBy = v.id
@@ -2307,6 +2360,7 @@ const Game = (() => {
     if (info.side === 'rear') return { reason: 'rear' }
     if (t.replied) return { reason: 'spent' }
     if (dist(t.p, u.p) > reach(t, s)) return { reason: 'range', reach: reach(t, s) }
+    if (shoots(t) && screen(s, t.p, u.p) != null) return { reason: 'wall' }
     const counter = strike(s,t,u,Math.ceil(power(s,t)/2))
     return { id: t.id, target: u.id, ...outcomes(s,u,counter) }
   }
@@ -2428,7 +2482,12 @@ const Game = (() => {
         break
       case 3:
         u.p = p
-        for (const q of near(p)) if (!at(s, q) || at(s, q).enemy) hit(s, q, forBlow(u, a, 48), fx, 'gold', u, false)
+        for (const q of near(p)) {
+          const v = at(s, q)
+          if (v && !v.enemy) continue
+          hit(s, q, forBlow(u, a, 48), fx, 'gold', u, false)
+          shatter(s, v, fx)
+        }
         s.board[p].h = Math.max(1, height(s, p))
         break
       case 4:
@@ -2750,7 +2809,7 @@ const Game = (() => {
   }
   // Steps left to the nearest tile from which a unit could strike its target, walking round mountains and ravines.
   function approach(s, u, t) {
-    const goals = cells.filter((q) => floor(s, q) && !obj(s, q) && dist(q, t.p) <= reach(u, s, q))
+    const goals = cells.filter((q) => floor(s, q) && !obj(s, q) && dist(q, t.p) <= reach(u, s, q) && !(shoots(u) && screen(s, q, t.p) != null))
     const steps = new Map(goals.map((q) => [q, 0])), queue = [...goals]
     for (const q of queue)
       for (const p of near(q)) {
@@ -2834,7 +2893,11 @@ const Game = (() => {
         }
       for (const [i, t] of foes.entries()) {
         const d = dist(p, t.p),
-          can = d <= reach(u, s, p)
+          close = d <= reach(u, s, p),
+          ice = close && shoots(u) ? screen(s, p, t.p) : null,
+          can = close && ice == null
+        // With no clear shot from anywhere, a shooter breaks the ice instead.
+        if (ice != null && dist(p, ice) <= reach(u, s, p)) consider(p, { prop: ice, splash: [], score: 50 - t.hp * 0.06 + ground })
         const extra = can ? specialAttack(s,u,t) : {}
         const shot = strike(s,u,t,power(s,u) + (extra.isolated ? 18 : 0),p)
         const {damage,crit,critDamage} = outcomes(s,t,shot)
@@ -2883,7 +2946,7 @@ const Game = (() => {
     } else if (!u.stopped && !u.silent && ally?.hp && dist(ally.p, u.p) <= reach(u, s)) {
       face(u, ally.p)
       heal(s, ally, MEND, fx)
-    } else if (!u.stopped && t && t.hp && dist(t.p, u.p) <= reach(u, s)) {
+    } else if (!u.stopped && t && t.hp && dist(t.p, u.p) <= reach(u, s) && !(shoots(u) && screen(s, u.p, t.p) != null)) {
       const q = t.p
       face(u, q)
       note(s, u.name + ' attacked ' + t.name + '.')
@@ -2974,7 +3037,7 @@ const Game = (() => {
         ...move, id: u.id, stopped, ultimate, lethal, seals, chain: report.chain,
         gain: target ? (target.gauge - gauge || 0) : 0,
         aim: move.prop ?? s.units[move.mend]?.p ?? (target && (move.gap != null || move.bash ? state.units[target.id].p : target.p)),
-        danger: move.prop != null || !!target && (move.bash?.damage || move.bind || !!move.splash?.length || ultimate || lethal || move.gap != null || damage >= before / 2 || damage >= 35),
+        danger: !!(move.prop != null && move.splash.length) || !!target && (move.bash?.damage || move.bind || !!move.splash?.length || ultimate || lethal || move.gap != null || damage >= before / 2 || damage >= 35),
       })
     }
     return result
@@ -3073,6 +3136,8 @@ const Game = (() => {
     phase,
     attributes,
     hasCover,
+    screen,
+    bolts,
     fogged,
     FOG,
     aims,

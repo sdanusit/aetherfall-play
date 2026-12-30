@@ -1129,10 +1129,11 @@ const View = (() => {
     poly([m, q, [px + r * 0.72, -5], base], thin ? '#beffff30' : '#7eeaff9b')
     poly([cap, m, base], null, '#ebffffa8', 1, false)
   }
-  function iceWall(p, x, y, damaged) {
+  function iceWall(p, x, y, damaged, turned) {
     const time = reducedMotion.matches ? 0 : now / 750
     c.save()
     c.translate(x, y)
+    if (turned) c.scale(-1, 1)
     c.lineJoin = 'round'
     glow(0, -27, 74, '#38caff', 0.56)
     ellipse(0, 1, 49, 14, '#68d9ff88', '#cdffffaa', 1.5)
@@ -2085,7 +2086,7 @@ const View = (() => {
     shadow(x + 4, y + 5, 62)
     if (k === 1 || k === 4) glow(x, y - 40, 72, k === 1 ? '#00ffe6' : '#dc27ff', 0.47)
     if (k === 8) glow(x, y - 34, 84, '#ffe25e', 0.36 + 0.16 * (reducedMotion.matches ? 0 : Math.sin(now / 240 + p)))
-    if (k === 5) iceWall(p, x, y, o.hp < o.max)
+    if (k === 5) iceWall(p, x, y, o.hp < o.max, o.turned)
     else if (k === 6) cornice(p, x, y, o.dir)
     else if (k === 7) dam(x, y, o)
     else sprite(art['prop' + k], x, y + 13, size)

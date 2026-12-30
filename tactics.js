@@ -319,6 +319,7 @@ const Tactics = (() => {
       range: L('Beyond range ', 'เกินระยะ ') + reply.reach,
       spent: L('Already used', 'ใช้สิทธิ์แล้ว'),
       rear: L('Rear attack', 'โจมตีด้านหลัง'),
+      wall: L('Ice wall in the way', 'กำแพงน้ำแข็งบัง'),
     }
     if (reply.reason !== 'indirect' || t?.enemy)
       html +=

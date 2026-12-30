@@ -2509,9 +2509,6 @@ html:lang(th) .skyTitle {
 .labGrid.foe b{font-size:16px}
 
 .stars{letter-spacing:.12em;color:#ffd978}
-.starList{list-style:none;margin:.3em auto 0;padding:0;display:inline-block;text-align:left;line-height:1.7}
-.starList li{color:#8b9db6}
-.starList li.won{color:#ffe7a6}
 #home .site .stars{color:#ffd978;font-style:normal}
 #lessons{position:absolute;left:0;top:150px;width:330px;padding:9px 14px;background:#07152ae0;border:1px solid #cfa65a;border-left:0;border-radius:0 8px 8px 0;font-size:16px;line-height:1.3;z-index:3;pointer-events:none}
 #lessons[hidden]{display:none}
@@ -2546,11 +2543,6 @@ html:lang(th) .skyTitle {
 #saveGame{position:absolute;z-index:30;right:196px;top:96px;height:38px;padding:0 16px;border:1px solid #ddbc80;border-radius:20px;color:#ffebb2;background:linear-gradient(#233960,#071224);font:700 17px Lato,Thonburi,sans-serif;pointer-events:auto}
 #saveGame:hover,#saveGame:focus-visible{color:#fff;box-shadow:0 0 14px #efcd7b85}
 .spectacle #saveGame{opacity:0;pointer-events:none}
-.prizes{margin:14px auto 4px;padding:12px 18px;border:1px solid #cfa65a;border-radius:8px;background:#2a1d0a88;display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center;align-items:baseline}
-.prizes strong{width:100%;color:#ffe2a0}
-.prize{display:flex;align-items:center;gap:.4em}
-.prize b{color:#fff3c4;font-size:1.45em}
-.prize img{width:80px;height:80px;object-fit:contain;filter:drop-shadow(0 0 9px #ffd98a77)}
 .homeLinks small img{width:1.7em;height:1.7em;margin:-.4em .1em -.4em 0;vertical-align:middle}
 .purse{display:inline-flex;align-items:center;gap:.3em}
 .purse img{width:2.5em;height:2.5em;margin:-.55em 0;object-fit:contain;filter:drop-shadow(0 0 5px #ffe09c66)}
@@ -2630,41 +2622,87 @@ html:lang(th) .skyTitle {
 .statuses b{color:#ffe7ae}
 @media (orientation:landscape) and (max-height:460px){.acts button{min-height:34px;padding:.15em .7em;font-size:1.35vw}}
 
-/* Battle report on the result screen: one row per hero, bars share each column's scale. */
-#dialog:has(.report) {width:1120px;max-height:850px;padding:24px 42px 30px}
-#dialog:has(.report) p {margin-block:.3em}
-.report {width:100%;margin:14px 0 6px;border-collapse:collapse;font-size:20px;color:#dbe6f2}
-.report thead th {padding:0 8px 8px;font:400 17px Lato,Thonburi,sans-serif;color:#9fb6cf;border-bottom:1px solid #d5a65766}
-.report thead th:first-child {text-align:left;font:700 21px var(--serif);color:#ffe2a0}
-.report tbody th {display:flex;align-items:center;gap:12px;padding:6px 8px;text-align:left;font:700 20px/1.15 var(--serif);color:#fff1cb}
-.report tbody tr {border-bottom:1px solid #ffffff14}
-.report .mvp {background:linear-gradient(90deg,#d79b3340,#d79b330d 70%,transparent)}
-.report tbody th>:first-child {flex:none;width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px #b98d47}
-.report .mvp th>:first-child {box-shadow:0 0 0 2px #ffdf8a,0 0 14px #ffc34d99}
-.report .fallen th>:first-child {filter:grayscale(1) brightness(.7)}
-.report em {display:block;font:700 15px Lato,Thonburi,sans-serif;color:#ffcf5e}
-.report .fallen em {color:#ff9c8c}
-.report .mvp em {color:#ffcf5e}
-.report td {padding:4px 8px;text-align:center;min-width:74px}
-.report td b {display:block;font:700 22px/1.2 Lato,Thonburi,sans-serif;color:#dbe6f2}
+/* The result screen: title, three stars, one plate per hero, equal reward tiles, then the buttons. */
+#dialog:has(.report) {width:1080px;max-height:868px;padding:20px 44px 26px}
+#dialog:has(.report) h1 {margin:2px auto;font-size:46px;line-height:1.25;background:linear-gradient(#fff8dc 25%,#f0c566 80%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 16px #ffc65a66)}
+#dialog:has(.report) p {margin:0;font-size:19px;color:#b9cbe0}
+.starList {display:flex;justify-content:center;gap:12px;margin:10px 0 0;padding:0;list-style:none}
+.starList li {display:flex;align-items:center;gap:9px;padding:4px 20px 4px 12px;border:1px solid #5b6c86;border-radius:10px 3px;background:#0a1830b0;color:#8fa2bb;font-size:18px;line-height:1.3}
+.starList i {font:26px/1 Lato,sans-serif;color:#6d7f99}
+.starList .won {border-color:#d9ae5c;background:linear-gradient(#5a401880,#23190a90);color:#ffecb8}
+.starList .won i {color:#ffd25e;text-shadow:0 0 12px #ffb93c}
+.heading {display:flex;align-items:center;gap:14px;margin:12px 0 6px;font:700 21px/1.3 var(--serif);color:#ffe2a0}
+.heading:before,.heading:after {content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#d5a657)}
+.heading:after {transform:scaleX(-1)}
+.heading span:before,.heading span:after {content:"◆";margin:0 10px;font-size:.5em;vertical-align:.35em;color:#e9bd6a}
+.report {width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0 6px;color:#dbe6f2}
+.report thead th {padding:0 4px;font:400 17px/1.3 Lato,Thonburi,sans-serif;color:#b9cbe0;white-space:nowrap}
+.report thead th:first-child {width:19%}
+.report thead .rune {width:19px;height:19px;margin:0 6px 0 0;vertical-align:-4px;color:var(--ink);stroke:var(--ink)}
+.report tbody th,.report td {height:62px;padding:0 8px;border:solid #8d764a;border-width:1px 0;background:linear-gradient(#16304ce0,#0a1930e0)}
+.report tbody th {border-left-width:1px;border-radius:12px 0 0 3px;text-align:left}
+.report td:last-child {border-right-width:1px;border-radius:0 3px 12px 0}
+.report .who {display:flex;align-items:center;gap:14px;font:700 21px/1.2 var(--serif);color:#fff1cb}
+.report .who img {flex:none;width:50px;height:50px;object-fit:contain;border:1px solid #b98d47;border-radius:10px 3px;background:radial-gradient(#35608a,#0b1a30)}
+.report .mvp :is(th,td) {border-color:#f0c566;background:linear-gradient(#6a4a18d0,#291c0ad0)}
+.report .mvp .who img {border-color:#ffe08a;background:radial-gradient(#d79b33,#3a270c);box-shadow:0 0 14px #ffc34d88}
+.report .fallen :is(th,td) {border-color:#6b4a55;background:linear-gradient(#271d2ce0,#130f1ce0)}
+.report .fallen .who img {filter:grayscale(1) brightness(.75)}
+.report em {display:block;font:700 15px/1.25 Lato,Thonburi,sans-serif;color:#ff9c8c}
+.report .mvp em {color:#ffd25e}
+.report td {text-align:center}
+.report td b {display:block;font:700 24px/1.15 Lato,Thonburi,sans-serif;font-variant-numeric:tabular-nums;color:#dbe6f2}
 .report .none b {color:#5d7189}
-.report .top b {color:#ffe08a}
-.report td i {display:block;width:118px;height:6px;margin:3px auto 0;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--fill),#ffffff14 var(--fill))}
-.report .dealt {--ink:#ff8a4f} .report .healed {--ink:#4fe0a0} .report .taken {--ink:#6fa8ff}
-#dialog .wild {font-size:17px;color:#9fb6cf}
-.spoils {display:flex;align-items:center;justify-content:center;gap:34px;margin-top:10px}
-.spoils .starList {margin:0;white-space:nowrap}
-.spoils .prizes {flex:1;margin:0}
-.spoils .prize img {width:58px;height:58px}
-#dialog:has(.report) #choices:not(.row) {display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
-#dialog:has(.report) .choice {margin:0;width:auto}
-:is(.spoils,.wild,.report,#dialog:has(.report) .prizes)+br,:is(.spoils,.wild,.report,#dialog:has(.report) .prizes)+br+br {display:none}
-#dialog:has(.report) .spoils,#dialog:has(.report) .prizes {margin-bottom:12px}
+.report .top b {color:#ffe08a;text-shadow:0 0 12px #ffb93c77}
+.report td i {display:block;width:78%;height:5px;margin:4px auto 0;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--fill),#ffffff14 var(--fill))}
+.report {--ink:#e9bd6a} .report .dealt {--ink:#ff8a4f} .report .healed {--ink:#4fe0a0} .report .taken {--ink:#6fa8ff}
+#dialog .wild {font-size:16px;color:#9fb6cf}
+.prizes,.tiles {display:grid;gap:8px 12px}
+.tiles {grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.prize {display:flex;align-items:center;gap:12px;min-height:66px;padding:5px 14px 5px 8px;border:1px solid #8d764a;border-radius:12px 3px;background:linear-gradient(#16304ce0,#0a1930e0);text-align:left}
+/* Many kinds of stone at once: narrow tiles, with more room for the points. */
+.tiles.crowd {display:flex;gap:8px}
+.crowd .prize {flex:1 1 0;min-width:0}
+.crowd .prize:first-child {flex-grow:2}
+.crowd .prize {gap:6px;padding-inline:5px}
+.crowd .prize+.prize .pic {width:36px}
+.crowd .prize+.prize .gem {width:36px}
+#dialog .crowd small {font-size:14px;line-height:1.2}
+.prize:only-child {justify-content:center}
+.prize:not(.found) b {font-family:Lato,Thonburi,sans-serif;font-size:22px}
+.prize.found {border-color:#f0c566;background:linear-gradient(#6a4a18d0,#291c0ad0)}
+.pic {position:relative;flex:none;display:grid;place-items:center;width:62px;height:54px}
+.pic>* {grid-area:1/1}
+.pic .item {width:52px;justify-self:start}
+.pic .gem {width:44px}
+.pic img {width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 0 7px #ffd98a77)}
+.pic .item+img {position:absolute;right:-4px;bottom:-4px;width:34px;height:34px}
+.prize>span:last-child {display:grid;min-width:0;line-height:1.25}
+.prize b {font:700 20px/1.25 var(--serif);color:#fff3c4}
+.prize small {font-size:15px;color:#b9d6ea}
+.prizes .repeat {text-align:center;color:#c6dbf1}
+.tale {margin:10px 0 2px;font-size:17px;line-height:1.45;color:#b9cbe0}
+.tale>br:first-child,.tale>br:first-child+br {display:none}
+#dialog:has(.report) #choices:not(.row) {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px;margin-top:12px}
+#dialog:has(.report) .choice {margin:0;width:auto;min-height:62px;padding:6px 10px;border-radius:12px 3px;font-size:20px}
+#dialog:has(.report) .choice span {margin:0;font-size:14px}
+/* A boss drops more, so everything above it draws in and the buttons stay in view. */
+#dialog:has(.many) .trim {display:none}
+#dialog:has(.many) h1 {font-size:36px}
+#dialog:has(.many) .starList {margin-top:5px}
+#dialog:has(.many) :is(.tale,#choices:not(.row)) {margin-top:7px}
+#dialog:has(.many) .heading {margin:6px 0 2px}
+#dialog:has(.many) .report {border-spacing:0 4px}
+#dialog:has(.many) :is(.report tbody th,.report td) {height:52px}
+#dialog:has(.many) .report .who img {width:42px;height:42px}
+#dialog:has(.many) .prize {min-height:56px;padding-block:3px}
 @media(max-height:460px),(max-width:560px){
-  #dialog:has(.report){width:1330px;max-height:880px}
-  .report thead th{font-size:25px}.report thead th:first-child,.report tbody th{font-size:29px}
-  .report td b{font-size:32px}.report em{font-size:22px}#dialog .wild{font-size:24px}
-  .report tbody th>:first-child{width:62px;height:62px}.report td i{height:8px}
+  #dialog:has(.report){width:1330px;max-height:884px;padding-block:14px 18px}#dialog:has(.report) .trim{display:none}
+  .report thead th{font-size:23px}.report .who{font-size:27px}.report td b{font-size:31px}.report em{font-size:21px}
+  .report td i{height:8px}.starList li,.prize small,.tale,#dialog .wild,#dialog:has(.report) p{font-size:22px}
+  .prize b,.heading{font-size:26px}#dialog:has(.report) .choice{font-size:25px}#dialog:has(.report) .choice span{font-size:18px}
+  #dialog:has(.many) :is(.prize small,.tale,.wild,.starList li){font-size:18px}#dialog:has(.many) :is(.prize b,.heading){font-size:22px}
+  #dialog .crowd .prize small{font-size:17px}#dialog:has(.many) .wild{display:none}#dialog:has(.many) .report td b{font-size:27px}#dialog:has(.many) .report .who{font-size:23px}#dialog:has(.many) .report em{font-size:17px}
 }
 
 /* Installed app: the camera cutout, read by view.js and the home menu. */
@@ -2838,13 +2876,7 @@ html:lang(th) .skyTitle {
 .dropFound span{position:relative}
 .dropFound .item{width:2.5em}
 .dropFound img{position:absolute;right:-.2em;bottom:-.15em;width:1.35em;height:1.35em;object-fit:contain}
-.prize .gem{width:44px}
-.spoils .prizes{gap:4px 22px}
 .homeLinks small .gem{width:1.7em;margin:-.4em .1em -.4em 0;vertical-align:middle}
-.prize.found{width:100%;justify-content:center;padding:6px 12px;border-radius:8px;background:radial-gradient(#8a5a1c88,transparent 72%)}
-.prize.found>span{display:grid;text-align:left;line-height:1.3}
-.prize.found small{color:#a5e3f5}
-.prizes .repeat{width:100%;text-align:center;color:#c6dbf1}
 @media (max-width:560px){.satchel>div{grid-template-columns:repeat(4,1fr)}}
 /* How a skill's number is made: fixed amount + attribute × share. */
 .recipe { margin:.4em 0 0; padding:.3em .6em; border-left:.18em solid #ffb765; border-radius:.2em; background:#ff9b3d17; color:#e6eefb; font-size:.92em; line-height:1.4 }
@@ -2888,12 +2920,6 @@ html:lang(th) .skyTitle {
 #home .many button small{display:none}
 #home .many>small{display:block;margin-bottom:.6em}
 #home .noForge{margin:.2em 0;color:#9fb3c9;font-size:.85em}
-.spoils .prize .gem{width:32px}
-.spoils .prize b{font-size:1.2em}
-.spoils .prizes{padding:10px 12px;gap:2px 12px}
-.spoils .prize.found{padding:2px 6px}
-.prize.found .item{width:54px}
-.prize.found img{width:44px;height:44px;margin-left:-22px;align-self:end}
 @media (max-width:560px){#home .panel>.kit{grid-template-columns:minmax(0,1fr)}.places{grid-template-columns:repeat(4,1fr);margin-bottom:.8em}.places button:first-child{grid-column:auto}.places button:first-child .item{width:3.35em}.owned>div{grid-template-columns:minmax(0,1fr)}}
 
 /* The three stars of the stage, under its goal. */

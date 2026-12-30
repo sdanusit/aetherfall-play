@@ -194,6 +194,9 @@ const glyphs = {
   high: 'M2 19 11 4 21 19ZM7 11 11 13 14 10',
   counter: 'M8 3 2 9 8 15M3 9H14A7 6 0 0 1 14 21H11',
   star: 'M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z',
+  shield: 'M12 2 20 5V12Q20 19 12 22Q4 19 4 12V5Z',
+  skull: 'M7 16A8 8 0 1 1 17 16V21H7ZM9 10V12M15 10V12M12 21V18',
+  crack: 'M12 2 20 5V12Q20 19 12 22Q4 19 4 12V5ZM13 3 9 10 14 13 11 21',
   group: 'M7 12A4 4 0 1 1 7.1 12M1 21Q7 7 14 21M16 5Q23 8 16 12M16 15Q21 15 23 21',
 }
 function icon(id) {
@@ -936,7 +939,9 @@ function refresh() {
                         ? L('Choose a landing tile', 'เลือกช่องลงพื้น')
                         : a === 2
                           ? L('Choose a target in a straight line', 'เลือกเป้าหมายในแนวตรง')
-                          : L('Choose a target', 'เลือกเป้าหมาย'))
+                          : a === 25
+                            ? L('Choose a tile or a foe · R to turn', 'เลือกช่องหรือศัตรู · กด R เพื่อหมุน')
+                            : L('Choose a target', 'เลือกเป้าหมาย'))
   if (G.multi(a) && !m.busy && !s.result)
     hint.textContent =
       tr(G.skills[a].name) + L(' · Pick tile ', ' · เลือกช่อง ') + ((m.first?.length || 0) + 1) + ' / 3'
@@ -1256,7 +1261,7 @@ function angles(p) {
   const routes = G.paths(m.s, u)
   const options = [u.p, ...Object.keys(routes).map(Number)].filter(
     (q) =>
-      G.dist(q, p) <= G.range(m.s, { ...u, p: q }, a) && (a !== 2 || G.X(q) === G.X(p) || G.Y(q) === G.Y(p)),
+      G.dist(q, p) <= G.range(m.s, { ...u, p: q }, a) && !(G.bolts.includes(a) && G.screen(m.s, q, p) != null) && (a !== 2 || G.X(q) === G.X(p) || G.Y(q) === G.Y(p)),
   )
   // Compare different approach directions before cycling through similar tiles.
   const cost = (q) => routes[q]?.cost ?? 0
@@ -1271,7 +1276,18 @@ function angles(p) {
     for (const group of groups.values()) if (group.length) ordered.push(group.shift())
   return ordered
 }
+// Swing the ice wall round to the other axis, on the tile already picked or under the pointer.
+function turnWall() {
+  if (!free()) return
+  const p = m.pending ?? hovered
+  A.play('tap')
+  m.turned = !m.turned
+  hovered = null
+  if (m.pending != null) return stage(p, true)
+  if (p != null) display(p)
+}
 function compare() {
+  if (m.action === 25) return turnWall()
   if (!free() || !m.angles?.length) return
   const p = hovered,
     choices = m.angles
@@ -1309,7 +1325,7 @@ function display(p) {
         '</div>'
     }
   } else if (legal) {
-    m.preview = G.affected(s, a, p, s.units[m.id].p)
+    m.preview = G.affected(s, a, p, s.units[m.id].p, m.turned)
     if (G.multi(a)) {
       m.preview = [...(m.first || []), p]
       if (a === 47) m.preview = [...new Set(m.preview.flatMap((q) => G.area(q)))]
@@ -1318,7 +1334,7 @@ function display(p) {
     }
     if (a === 6 && m.first !== null && G.mark(s, m.first)) m.preview = G.area(p)
     if (a !== 6 || m.first !== null) {
-      const r = G.predict(s, s.units[m.id], a, p, m.first)
+      const r = G.predict(s, s.units[m.id], a, p, a === 25 ? m.turned : m.first)
       m.helps = r.chain?.id != null ? [r.chain] : null
       for (const e of r.fx) {
         if (e.element === 'combust') m.preview = [...new Set([...m.preview, ...G.area(e.p)])]
@@ -1358,6 +1374,8 @@ function display(p) {
               ? L('Target must be in a straight line', 'ต้องอยู่ในแนวตรง')
               : a === 6 && m.first != null
                 ? L('Choose another target within 6 tiles', 'เลือกเป้าหมายอื่นภายใน 6 ช่อง')
+                : d <= G.range(s, s.units[m.id], a) && G.bolts.includes(a) && G.screen(s, s.units[m.id].p, p) != null
+                ? L('An ice wall blocks the shot', 'กำแพงน้ำแข็งบังอยู่ ยิงไม่ผ่าน')
                 : L('Out of range · Distance ', 'อยู่นอกระยะ · ห่าง ') +
                   d +
                   L(' / Reach ', ' / ยิงถึง ') +
@@ -1451,7 +1469,8 @@ function stage(p, silent = false) {
   hovered = null
   display(p)
   m.pending = p
-  $('compare').hidden = m.angles.length < 2
+  $('compare').hidden = m.action !== 25 && m.angles.length < 2
+  $('compare').textContent = m.action === 25 ? L('Turn R', 'หมุน R') : L('Compare R', 'เปลี่ยนมุม R')
   $('decision').hidden = false
   $('confirm').textContent =
     (m.draft != null ? L('Move + ', 'เดิน + ') : L('Confirm ', 'ยืนยัน ')) + tr(G.skills[m.action].name) + ' ␣'
@@ -1474,7 +1493,7 @@ async function perform(p) {
   const s = m.s,
     u = active(),
     a = m.action,
-    first = m.first,
+    first = m.action === 25 ? m.turned : m.first,
     from = u.p
   const dest = m.draft
   remember()
@@ -1548,6 +1567,8 @@ function targetWarning(p) {
   const origin = m.action === 6 && m.first != null ? m.first : u.p
   const reach = origin !== u.p ? 6 : G.range(m.plan, u, m.action)
   if (G.dist(origin, p) > reach) return toast(() => L('Outside this skill’s range', 'นอกระยะสกิล'))
+  if (G.bolts.includes(m.action) && G.screen(m.plan, u.p, p) != null)
+    return toast(() => L('An ice wall is in the way', 'กำแพงน้ำแข็งบังอยู่ ยิงไม่ผ่าน'))
   if (m.action === 37) return toast(() => L('Choose a different ally', 'เลือกเพื่อนร่วมทีมคนอื่น'))
   if (m.action === 16)
     return toast(() => L('Choose an empty tile up to one level higher', 'เลือกช่องว่างที่สูงขึ้นไม่เกิน 1 ระดับ'))
@@ -2325,33 +2346,35 @@ function starList(level, mask) {
     L('Victory', 'ชนะด่าน'),
     L('No hero falls', 'ไม่มีฮีโร่ล้ม'),
     questText(level),
-  ].map((text, i) => '<li class="' + (mask & (1 << i) ? 'won' : '') + '">' + (mask & (1 << i) ? '★ ' : '☆ ') + text + '</li>').join('') + '</ul>'
+  ].map((text, i) => '<li class="' + (mask & (1 << i) ? 'won' : '') + '">' + '<i>' + (mask & (1 << i) ? '★' : '☆') + '</i><span>' + text + '</span></li>').join('') + '</ul>'
 }
+// A heading between two gold lines, the same on every part of the result screen.
+const heading = (text) => '<div class="heading"><span>' + text + '</span></div>'
 // What each hero did in this battle. The best number in every column is lit.
 function battleReport(s) {
   const report = G.report(s)
   if (!report) return ''
   const columns = [
-    ['dealt', L('Damage', 'ดาเมจ'), 1],
-    ['healed', L('Healing', 'ฮีล'), 1],
-    ['taken', L('Taken', 'รับดาเมจ'), 1],
-    ['kills', L('Defeats', 'ล้มศัตรู')],
-    ['best', L('Best hit', 'แรงสุด')],
-    ['crits', L('Criticals', 'คริติคอล')],
-    ['breaks', L('Breaks', 'ทำเสียหลัก')],
+    ['dealt', L('Damage', 'ดาเมจ'), 'hit'],
+    ['healed', L('Healing', 'ฮีล'), 'hp'],
+    ['taken', L('Taken', 'รับดาเมจ'), 'shield'],
+    ['kills', L('Defeats', 'ล้มศัตรู'), 'skull'],
+    ['best', L('Best hit', 'แรงสุด'), 'star'],
+    ['crits', L('Criticals', 'คริติคอล'), 'aim'],
+    ['breaks', L('Breaks', 'ทำเสียหลัก'), 'crack'],
   ]
   const top = Object.fromEntries(columns.map(([key]) => [key, Math.max(...report.rows.map((row) => row[key]))]))
-  const cell = (row, [key, , bar]) => {
+  const cell = (row, [key]) => {
     const n = row[key]
     return '<td class="' + key + (n && n === top[key] ? ' top' : n ? '' : ' none') + '"><b>' + (n || '–') + '</b>' +
-      (bar ? '<i style="--fill:' + (top[key] ? Math.round((n / top[key]) * 100) : 0) + '%"></i>' : '') + '</td>'
+      '<i style="--fill:' + (top[key] ? Math.round((n / top[key]) * 100) : 0) + '%"></i></td>'
   }
-  return '<table class="report"><thead><tr><th>' + L('Battle report', 'สรุปการต่อสู้') + '</th>' +
-    columns.map(([, name]) => '<th>' + name + '</th>').join('') + '</tr></thead><tbody>' +
+  return heading(L('Battle report', 'สรุปการต่อสู้')) + '<table class="report"><thead><tr><th></th>' +
+    columns.map(([key, name, sign]) => '<th class="' + key + '">' + icon(sign) + name + '</th>').join('') + '</tr></thead><tbody>' +
     report.rows.map((row) =>
-      '<tr class="' + (row.fallen ? 'fallen' : '') + (row.id === report.mvp ? ' mvp' : '') + '"><th>' + Story.portrait(row.k, null) +
+      '<tr class="' + (row.fallen ? 'fallen' : '') + (row.id === report.mvp ? ' mvp' : '') + '"><th><div class="who">' + Story.portrait(row.k, null) +
       '<span>' + tr(G.cast[row.k][0]) +
-      (row.id === report.mvp ? '<em>★ MVP</em>' : row.fallen ? '<em>' + L('Fallen', 'ล้มลง') + '</em>' : '') + '</span></th>' +
+      (row.id === report.mvp ? '<em>★ MVP</em>' : row.fallen ? '<em>' + L('Fallen', 'ล้มลง') + '</em>' : '') + '</span></div></th>' +
       columns.map((column) => cell(row, column)).join('') + '</tr>').join('') +
     '</tbody></table>' +
     (report.wild ? '<div class="wild">' + L('Fire, traps and seals dealt another ', 'ไฟ กับดัก และตราเวทในสนามทำดาเมจใส่ศัตรูอีก ') + report.wild + L(' damage', '') + '</div>' : '')
@@ -2362,21 +2385,25 @@ const newGear = (reward) => found(reward).find((v) => !v.repeat)
 function rewardBox(reward) {
   const { team, who, bench, stones } = reward
   const line = found(reward).filter((v) => !v.repeat).map(({ k, slot, i }) =>
-    '<span class="prize found">' + Heroes.itemArt(k, slot, i) + '<img src="art/unit' + k + '.webp" alt=""><span><small>' + L('New gear for ', 'ของใหม่ของ') + tr(G.cast[k][0]) + '</small><b>' +
+    '<span class="prize found"><span class="pic">' + Heroes.itemArt(k, slot, i) + '<img src="art/unit' + k + '.webp" alt=""></span><span><small>' + L('New gear for ', 'ของใหม่ของ') + tr(G.cast[k][0]) + '</small><b>' +
       Heroes.itemName(k, slot, i) + '</b><small>' + Heroes.itemText(k, slot, i) + '</small></span></span>')
   if (team && (bench || who?.length))
-    line.push('<span class="prize"><img src="art/point.webp" alt=""><b>+' + team + '</b>' + (bench
-      ? L('points for heroes who fought · +' + bench + ' for the rest', 'แต้มให้ตัวที่ลงสนาม · ตัวอื่น +' + bench)
-      : L('point for ', 'แต้มให้ ') + who.map((k) => tr(G.cast[k][0])).join(', ')) + '</span>')
+    line.push('<span class="prize"><span class="pic"><img src="art/point.webp" alt=""></span><span><b>+' + team + L(' points', ' แต้ม') + '</b><small>' + (bench
+      ? L('for heroes who fought · +' + bench + ' for the rest', 'ให้ตัวที่ลงสนาม · ตัวอื่น +' + bench)
+      : L('for ', 'ให้ ') + who.map((k) => tr(G.cast[k][0])).join(', ')) + '</small></span></span>')
   // The same stone is shown once, with how many fell.
   const pile = new Map()
   for (const v of Array.isArray(stones) ? stones : []) pile.set(v.kind + v.grade, { ...v, n: (pile.get(v.kind + v.grade)?.n || 0) + 1 })
   for (const v of [...pile.values()].sort((a, b) => b.grade - a.grade || (a.kind < b.kind ? 1 : -1)))
-    line.push('<span class="prize">' + Heroes.gem(v.kind, v.grade) + '<b>+' + v.n + '</b>' + Heroes.gemName(v.kind, v.grade) + '</span>')
+    line.push('<span class="prize"><span class="pic">' + Heroes.gem(v.kind, v.grade) + '</span><span><b>+' + v.n + '</b><small>' + Heroes.gemName(v.kind, v.grade) + '</small></span></span>')
+  const repeats = []
   for (const gear of found(reward).filter((v) => v.repeat))
-    line.push('<small class="repeat">' + L('A second ', 'ได้ ') + Heroes.itemName(gear.k, gear.slot, gear.i) + L(' was broken into 2 of these stones', ' ซ้ำ จึงแยกเป็นหิน 2 ก้อนรวมไว้ให้แล้ว') + '</small>')
-  return '<div class="prizes"><strong>' + L('Rewards', 'รางวัล') + '</strong>' +
-    (line.length ? line.join('') : '<span class="prize">' + L('This battle has already paid its rewards', 'รับรางวัลของการต่อสู้นี้ไปแล้ว') + '</span>') + '</div>'
+    repeats.push('<small class="repeat">' + L('A second ', 'ได้ ') + Heroes.itemName(gear.k, gear.slot, gear.i) + L(' was broken into 2 of these stones', ' ซ้ำ จึงแยกเป็นหิน 2 ก้อนรวมไว้ให้แล้ว') + '</small>')
+  // New gear on one row, points and stones on the next. Each row fills the full width.
+  const gear = found(reward).filter((v) => !v.repeat).length
+  const row = (tiles) => (tiles.length ? '<div class="tiles' + (tiles.length > 4 ? ' crowd' : '') + '">' + tiles.join('') + '</div>' : '')
+  return heading(L('Rewards', 'รางวัล')) + '<div class="prizes' + (line.length > 5 ? ' many' : '') + '">' +
+    (line.length ? row(line.slice(0, gear)) + row(line.slice(gear)) + repeats.join('') : '<small class="repeat">' + L('This battle has already paid its rewards', 'รับรางวัลของการต่อสู้นี้ไปแล้ว') + '</small>') + '</div>'
 }
 // Three manual save slots per player, next to the autosave.
 function saves() {
@@ -2526,8 +2553,10 @@ async function finish(silent = false) {
         ? L('Victory', 'ชัยชนะ')
         : L('The sky falls', 'ฟ้าถล่ม'),
     summary +
+      (won ? starList(s.level, earned) : '') +
       battleReport(s) +
-      (won ? '<div class="spoils">' + starList(s.level, earned) + (reward ? rewardBox(reward) : '') + '</div>' : '') +
+      (reward ? rewardBox(reward) : '') +
+      '<div class="tale">' +
       (won && s.level === 11
         ? L('<br><br>The throne of ice drips once, then again. By morning there is mud on the road, and everyone is delighted about it.', '<br><br>บัลลังก์น้ำแข็งหยดลงหนึ่งครั้ง แล้วก็อีกครั้ง พอเช้ามาถนนก็เต็มไปด้วยโคลน และทุกคนดีใจกับโคลนนั้น')
         : '') +
@@ -2548,7 +2577,8 @@ async function finish(silent = false) {
           : L(
               '<br><br>Try redirecting a seal, taking high ground or holding a life rune.',
               '<br><br>ลองย้ายตราเวท ยึดที่สูง หรือยึดรูนชีวิต',
-            )),
+            )) +
+      '</div>',
     choices,
     false,
     true,
