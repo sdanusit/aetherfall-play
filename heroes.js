@@ -161,7 +161,8 @@ const Heroes = (() => {
   }
   function bag() {
     const b = read(bagKey)
-    if (b && four(b.weapon) && four(b.outfit)) return { ...b, own: inPieces(b.own || {}), runs: b.runs || [] }
+    // Coins came in 1.22; an older bag starts with none.
+    if (b && four(b.weapon) && four(b.outfit)) return { ...b, coins: Number.isSafeInteger(b.coins) && b.coins > 0 ? b.coins : 0, own: inPieces(b.own || {}), runs: b.runs || [] }
     return unpack()
   }
   // Saves from before 1.15 had one kind of stone, counted from achievements. What was left becomes star shards,
@@ -169,7 +170,7 @@ const Heroes = (() => {
   function unpack() {
     const old = data(), veteran = clears() > 0 || Object.keys(old).length > 0
     const worth = (n) => n + Math.max(0, n - 5) + Math.max(0, n - 10)
-    const b = { weapon: [2, 0, 0, 0], outfit: [2, 0, 0, 0], own: {}, runs: [] }
+    const b = { weapon: [2, 0, 0, 0], outfit: [2, 0, 0, 0], own: {}, runs: [], coins: 0 }
     if (veteran) {
       const again = G.maps.reduce((n, _, i) => n + Math.max(0, Math.min(3, Number(read(key + '.again.' + i)) || 0)), 0)
       const earned = 6 + Math.min(30, towerBest()) + 3 * clears() + starTotal() + again + (Number(read(key + '.pool')) || 0)
@@ -195,37 +196,60 @@ const Heroes = (() => {
     return b
   }
   const owns = (k, slot, i, b = bag()) => i === 0 || !!b.own[k]?.[slot]?.includes(i)
+  const keep = (b, k, slot, i) => ((b.own[k] ||= {})[slot] ||= []).push(i)
   const carry = (b, stones) => stones.forEach((v) => b[v.kind][v.grade]++)
   // Pay out a victory: points, stones, and sometimes a piece of gear. A battle pays once, even if it is
   // loaded from a manual save and won again.
   function reward(s, mask) {
     const b = bag(), { level, party, hard } = s
-    if (s.run && b.runs.includes(s.run)) return { team: 0, bench: 0, stones: [], gear: [] }
+    if (s.run && b.runs.includes(s.run)) return { team: 0, bench: 0, stones: [], gear: [], coins: 0 }
     const first = read(key + '.clear.' + level) !== true
     const veterans = first ? [] : wonBy(level)
     const fresh = party.filter((k) => !veterans.includes(k))
+    const stars = addStars(level, mask), coins = Loot.coins({ level, hard: !!hard, first, stars })
     const loot = Loot.roll({
-      level, hard: !!hard, first, party, stars: addStars(level, mask),
+      level, hard: !!hard, first, party, stars,
       owned: ([k, slot, i]) => owns(k, slot, i, b),
     })
     carry(b, loot.stones)
-    for (const v of loot.gear) if (!v.repeat) ((b.own[v.k] ||= {})[v.slot] ||= []).push(v.i)
+    b.coins += coins
+    for (const v of loot.gear) if (!v.repeat) keep(b, v.k, v.slot, v.i)
     if (s.run) b.runs = [...b.runs, s.run].slice(-40)
     store(bagKey, b)
     store(wonKey(level), [...new Set([...veterans, ...party])])
     if (first) store(key + '.clear.' + level, true)
-    return { team: first ? 2 : 1, who: first ? null : fresh, bench: first ? 1 : 0, stones: loot.stones, gear: loot.gear }
+    return { team: first ? 2 : 1, who: first ? null : fresh, bench: first ? 1 : 0, stones: loot.stones, gear: loot.gear, coins }
   }
   function towerReward(s) {
     const { floor } = s.tower, b = bag()
-    if (s.run && b.runs.includes(s.run)) return { stones: [] }
+    if (s.run && b.runs.includes(s.run)) return { stones: [], coins: 0 }
     const record = floor > towerBest()
-    const stones = Loot.tower(floor, record)
+    const stones = Loot.tower(floor, record), coins = Loot.towerCoins(floor, record)
     if (record) store(towerKey, floor)
     carry(b, stones)
+    b.coins += coins
     if (s.run) b.runs = [...b.runs, s.run].slice(-40)
     store(bagKey, b)
-    return { stones }
+    return { stones, coins }
+  }
+  // The shop. Every purchase reads the bag afresh, so a second tap or another tab cannot spend the same coins.
+  const cleared = () => G.maps.map((_, i) => i).filter((i) => read(key + '.clear.' + i) === true)
+  const boxed = (ch, k, b = bag()) => Loot.boxItems(ch, k, cleared(), (v) => owns(...v, b))
+  function buyStone(kind, grade) {
+    const b = bag()
+    if (!Loot.onSale(grade, cleared()) || b.coins < Loot.stonePrice[grade]) return false
+    b.coins -= Loot.stonePrice[grade]
+    b[kind][grade]++
+    return store(bagKey, b)
+  }
+  // Returns the piece that was inside.
+  function buyBox(ch, k) {
+    const b = bag(), list = boxed(ch, k, b)
+    if (!list.length || b.coins < Loot.boxPrice[ch]) return null
+    const [, slot, i] = Loot.openBox(list)
+    b.coins -= Loot.boxPrice[ch]
+    keep(b, k, slot, i)
+    return store(bagKey, b) ? { k, slot, i } : null
   }
   // Can any of these heroes be improved right now?
   const spare = (list = G.heroes) => {
@@ -428,7 +452,7 @@ const Heroes = (() => {
  <div><button data-unforge="${id}" ${n ? '' : 'disabled'}>${L('Take apart', 'แยกคืนครึ่งหนึ่ง')}${back ? ' ' + back : ''}</button>
  <button data-forge="${id}" class="hot" ${top || stock[kind][grade] < cost ? 'disabled' : ''}>${top ? L('MAX', 'สูงสุด') : L('Enhance', 'ตีบวก') + ' +' + (n + 1)}</button></div></div>`
     }
-    const satchel = `<div class="satchel"><h4>${L('Stones · shared by the whole party', 'กระเป๋าหิน · ใช้ร่วมกันทั้งทีม')}<small>${L('Tap three of a grade to fuse them into one of the next', 'แตะหินที่มีครบ 3 ก้อน เพื่อรวมเป็นเกรดถัดไป 1 ก้อน')}</small></h4>
+    const satchel = `<div class="satchel"><h4>${L('Stones · shared by the whole party', 'กระเป๋าหิน · ใช้ร่วมกันทั้งทีม')}<small>${L('Tap three of a grade to fuse them into one of the next', 'แตะหินที่มีครบ 3 ก้อน เพื่อรวมเป็นเกรดถัดไป 1 ก้อน')}</small><button id="toShop">${Heroes.coin()}<b>${stock.coins.toLocaleString()}</b> ${L('Shop', 'ร้านค้า')} ›</button></h4>
  <div>${['weapon', 'outfit'].flatMap((kind) => Loot.grades.map((_, g) => {
    const n = stock[kind][g], fuse = g < 3 && n >= Loot.FUSE
    return `<button data-fuse="${kind}-${g}" class="${n ? '' : 'none'}" ${fuse ? '' : 'disabled'}>${gem(kind, g)}<b>${n}</b><small>${L(...Loot.grades[g])}</small>${fuse ? '<em>3 → 1</em>' : ''}</button>`
@@ -472,6 +496,7 @@ const Heroes = (() => {
         tab = el.dataset.tab
         refresh()
       }
+    $('toShop').onclick = () => Shop.open(k)
     $('homeBack').onclick = () => (from ? (location.href = 'index.html?play=' + from) : (location.hash = 'home'))
     for (const el of root.querySelectorAll('[data-hero]'))
       el.onclick = () => (location.hash = 'hero-' + el.dataset.hero)
@@ -575,7 +600,14 @@ const Heroes = (() => {
       .join(' · ')
   }
   return {
-    towerBest,
+    // Opens a hero's equipment page on one slot.
+    show: (k, id) => {
+      tab = 'kit'
+      slot = id
+      location.hash = 'hero-' + k
+    },
+    towerBest, bag, cleared, boxed, buyStone, buyBox,
+    coin: () => '<i class="coin" role="img" aria-label="' + L('Coins', 'เหรียญ') + '"></i>',
     caster: (k) => ({ k, ...values(k, get(k)) }),
     towerReward, starMask, starTotal, render, apply, reward, spare, drops, gem, gemName, itemName, itemText, itemArt, slotName, equipment, labSword, statGrid, statName, statIcon: (id) => icon(stats.findIndex((x) => x[0] === id)) }
 })()

@@ -36,6 +36,7 @@ function homeScreen() {
     const players = location.hash === '#players'
     const install = location.hash === '#install'
     const updates = location.hash === '#updates'
+    const shop = location.hash === '#shop'
     const hall = hero && Game.heroes.includes(Number(hero[1]))
     root.innerHTML =
       '<div class="homeSky"></div><div class="homeTools">' + Offline.chip() + Offline.fullButton() + '<button id="homeMusic">' +
@@ -43,7 +44,7 @@ function homeScreen() {
       '</button><button id="homeLang">' +
       L('ไทย', 'EN') +
       '</button></div>' +
-      (hall || players || install || updates
+      (hall || players || install || updates || shop
         ? ''
         : campaign
           ? Story.render(selected, slots, status)
@@ -64,13 +65,14 @@ function homeScreen() {
               ? L('Continue · Floor ', 'ปีนต่อ · ชั้น ') + climb.tower.floor
               : Heroes.towerBest() ? L('Best · Floor ', 'สถิติ · ชั้น ') + Heroes.towerBest() : L('Random floors · One life', 'สุ่มด่าน · พลาดแล้วเริ่มใหม่')) +
             homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare(slots[latest - 1]?.party || [0, 1, 2]) ? '<img src="art/point.webp" alt="">' + Heroes.gem('weapon', 0) + ' ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
+            homeButton('shopGame', L('Shop', 'ร้านค้า'), Heroes.coin() + Heroes.bag().coins.toLocaleString() + L(' coins', ' เหรียญ')) +
             homeButton(
               'practiceGame',
               L('Practice', 'สนามทดลอง'),
               L('Unlimited MP · No cooldowns', 'มานาไม่จำกัด · ไม่มีคูลดาวน์'),
             ) +
             '</div>' + Changelog.button() + '</section>')
-    if (!hall && !players && !install && !updates && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!hall && !players && !install && !updates && !shop && !campaign && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const sky = root.querySelector('.homeSky')
       // Seed the field consistently across language switches.
       for (let i = 0; i < 46; i++) {
@@ -93,11 +95,13 @@ function homeScreen() {
     if (hall) return Heroes.render(root, Number(hero[1]), render)
     if (players) return Profiles.render(root, render)
     if (install) return Offline.render(root)
+    if (shop) return Shop.render(root, render)
     if (updates) return Changelog.render(root)
     if (!campaign) {
       $('homeVersion').onclick = () => (location.hash = 'updates')
       $('player').onclick = () => (location.hash = 'players')
       $('heroGame').onclick = () => (location.hash = 'hero-0')
+      $('shopGame').onclick = () => Shop.open()
       $('campaignGame').onclick = () => {
         selected = frontier()
         location.hash = 'campaign'
@@ -151,7 +155,8 @@ function homeScreen() {
   window.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
     if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) $('homeLang').click()
-    if (e.key === 'Escape' && (campaign || ['#players', '#install', '#updates'].includes(location.hash) || location.hash.startsWith('#hero-'))) location.hash = 'home'
+    if (e.key === 'Escape' && location.hash === '#shop') Shop.leave()
+    else if (e.key === 'Escape' && (campaign || ['#players', '#install', '#updates'].includes(location.hash) || location.hash.startsWith('#hero-'))) location.hash = 'home'
   })
   // With several players, ask who is here once per visit.
   if (!location.hash && Profiles.list().length > 1 && !sessionStorage.getItem('aetherfall.asked')) location.hash = 'players'

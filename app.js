@@ -2389,7 +2389,7 @@ function battleReport(s) {
 const found = (reward) => [reward?.gear || []].flat()
 const newGear = (reward) => found(reward).find((v) => !v.repeat)
 function rewardBox(reward) {
-  const { team, who, bench, stones } = reward
+  const { team, who, bench, stones, coins } = reward
   const line = found(reward).filter((v) => !v.repeat).map(({ k, slot, i }) =>
     '<span class="prize found"><span class="pic">' + Heroes.itemArt(k, slot, i) + '<img src="art/unit' + k + '.webp" alt=""></span><span><small>' + L('New gear for ', 'ของใหม่ของ') + tr(G.cast[k][0]) + '</small><b>' +
       Heroes.itemName(k, slot, i) + '</b><small>' + Heroes.itemText(k, slot, i) + '</small></span></span>')
@@ -2397,6 +2397,7 @@ function rewardBox(reward) {
     line.push('<span class="prize"><span class="pic"><img src="art/point.webp" alt=""></span><span><b>+' + team + L(' points', ' แต้ม') + '</b><small>' + (bench
       ? L('for heroes who fought · +' + bench + ' for the rest', 'ให้ตัวที่ลงสนาม · ตัวอื่น +' + bench)
       : L('for ', 'ให้ ') + who.map((k) => tr(G.cast[k][0])).join(', ')) + '</small></span></span>')
+  if (coins) line.push('<span class="prize"><span class="pic">' + Heroes.coin() + '</span><span><b>+' + coins + '</b><small>' + L('Coins', 'เหรียญ') + '</small></span></span>')
   // The same stone is shown once, with how many fell.
   const pile = new Map()
   for (const v of Array.isArray(stones) ? stones : []) pile.set(v.kind + v.grade, { ...v, n: (pile.get(v.kind + v.grade)?.n || 0) + 1 })
@@ -2464,7 +2465,7 @@ function towerResult(silent) {
     tr(map().name) + ' · ' + s.turn + L(' turns · Best floor ', ' เทิร์น · สถิติชั้น ') + Heroes.towerBest() +
       (won && s.record ? L(' · New record!', ' · สถิติใหม่!') : '') +
       battleReport(s) +
-      (won && s.reward?.stones?.length ? rewardBox(s.reward) : '') +
+      (won && (s.reward?.stones?.length || s.reward?.coins) ? rewardBox(s.reward) : '') +
       '<br><br>' +
       (won
         ? L('Everyone recovers a third of their health before the next floor, and fallen heroes return with a third.', 'ก่อนขึ้นชั้นถัดไป ทุกคนฟื้นชีวิตหนึ่งในสาม คนที่ล้มจะกลับมาด้วยชีวิตหนึ่งในสาม') +

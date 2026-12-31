@@ -2,6 +2,11 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.23', '2026-12-31', [
+      ['Every win now pays coins, on every stage and tower floor. First wins, bosses, Eclipse and new stars pay more', 'ชนะทุกครั้งได้เหรียญแล้ว ทั้งด่านเนื้อเรื่องและหอคอย ผ่านครั้งแรก ด่านบอส โหมดคราส และดาวใหม่จะได้มากขึ้น'],
+      ['A new Shop on the home page sells enhancement stones. Better grades go on sale as you reach their chapter', 'มีร้านค้าที่หน้าแรก ซื้อหินตีบวกได้ หินเกรดสูงจะเริ่มขายเมื่อเล่นถึงบทนั้น'],
+      ['Mystery chests: choose a hero, and the chest always holds a piece that hero does not have yet', 'หีบปริศนา เลือกฮีโร่แล้วเปิด จะได้ของที่ตัวนั้นยังไม่มีเสมอ'],
+    ]],
     ['1.22', '2026-12-31', [
       ['New hero: Hayate, the Moonblade Ronin. His katana rests in its scabbard and is drawn only to cut', 'ฮีโร่ใหม่ ฮายาเตะ โรนินดาบจันทร์ ดาบอยู่ในฝักแนบตัว ชักออกมาเฉพาะตอนฟัน'],
       ['Prepare first, then strike: Moonlit Edge coats the blade so his next sword skill deals double, and each step of focus adds 25%, up to three', 'เตรียมก่อนแล้วค่อยฟัน เคลือบจันทราทำให้ท่าดาบครั้งต่อไปแรงขึ้นเท่าตัว และสมาธิเพิ่มให้อีกขั้นละ 25% สะสมได้ 3 ขั้น'],

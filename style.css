@@ -2816,7 +2816,7 @@ html:lang(th) .skyTitle {
 #tracks em { font-style:normal }
 /* The way in is one big gold button. The other pages sit below it, a size smaller. */
 #home .homeLinks{justify-items:center;gap:.5vh}
-#home .homeLinks button:not(#startGame,#resumeGame){width:min(100%,48vh);font-size:min(5.1cqw,2.45vh)}
+#home .homeLinks button:not(#startGame,#resumeGame){width:min(100%,48vh);aspect-ratio:6.8;font-size:min(5.1cqw,2.35vh)}
 #home .homeLinks button:not(#startGame,#resumeGame) small{font-size:min(3.15cqw,1.6vh)}
 #home :is(#startGame,#resumeGame){position:relative;aspect-ratio:auto;min-height:max(54px,9.6vh);margin-bottom:.7vh;padding:.3em 3.2em;border:2px solid #fff3c4;border-radius:.6em;
   background:linear-gradient(#fff3c0,#f1c668 55%,#cf9440);color:#241608;text-shadow:0 1px #fff6d6aa;font-size:max(21px,6.6cqw);box-shadow:inset 0 0 0 2px #8c59276b,0 0 0 1px #6b4217}
@@ -2833,7 +2833,7 @@ html:lang(th) .skyTitle {
   #home :is(#startGame,#resumeGame){grid-column:1/-1;margin-bottom:0;min-height:56px}
   #home .homeLinks button:not(#startGame,#resumeGame){position:relative;width:100%;aspect-ratio:auto;height:clamp(46px,14vh,56px);padding:0 3px 0 62px;border:1px solid #d8b062;border-radius:9px;background:linear-gradient(#0c1f42,#050e22);font-size:15px}
   #home .homeLinks button:not(#startGame,#resumeGame) small{font-size:10px}
-  #home .homeLinks button:not(#startGame,#resumeGame,#towerGame)::before{content:'';position:absolute;left:3px;top:50%;height:38px;transform:translateY(-50%);width:60px;background:url(art/home-buttons.webp) 0 var(--row)/auto 400% no-repeat;mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  #home .homeLinks button:not(#startGame,#resumeGame,#towerGame,#shopGame)::before{content:'';position:absolute;left:3px;top:50%;height:38px;transform:translateY(-50%);width:60px;background:url(art/home-buttons.webp) 0 var(--row)/auto 400% no-repeat;mask-image:linear-gradient(90deg,#000 88%,transparent)}
   #home .homeLinks small img{display:none}
   #home #towerGame::before{left:9px;top:50%;height:36px;transform:translateY(-50%)}
 }
@@ -2986,3 +2986,67 @@ html:lang(th) .skyTitle {
 /* Thai letters are taller in this typeface; keep the home page on one screen. */
 .skyTitle{line-height:1.2}
 #homeVersion{line-height:1.2}
+
+/* The shop. art/shop.webp is one row of five cells: coin, three chests, market stall. */
+.coin,.chest{display:inline-block;flex:none;aspect-ratio:1;background:url(art/shop.webp) 0 0/500% 100% no-repeat}
+.coin{width:1.35em;vertical-align:-.3em;margin-right:.3em}
+.pic .coin{width:44px;margin:0}.crowd .prize+.prize .coin{width:36px}
+#home #shopGame .coin{width:1.5em}
+.shop .stalls{display:grid;grid-template-columns:52fr 48fr;gap:1.1em;align-items:stretch}
+.shop h3,.shop h4{margin:0;color:var(--gold);font-family:var(--serif);text-align:center}
+.shop h3{font-size:1.3em;line-height:1.6}.shop h4{margin:.2em 0 .4em;font-size:1em}
+.shop .kit{display:flex;flex-direction:column;padding:1.2em 1.5em 1em}
+.shop .kit::before{inset:0;border-width:3em;border-image-width:3em}
+.shop .hallNote{margin:.3em 0 .6em;text-align:center;color:#cfe0f3;font-size:.88em}
+.shop .hallNote .gem{width:1.6em;margin:-.4em .3em -.4em 0;vertical-align:middle}
+.wallet{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;margin:.2em auto .9em;color:#fff0c4;font-size:1.05em}
+.wallet .coin{width:2em}.wallet b{font:700 1.5em/1.2 Lato,sans-serif}
+#home .wallet small{margin:0 0 0 1em;font-size:.82em;letter-spacing:normal;text-transform:none}
+.shop button{cursor:pointer}.shop button:disabled{cursor:default}
+.shopHeroes{display:grid;grid-template-columns:repeat(12,1fr);gap:.3em}
+.shopHeroes button{min-width:0;min-height:44px;padding:.15em;border:1px solid #7e6a45;border-radius:.5em .15em;background:linear-gradient(#14304f,#091629)}
+.shopHeroes img{display:block;width:100%;height:2.9em;object-fit:contain}
+.shopHeroes [aria-pressed=true]{border-color:#ffd98a;background:linear-gradient(#6b4a1d,#2a1a12);box-shadow:0 0 11px #ffc65a77}
+.boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6em;margin-top:.8em}
+.boxes button{display:grid;justify-items:center;align-content:start;grid-template-rows:auto auto 1fr auto;gap:.2em;padding:.5em .4em .6em;border:1px solid #7e6a45;border-radius:.8em .2em;background:radial-gradient(circle at 50% 30%,#2f5c94aa,transparent 65%),linear-gradient(#14304f,#091629);color:#ffe9bd}
+.chest{width:min(6.4em,82%);background-position:calc(25% + var(--x)) 0}
+.boxes b,.gems button b{font:700 1em/1.3 var(--serif)}
+#home .shop button small{display:block;margin:0;font-size:.8em;line-height:1.35;color:#b7d6ed;letter-spacing:normal;text-transform:none}
+.price{display:inline-flex;align-items:center;padding:.15em .75em .15em .4em;border:1px solid #d8b062;border-radius:1.4em;background:#060f22;color:#ffe9a8;white-space:nowrap}
+#home .price b{font:700 1em/1.5 Lato,sans-serif}
+.price.short{border-color:#8a4b4b;color:#ff9d91}
+.shop :is(.boxes,.gems) button:enabled{border-color:#ffd98a}
+.shop :is(.boxes,.gems) button:enabled:is(:hover,:focus-visible){filter:brightness(1.2)}
+.shut{opacity:.55}.shut :is(.chest,.gem){filter:grayscale(.8)}
+.unboxed{display:flex;align-items:center;justify-content:center;gap:.8em;min-height:4.4em;margin-top:.7em;padding:.4em .7em;border:1px solid transparent;border-radius:.6em;text-align:left}
+.unboxed:not(:empty){border:1px solid #f0c566;background:linear-gradient(#6a4a18d0,#291c0ad0)}
+.unboxed>span{flex:1;min-width:0}.unboxed b{color:#fff3c4;font-family:var(--serif)}
+#home .unboxed small{margin:0;font-size:.82em;color:#cfe3f3;letter-spacing:normal;text-transform:none}
+#wearIt{min-height:44px;padding:0 1em;border:1px solid #ffd98a;border-radius:.7em .2em;background:linear-gradient(#6b4a1d,#2a1a12);color:#ffe9b4;font:700 .95em var(--serif)}
+@media (prefers-reduced-motion:no-preference){.unboxed .item{animation:unbox .6s cubic-bezier(.2,1.6,.4,1) both}}
+@keyframes unbox{from{transform:scale(.3) rotate(-14deg);filter:brightness(3)}}
+.shelves{display:grid;grid-template-columns:1fr 1fr;gap:0 .8em;margin:.3em 0}
+.shelves>div{display:grid;align-content:start;gap:.5em}
+.gems button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.15em .6em;min-height:44px;padding:.5em .6em;border:1px solid #7e6a45;border-radius:.6em .15em;background:linear-gradient(#14304f,#091629);color:#ffe9bd;text-align:left}
+.gems button .gem{width:3em}.gems .price{grid-column:1/-1;justify-self:end}
+.bought{min-height:1.5em;margin:auto 0 0;text-align:center;color:#8df0b4}
+.satchel h4{align-items:center}
+.satchel #toShop{display:inline-flex;align-items:center;gap:.3em;margin:-.75em 0 -.35em auto;min-height:44px;padding:0 .9em;color:#ffe9b4;border:1px solid #ffd98a;border-radius:.7em .2em;background:linear-gradient(#6b4a1d,#2a1a12);font:700 .9em var(--serif);cursor:pointer}
+@media (min-width:561px) and (min-height:521px){.shop .stalls{flex:1;min-height:0;overflow:auto}.shop .stalls{align-content:center}}
+@media (max-width:850px),(max-height:520px){.shop .stalls{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:520px) and (min-width:700px){.shop .stalls{grid-template-columns:52fr 48fr}}
+@media (max-width:560px){.shopHeroes{grid-template-columns:repeat(6,1fr)}.shop .kit{padding:1em .9em}.boxes{gap:.35em}.shelves{gap:0 .5em}.gems button{padding:.4em}.gems button .gem{width:2.4em}}
+
+/* Five pages under the way in. The shop wears the campaign frame with its own medallion. */
+#shopGame{--row:33.333333%;position:relative}
+#home #shopGame::before{content:'';position:absolute;left:4.6%;top:11%;height:78%;width:auto;aspect-ratio:1;transform:none;border-radius:50%;border:2px solid #d9a653;box-shadow:0 0 0 1px #2b1a0a,inset 0 0 8px #000a;background:url(art/shop.webp) 100% 0/500% 100%,radial-gradient(#5f93d0,#17305e)}
+@media (orientation:portrait){#home .homeLinks button:not(#startGame,#resumeGame){aspect-ratio:5.6}}
+@media (orientation:landscape) and (min-height:721px){#home .homeMenu{padding-bottom:1.5vh}}
+@media (orientation:landscape) and (min-height:721px) and (max-height:800px){#home .homeMenu .crest{display:none}}
+@media (orientation:portrait){#home .homeMenu{padding-top:17vh;padding-bottom:1.5vh}}
+@media (orientation:portrait) and (min-width:561px){#home .homeMenu{padding-top:10vh}#home .homeLinks button:not(#startGame,#resumeGame){width:62%;font-size:3.3cqw}#home .homeLinks button:not(#startGame,#resumeGame) small{font-size:1.85cqw}}
+@media (orientation:landscape) and (max-height:460px){
+  #home .homeLinks button:not(#startGame,#resumeGame){height:44px}
+  #home #practiceGame{grid-column:1/-1}
+  #home .homeLinks #shopGame::before{left:9px;top:50%;height:36px;width:36px;box-sizing:border-box;transform:translateY(-50%);mask-image:none;background:url(art/shop.webp) 100% 0/500% 100%,radial-gradient(#5f93d0,#17305e)}
+}

@@ -1,4 +1,5 @@
-// What a victory pays: stones in four grades, and the weapons, armor and jewelry each stage hides.
+// What a victory pays: coins, stones in four grades, and the weapons, armor and jewelry each stage hides.
+// Also what the shop asks for them.
 // Pure numbers. Heroes keeps the bag, and the pages only read these tables.
 const Loot = (() => {
   const G = typeof module === 'undefined' ? Game : require('./rules.js')
@@ -101,6 +102,26 @@ const Loot = (() => {
     const grade = () => floor < 5 ? 0 : floor < 10 ? pick([0.4, 0.6], random) : boss ? 3 : pick([0, 0, 0.75, 0.25], random)
     return Array.from({ length: record && boss ? 2 : 1 }, () => ({ kind: random() < 0.5 ? 'weapon' : 'outfit', grade: grade() }))
   }
-  return { MAX, FUSE, EXTRA, grades, tops, gradeOf, cost, paid, refund, rankCost, rankTotal, mix, lean, pieces, jewels, slots, stoneOf, items, gearCount, count, isBoss, roll, tower }
+  // Coins from every win: more in later chapters, double the first time, and half as much again from a boss
+  // or in Eclipse. Each new star adds a few.
+  const purse = [30, 45, 60]
+  const STAR = 10
+  const coins = ({ level, hard = false, first = false, stars = 0 }) =>
+    Math.round(purse[Math.min(chapter(level), purse.length - 1)] * (first ? 2 : 1) * (isBoss(level) ? 1.5 : 1) * (hard ? 1.5 : 1)) + stars * STAR
+  const towerCoins = (floor, record) => (record ? 20 + 3 * Math.min(floor, 30) : 5 + Math.min(floor, 30)) * (floor % G.BOSS_EVERY === 0 ? 2 : 1)
+
+  // The shop. Eclipse crystals are never sold: they are won from bosses in Eclipse and high in the tower.
+  const stonePrice = [50, 130, 350]
+  const boxPrice = [200, 300, 450]
+  // A grade is for sale once a stage of its chapter is cleared. Star shards always are.
+  const onSale = (grade, cleared) => grade === 0 || (grade < stonePrice.length && cleared.some((level) => chapter(level) === grade))
+  // What a chapter's sealed chest may hold for one hero: only what the cleared stages hide, and never a repeat.
+  function boxItems(ch, k, cleared, owned) {
+    const seen = new Map()
+    for (const level of cleared) if (chapter(level) === ch) for (const v of items(level)) if (v[0] === k && !owned(v)) seen.set(v.join(), v)
+    return [...seen.values()]
+  }
+  const openBox = (list, random = Math.random) => list[pick(list.map((v) => (v[1] === 'weapon' ? 2 : 1)), random)]
+  return { coins, towerCoins, stonePrice, boxPrice, onSale, boxItems, openBox, MAX, FUSE, EXTRA, grades, tops, gradeOf, cost, paid, refund, rankCost, rankTotal, mix, lean, pieces, jewels, slots, stoneOf, items, gearCount, count, isBoss, roll, tower }
 })()
 if (typeof module !== 'undefined') module.exports = Loot
