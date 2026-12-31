@@ -176,7 +176,7 @@ const Game = (() => {
   // Skill 50 belongs to Azhar, so Ignis uses 51 for his finisher and 52 for his third skill.
   define(38, 'Fireball', 0, 4, 'fire', 'ลูกไฟ {d} · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่', 28)
   define(39, 'Flame Dragon', 25, 4, 'fire', 'มังกรไฟพุ่งเป็นเส้นตรง 4 ช่อง ทะลุศัตรูทุกตัว {d} ไม่โดนเพื่อน · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่')
-  define(51, 'Phoenix Storm', 0, 5, 'fire', 'พายุฟีนิกซ์รัศมี 2 โจมตีศัตรู {d} และทำให้ไฟลุกทันทีโดยไม่ต้องมีตราก่อน')
+  define(51, 'Phoenix Storm', 0, 5, 'fire', 'พายุฟีนิกซ์รัศมี 2 โจมตีศัตรู {d} ทำให้ไฟลุกทันทีโดยไม่ต้องมีตราก่อน และเผาพื้น 2 รอบ (เว้นช่องที่เพื่อนยืน)')
   define(52, 'Detonate', 35, 4, 'fire', 'ใช้กับศัตรูที่มีตราเพลิงหรือไฟลุก · มีตรา {d} และไฟลุก · ไฟลุกอยู่ แรงขึ้น 20 ไฟดับแล้วติดตราใหม่ · สะเก็ดไฟ {b} โดนศัตรูที่ติดกัน')
   // Hayate's blade: one light cut, one turn to prepare it, and two long-cooldown draws that spend what was prepared.
   define(53, 'Iai Slash', 0, 1, 'moon', 'ชักดาบฟัน {d} แล้วเก็บเข้าฝัก · ใช้พลังจันทราและสมาธิทั้งหมดที่มี', 32)
@@ -630,6 +630,10 @@ const Game = (() => {
           if (v && !v.burning) Object.assign(v, { brand: s.turn, brandBy: u.id })
           damage(q, 80)
           ignite(s, q, fx, v)
+          // The ground burns for two rounds, except under friends.
+          delete s.board[q].mist
+          burn(s, q, fx)
+          if (s.board[q].ground !== 'water') s.board[q].flame = 2
         }
         break
       case 52: {
@@ -724,10 +728,10 @@ const Game = (() => {
   }
   // New enemy jobs share the melee/caster rules but have their own sprite rows.
   const raiders = {
-    fang: {name:'Duskfang', row:0, steps:5, range:1, power:18, stats:[22,8,2,2,0,108,14,24,155]},
+    fang: {name:'Duskfang', row:0, size:.8, steps:5, range:1, power:18, stats:[22,8,2,2,0,108,14,24,155]},
     winter: {name:'Frostbinder', row:1, steps:2, range:4, power:13, stats:[10,17,1,6,0,102,4,10,145]},
     bomber: {name:'Cinder Goblin', row:2, steps:3, range:4, power:20, stats:[24,9,1,3,1,100,6,12,155]},
-    howler: {name:'Snow Howler', row:0, steps:5, range:1, power:17, stats:[22,8,2,3,0,106,12,20,150], tint:'hue-rotate(150deg) saturate(.45) brightness(1.75)'},
+    howler: {name:'Snow Howler', row:0, size:.8, steps:5, range:1, power:17, stats:[22,8,2,3,0,106,12,20,150], tint:'hue-rotate(150deg) saturate(.45) brightness(1.75)'},
     ram: {name:'Stonehorn', row:3, steps:4, range:1, power:19, stats:[23,4,6,1,0,98,0,8,150]},
     mender: {name:'Mire Shaman', row:4, steps:3, range:4, power:9, stats:[6,14,2,6,0,100,8,6,145]},
     stormer: {name:'Stormcaller', row:1, steps:3, range:4, power:14, stats:[10,18,1,5,0,102,6,14,150], tint:'hue-rotate(205deg) saturate(1.5) brightness(1.1)'},

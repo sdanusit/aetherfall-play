@@ -465,6 +465,18 @@ const AudioScene = (() => {
       sweep(1800, 520, 0.27, 0.18)
       tone(410, 0.15, 0.06, 'sine', 0, 118)
       tone(310, 0.15, 0.043, 'sine', 0.04, 650)
+    } else if (k === 'flare') {
+      // He catches light and tears away.
+      sample('blast', 0.34, 1.7)
+      sweep(300, 5200, 0.34, 0.3, 0, 0.02, 0.05, 1.6)
+    } else if (k === 'flareEnd') {
+      // A thump, then boots grinding to a halt.
+      sample('boom', 0.4, 1.35)
+      sweep(2600, 300, 0.32, 0.26, 0.15, 0.03, 0.004, 0.9)
+    } else if (k === 'flap') {
+      // One soft beat of large feathered wings.
+      sweep(620, 170, 0.27, 0.3, 0, 0, 0.07, 0.7)
+      sweep(2600, 1100, 0.16, 0.05, 0, 0.03, 0.05)
     } else if (k === 'step') {
       sweep(520, 120, 0.13, 0.25)
       tone(112, 0.14, 0.11, 'triangle', 0, 49)
@@ -520,7 +532,7 @@ const AudioScene = (() => {
   ]
   // Extra layers timed to the large set pieces drawn in spectacle.js.
   function setPieceSound(id, phase, s, pan) {
-    if (![42, 43, 45, 47, 48, 49].includes(id)) return
+    if (![42, 43, 45, 47, 48, 49, 51].includes(id)) return
     const flight = (Ultimate.profile(id).flight * s) / 1000
     if (id === 42) {
       if (phase === 'charge') sweep(70, 520, 1.2 * s, 0.34, 0, 0, 0.95 * s, 0.9)
@@ -559,6 +571,24 @@ const AudioScene = (() => {
         sample('boom', 0.68, 0.72, 0)
         sample('crack', 0.5, 0.62, 0.2, 0.03)
         sweep(260, 34, 1.5 * s, 0.5, 0, 0.05, 0.02, 0.9)
+      }
+    } else if (id === 51) {
+      if (phase === 'charge') {
+        const at = ((Ultimate.profile(id).wind * s) / 1000) * 0.55
+        sweep(60, 620, at, 0.34, 0, 0, at * 0.85, 0.9)
+        // It bursts from the knot of fire and screams.
+        sample('blast', 0.6, 0.9, 0, at)
+        tone(1250, 0.55 * s, 0.14, 'sawtooth', at * 1.55, 2100, 0.05)
+        tone(1870, 0.5 * s, 0.07, 'triangle', at * 1.55, 2900, 0.05)
+      } else if (phase === 'launch') {
+        // Heavy wing beats while it climbs, then the long whistle of the fall.
+        for (let i = 0; i < 3; i++) sweep(900, 140, 0.24 * s, 0.34, pan, flight * (0.03 + i * 0.17), 0.08 * s, 0.9)
+        sweep(5600, 420, flight * 0.45, 0.34, pan, flight * 0.55, flight * 0.38, 1.5)
+      } else {
+        sample('boom', 1.05, 0.55, 0)
+        for (let i = 0; i < 3; i++) sample('blast', 0.75 - i * 0.07, 0.68, (i - 1) * 0.55, i * 0.085 * s)
+        sweep(380, 60, 1.4 * s, 0.4, 0, 0.1 * s, 0.05, 0.8)
+        tone(1650, 0.8 * s, 0.07, 'triangle', 0.42 * s, 2500, 0.2)
       }
     } else if (id === 45) {
       if (phase === 'charge') sweep(48, 190, 1.2 * s, 0.4, 0, 0, 0.9 * s, 1.2)

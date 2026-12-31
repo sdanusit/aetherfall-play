@@ -112,6 +112,55 @@ const IgnisFire = (() => {
       }
       c.restore()
     }
+    // His way of moving: a pillar takes him, a fireball crosses, a burst gives him back.
+    function dash(t, at, size) {
+      const time = still() ? 0 : now() / 90
+      for (const [end, v] of [[0, span(t, 0.01, 0.3)], [1, span(t, 0.5, 0.68)]]) {
+        if (v <= 0 || v >= 1) continue
+        const [x, y] = at(end), swell = Math.sin(pi * v)
+        c.save()
+        glow(x, y - size * 0.4, size * 1.1, '#ff6a14', (end ? 0.45 : 0.75) * swell)
+        ellipse(x, y - 8, size * (0.2 + 0.75 * v), size * (0.09 + 0.34 * v), null, '#ffc45a', 6 * (1 - v) + 0.5)
+        for (const [color, scale] of layers)
+          for (let i = 0; i < 9; i++) {
+            const q = (i / 9) * tau + i, d = size * 0.3 * (end ? 0.4 + v : 1 - 0.5 * v)
+            tongue(x + Math.cos(q) * d, y - 6 + Math.sin(q) * d * 0.45, size * 0.14 * scale, size * (end ? 0.14 + 0.2 * rand(i + 4) : 0.5 + 0.7 * rand(i + 4)) * swell * scale ** 0.6, Math.sin(time + i) * 10, color)
+          }
+        c.restore()
+      }
+      // Sparks thrown ahead from under his boots while he skids.
+      const skid = span(t, 0.54, 0.58) * (1 - span(t, 0.66, 0.8))
+      if (skid) {
+        const [x, y] = at(t), dir = Math.sign(at(0.6)[0] - at(0.2)[0]) || 1
+        c.save()
+        c.globalCompositeOperation = 'lighter'
+        c.globalAlpha *= skid
+        for (let i = 0; i < 16; i++) {
+          const v = (time * 0.12 + rand(i)) % 1
+          ellipse(x + dir * (14 + 80 * v), y - 6 - 34 * rand(i + 5) * Math.sin(pi * v), 5 * (1 - v) + 1, 2.5 * (1 - v) + 0.5, i % 2 ? '#ffd27a' : '#ff7a22')
+        }
+        c.restore()
+      }
+      const flight = span(t, 0.08, 0.17) * (1 - span(t, 0.52, 0.58))
+      if (!flight) return
+      const [x, y] = at(t), [px, py] = at(t - 0.03), [nx, ny] = at(t + 0.03),
+        [ax, ay] = at(0.14), [bx, by] = at(0.54),
+        angle = Math.atan2(ny - py, nx - px || 0.01)
+      c.save()
+      c.globalAlpha *= flight
+      c.globalCompositeOperation = 'lighter'
+      // Embers left hanging along the way.
+      for (let i = 1; i <= 14; i++) {
+        const past = t - i * 0.022
+        if (past < 0.14) break
+        const [ex, ey] = at(past), r = 7 * (1 - i / 15) + 1
+        ellipse(ex + Math.sin(i * 5 + time) * i * 1.1, ey - size * 0.42 + Math.cos(i * 3 + time) * i * 1.3, r, r, i % 2 ? '#ff8a2a' : '#ffd27a')
+      }
+      c.globalCompositeOperation = 'source-over'
+      // At the two ends it has not yet found its direction.
+      ball(x, y - size * 0.42, size * 0.17 * (0.6 + 0.4 * flight), Math.hypot(bx - ax, by - ay) ? angle : pi / 2)
+      c.restore()
+    }
     // The dragon is one drawing, bent slice by slice so its body swims as it flies.
     function dragon(a) {
       const img = art['flame-dragon']
@@ -196,102 +245,8 @@ const IgnisFire = (() => {
       const f = clamp((a.t - a.release) / (a.hit - a.release)), y1 = ty - 44
       ball(mix(x0, tx, f), mix(y0, y1, f) - Math.sin(pi * f) * 26, 15, Math.atan2(y1 - y0 - 26 * pi * Math.cos(pi * f), tx - x0))
     }
-    // The phoenix rises behind its caster, folds, then falls on the field.
-    function bird(x, y, scale, flap, alpha) {
-      const img = art.phoenix
-      if (img.width < 2 || alpha <= 0) return
-      const w = img.width, h = img.height, mid = 0.13
-      c.save()
-      c.translate(x, y)
-      c.scale(scale, scale)
-      c.globalAlpha *= alpha
-      glow(0, 0, w * 0.6, '#ff5a14', 0.5)
-      for (const side of [-1, 1]) {
-        c.save()
-        c.beginPath()
-        // Wings hinge at the shoulder; the body in the middle stays whole.
-        c.transform(side < 0 ? 1 - flap * 0.16 : 1 - flap * 0.16, side * flap * 0.34, 0, 1, side * w * mid / 2, 0)
-        const sw = w * (0.5 - mid / 2), sx = side < 0 ? 0 : w * (0.5 + mid / 2)
-        c.drawImage(img, sx, 0, sw, h, side < 0 ? -sw : 0, -h / 2, sw, h)
-        c.restore()
-      }
-      c.drawImage(img, w * (0.5 - mid / 2) - 1, 0, w * mid + 2, h, -w * mid / 2 - 1, -h / 2, w * mid + 2, h)
-      c.restore()
-    }
-    const phase = (a) => ({
-      wind: span(a.t, 0, a.release),
-      fly: clamp((a.t - a.release) / (a.hit - a.release)),
-      after: clamp((a.t - a.hit) / (1 - a.hit)),
-    })
-    function stormBack(a, shade) {
-      const { wind, fly, after } = phase(a), alpha = span(wind, 0.1, 0.5) * (1 - span(after, 0.55, 1))
-      if (!alpha) return
-      const [sx, sy] = coord(a.from), [tx, ty] = coord(a.target), beat = still() ? 0 : now() / 1000
-      c.save()
-      shade('#1c0503', 0.62 * alpha)
-      // Heat spreads under everyone the storm will reach.
-      c.save()
-      c.translate(tx, ty)
-      c.scale(1, 0.5)
-      glow(0, 0, 260, '#ff4a10', 0.75 * alpha * span(wind, 0.5, 1))
-      c.globalAlpha *= alpha
-      c.rotate(beat * 0.5)
-      for (const [r, w] of [[205, 3], [172, 1.5]]) ellipse(0, 0, r * span(wind, 0.4, 1), r * span(wind, 0.4, 1), null, '#ffb14a', w)
-      for (let i = 0; i < 10; i++) {
-        c.rotate(tau / 10)
-        poly([[172, -5], [190, 0], [172, 5], [160, 0]], '#ff8a2c')
-      }
-      c.restore()
-      if (fly < 1) {
-        const rise = span(wind, 0.25, 1), climb = span(fly, 0, 0.42)
-        // While it climbs it stands behind him; the dive belongs to the front layer.
-        if (climb < 1) bird(mix(sx, mix(sx, tx, 0.55), climb), mix(sy + 40, sy - 165, rise) - 120 * climb, 0.2 + 0.36 * rise + 0.08 * climb, Math.sin(beat * 6) * 0.7, rise * (1 - span(climb, 0.8, 1)))
-      }
-      c.restore()
-    }
-    function stormFront(a) {
-      const { wind, fly, after } = phase(a), [sx, sy] = coord(a.from), [tx, ty] = coord(a.target),
-        beat = still() ? 0 : now() / 1000
-      c.save()
-      if (fly > 0.36 && !after) {
-        const f = span(fly, 0.36, 1) ** 1.7
-        bird(mix(mix(sx, tx, 0.55), tx, f), mix(sy - 285, ty - 60, f), 0.64 + 0.24 * f, mix(-0.6, 1.5, f), span(fly, 0.36, 0.48))
-      }
-      if (after) {
-        const grow = 1 - (1 - after) ** 3, fade = 1 - span(after, 0.45, 1)
-        c.translate(tx, ty)
-        glow(0, -50, 420, '#ff7a22', 0.75 * fade)
-        c.save()
-        c.globalAlpha *= 1 - span(after, 0.1, 0.45)
-        c.scale(1, 0.5)
-        ellipse(0, 0, 300 * grow, 300 * grow, null, '#ffe6a0', 12 * (1 - after))
-        c.restore()
-        // Spirals of flame climb out of the ground across the whole circle.
-        c.globalAlpha *= fade
-        for (const [color, scale] of layers)
-          for (let i = 0; i < 34; i++) {
-            const d = 212 * Math.sqrt(rand(i + 5)) * (0.45 + 0.55 * grow), q = i * 2.4 + after * 2.2,
-              h = (80 + 190 * rand(i + 11)) * Math.sin(pi * clamp(after * 1.15 + 0.16)) * (1.25 - d / 300)
-            if (h > 2) tongue(Math.cos(q) * d, Math.sin(q) * d * 0.5, 21 * scale, h * scale ** 0.55, Math.cos(q + 1.2) * 30 + Math.sin(beat * 9 + i) * 8, color)
-          }
-        // Its spirit leaves upward, wings wide.
-        bird(0, -120 - 210 * grow, 0.62 + 0.3 * grow, Math.sin(after * 9) * 0.5, 0.8 * (1 - span(after, 0.3, 0.8)))
-        c.globalCompositeOperation = 'lighter'
-        for (let i = 0; i < (still() ? 14 : 60); i++) {
-          const f = clamp(after * 1.2 - rand(i) * 0.3), q = i * 2.4
-          ellipse(Math.cos(q) * 260 * f * rand(i + 4), Math.sin(q) * 90 * f - 330 * f * rand(i + 9), 3 * (1 - f) + 0.4, 5 * (1 - f) + 0.4, i % 3 ? '#ff9a3a' : '#ffeaa8')
-        }
-      } else if (wind > 0.2 && !fly) {
-        c.globalCompositeOperation = 'lighter'
-        for (let i = 0; i < 24; i++) {
-          const f = (beat * 0.8 + rand(i)) % 1
-          ellipse(sx + Math.sin(i * 2.4) * 95 * (1 - f * 0.5), sy + 14 - 210 * f, 2.4, 4, i % 2 ? '#ffb04c' : '#ff6a20')
-        }
-      }
-      c.restore()
-    }
     const casts = { 38: hurl, 39: dragon, 52: snare }
-    return { coil, brand, blaze, stormBack, stormFront, owns: (id) => id in casts, cast: (a) => casts[a.a](a) }
+    return { coil, brand, blaze, dash, owns: (id) => id in casts, cast: (a) => casts[a.a](a) }
   }
   return { create }
 })()

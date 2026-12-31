@@ -2,6 +2,13 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.26', '2026-12-31', [
+      ['Ignis’s Phoenix Storm is remade: the phoenix flies on its own wings, folds into a falling comet, strikes, and soars away', 'พายุฟีนิกซ์ของอิกนิสทำใหม่ ฟีนิกซ์กระพือปีกบินจริง หุบปีกพุ่งลงเป็นดาวหาง ตะครุบเป้า แล้วโผบินจากไป'],
+      ['Phoenix Storm now leaves the ground burning for 2 rounds, except under your heroes', 'พายุฟีนิกซ์ทิ้งไฟลุกบนพื้น 2 รอบ ยกเว้นช่องที่ฮีโร่ของคุณยืน'],
+      ['Ignis no longer runs: he turns into a fireball and lands in style', 'อิกนิสไม่วิ่งแล้ว แปลงเป็นลูกไฟพุ่งไป แล้วลงจอดแบบเท่ ๆ'],
+      ['Aurelia now flies across the board, beating her wings, instead of running', 'ออเรเลียกระพือปีกบินไปบนสนามแทนการวิ่งแล้ว'],
+      ['The fox raiders are a little smaller, so they no longer tower over their friends', 'ศัตรูจิ้งจอกตัวเล็กลงหน่อย ไม่ดูหัวโตกว่าเพื่อนแล้ว'],
+    ]],
     ['1.25', '2026-12-31', [
       ['Set the loudness of effects and music apart during a battle: tap the speaker button, even on the foes’ turn', 'ปรับเสียงเอฟเฟกต์กับเสียงเพลงแยกกันได้ตอนเล่นในด่าน แตะปุ่มลำโพง ปรับได้แม้ในเทิร์นศัตรู'],
       ['Kael’s Thousand Suns is remade: seven arrows light a boiling sun, it caves in, bursts, and falls on the marked foes as burning rain', 'ท่าไม้ตายพันตะวันของเคลทำใหม่ ธนูเจ็ดดอกจุดดวงตะวันที่ผิวเดือดพล่าน ก่อนยุบตัว ระเบิด แล้วตกลงมาเป็นฝนไฟใส่ศัตรูที่เล็งไว้'],

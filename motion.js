@@ -9,13 +9,16 @@ const Motion = (() => {
     const n = path.length - 1
     const step =
       [248, 255, 226, 268, 255, 286][u.k] || [186, 238, 299, 248, 275, 252, 230, 205][u.k - 6] || 245
+    // Ignis does not run: he burns away and crosses as a fireball.
+    const flame = u.k === 14 && !u.wings
     return {
       id: u.id,
       path,
       from: path[0],
       target: path[n],
       walk: true,
-      ms: (n * step + 80) * (fast ? 0.62 : 1),
+      flame,
+      ms: (flame ? 1150 + n * 40 : n * step + 80) * (fast ? 0.62 : 1),
       foot: 0,
     }
   }
@@ -139,6 +142,17 @@ const Motion = (() => {
       (n * (t < r ? (t * t) / (2 * r) : t > 1 - r ? 1 - r - (1 - t) ** 2 / (2 * r) : t - r / 2)) / (1 - r)
     )
   }
+  // Aurelia crosses the board on her wings. One beat lasts this long at any speed setting,
+  // and starts with the wings high, so the first downstroke lifts her off the ground.
+  const BEAT = 520
+  const winged = (u) => u.k === 7
+  const wingbeat = (m) => (m.t * m.ms) / BEAT
+  function soar(m) {
+    const edge = Math.min(0.42, 300 / m.ms),
+      up = Math.min(span(m.t, 0, edge), span(1 - m.t, 0, edge))
+    // The push of the wings carries her up, the recovery lets her sink.
+    return up * (Math.min(42, 24 + 6 * (m.path.length - 1)) - 4 * Math.cos(2 * Math.PI * (wingbeat(m) - 0.12)))
+  }
   function sample(m, u, coord) {
     const t = m.t
     const [sx, sy] = coord(m.from),
@@ -152,12 +166,23 @@ const Motion = (() => {
         flip: tx < sx,
       }
     }
+    if (m.walk && m.flame) {
+      const f = clamp((t - 0.14) / 0.4) ** 1.6,
+        // He arrives faster than he can stop, and skids the last few steps.
+        short = Math.sign(tx - sx) * 30 * (1 - (1 - clamp((t - 0.54) / 0.2)) ** 3)
+      return {
+        x: mix(sx, tx - Math.sign(tx - sx) * 30, f) + short,
+        y: mix(sy, ty, f),
+        lift: Math.sin(Math.PI * f) * 46,
+        flip: tx === sx ? !!u.flip : u.enemy ? tx > sx : tx < sx,
+      }
+    }
     if (m.walk) {
       const n = m.path.length - 1,
         d = Math.max(0, Math.min(n, stride(m))),
         [x, y] = along(m.path, d, coord)
       const dx = along(m.path, d + 0.04, coord)[0] - along(m.path, d - 0.04, coord)[0]
-      const lift = [4, 7, 13].includes(u.k)
+      const lift = winged(u) ? soar(m) : [4, 13].includes(u.k)
         ? 7 + 4 * Math.sin(d * Math.PI)
         : Math.max(0, Math.cos(2 * Math.PI * d)) * 4
       return { x, y, lift, flip: u.enemy ? dx > 0 : dx < 0 }
@@ -290,5 +315,5 @@ const Motion = (() => {
     }
     return { t, x: x * power, lift: lift * power, lean: lean * power }
   }
-  return { condition, impactType, flinch, move, attack, clamp, mix, span, sample, stride, along }
+  return { condition, impactType, flinch, move, attack, clamp, mix, span, sample, stride, along, winged, wingbeat }
 })()

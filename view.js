@@ -191,7 +191,7 @@ const View = (() => {
       heroes
         .filter((u) => {
           const [a, b] = coord(u.p)
-          return Math.abs(x - a) < 30 && y <= b + 5 && y > b - sizes[u.k] * 0.84
+          return Math.abs(x - a) < 30 && y <= b + 5 && y > b - stature(u) * 0.84
         })
         .sort((a, b) => coord(b.p)[1] - coord(a.p)[1])[0]
     )
@@ -2000,7 +2000,7 @@ const View = (() => {
     if (s.deploying) return
     for (const m of s.strikes || []) {
       const [x, y0] = coord(m.p), t = G.at(s, m.p)
-      const y = y0 - (t ? sizes[t.k] + 46 : 62) + (reducedMotion.matches ? 0 : 4 * Math.sin(now / 260))
+      const y = y0 - (t ? stature(t) + 46 : 62) + (reducedMotion.matches ? 0 : 4 * Math.sin(now / 260))
       glow(x, y, 34, m.kind === 'bolt' ? '#a27bff' : '#ff8c32', 0.7)
       if (m.kind === 'bolt') poly([[x + 3, y - 20], [x - 11, y + 3], [x - 1, y + 3], [x - 5, y + 20], [x + 12, y - 5], [x + 2, y - 5], [x + 8, y - 20]], '#fff3a8', '#4b2a91', 2.4)
       else {
@@ -2168,6 +2168,7 @@ const View = (() => {
   async function play(clip, resolveHit) {
     if ((clip.ultimate || clip.a === 50) && !loaded['ultimate' + clip.a]) await fetchArt('ultimate' + clip.a)
     if (clip.a === 47 && !loaded.pillar) await fetchArt('pillar')
+    if (clip.a === 51 && !(loaded['phoenix-fly'] && loaded.blast && loaded.flame)) await Promise.all(['phoenix-fly', 'blast', 'flame'].map(fetchArt))
     if (clip.a === 42 && !(loaded.sun && loaded.blast)) await Promise.all(['sun', 'blast'].map(fetchArt))
     if (anim) throw new Error('Overlapping unit turns')
     return new Promise((resolve, reject) => {
@@ -2207,7 +2208,20 @@ const View = (() => {
     const u = model.s.units[a.id]
     a.elapsed += Math.max(0, Math.min(time - clock, 45))
     a.t = Motion.clamp(a.elapsed / a.ms)
-    if (a.walk) {
+    if (a.walk && a.flame) {
+      if (!a.released && a.t >= 0.1) {
+        a.released = true
+        AudioScene.play('flare')
+      }
+      if (!a.swung && a.t >= 0.53) {
+        a.swung = true
+        AudioScene.play('flareEnd')
+      }
+    } else if (a.walk) {
+      if (Motion.winged(u) && Motion.wingbeat(a) >= (a.beats || 0) + 0.12) {
+        a.beats = (a.beats || 0) + 1
+        AudioScene.play('flap')
+      }
       const d = Motion.stride(a)
       if (a.foot < d + 0.04 && a.foot < a.path.length - 1) {
         const p = a.path[a.foot]
@@ -2220,7 +2234,8 @@ const View = (() => {
           y,
           water,
           air: [4, 7, 13].includes(u.k) || !!u.wings,
-          ms: 320,
+          feather: Motion.winged(u),
+          ms: Motion.winged(u) ? 1100 : 320,
           start: time,
         })
         a.foot++
@@ -2605,6 +2620,22 @@ const View = (() => {
       }
     }
     if (G.raiders[u.job]) return drawRaider(u,x,bottom,size,sample)
+    // Burning away at one end of the dash, taking shape again at the other.
+    if (sample && anim.flame) {
+      const t = anim.t
+      if (t < 0.3) {
+        const solid = 1 - Motion.span(t, 0.04, 0.17)
+        if (solid > 0.01) {
+          c.save()
+          c.globalAlpha *= solid
+          rest(u, x, bottom, size)
+          c.restore()
+        }
+      } else if (t >= 0.53)
+        // Down low with a hand on the ground, head up, rising, and a flame in his palm.
+        poseSprite(u, 'fight', t < 0.69 ? 0 : t < 0.81 ? 1 : t < 0.88 ? 2 : 3, x, bottom, size, sample.flip)
+      return
+    }
     if (!sample) {
       rest(u, x, bottom, size)
       return
@@ -3053,7 +3084,6 @@ const View = (() => {
   })
   const setPiece = Spectacle.create({
     blaze,
-    fire: ignis,
     steel: moonsteel,
     c: ctx,
     art,
@@ -3081,7 +3111,7 @@ const View = (() => {
         c.save()
         c.globalAlpha = (0.42 - i * 0.055) * (1 - Motion.span(after, 0.6, 0.86))
         c.filter = 'sepia(1) hue-rotate(200deg) saturate(2.4) brightness(1.3)'
-        drawActor(u, Motion.mix(sx, x, t), Motion.mix(sy, y, t) + 10, sizes[u.k])
+        drawActor(u, Motion.mix(sx, x, t), Motion.mix(sy, y, t) + 10, stature(u))
         c.restore()
       }
     }
@@ -3291,7 +3321,28 @@ const View = (() => {
     c.scale(zoom, zoom)
     c.translate(-x, -y)
   }
+  // Two loose feathers rock down to the ground behind her.
+  function feathers(e, v) {
+    for (let i = 0; i < 2; i++) {
+      const seed = e.x + i * 31, sway = Math.sin(v * 7 + seed)
+      c.save()
+      c.translate(e.x + (rand(seed) - 0.5) * 46 + sway * 9, e.y - (1 - v) * (52 + 26 * rand(seed + 5)))
+      c.rotate(0.5 + sway * 0.7)
+      c.globalAlpha *= Math.min(1, v * 6, (1 - v) * 3)
+      c.beginPath()
+      c.moveTo(-7, 0)
+      c.quadraticCurveTo(-1, -4, 7, -1)
+      c.quadraticCurveTo(0, 3.4, -7, 0)
+      c.fillStyle = '#fbf7ff'
+      c.fill()
+      c.strokeStyle = '#c9b77f'
+      c.lineWidth = 0.7
+      c.stroke()
+      c.restore()
+    }
+  }
   function footstep(e, v) {
+    if (e.feather) return feathers(e, v)
     c.save()
     c.globalAlpha = 1 - v
     if (e.water && !e.air) ellipse(e.x, e.y, 8 + 31 * v, 3 + 14 * v, null, '#b1faff', 1.5)
@@ -3761,6 +3812,8 @@ const View = (() => {
   const sizes = [115, 110, 111, 106, 118, 139, 113, 126, 132, 120, 116, 121, 124, 108, 115, 118].map((n) =>
     Math.round(n * 0.84),
   )
+  // Small folk keep their own height; stretched to a knight's, a crouching fox is all head.
+  const stature = (u) => sizes[u.k] * (G.raiders[u.job]?.size || 1)
   function camouflage(x, y, compact = false) {
     c.save()
     const text = compact ? '' : L('Cover', 'พรางตัว')
@@ -3815,7 +3868,7 @@ const View = (() => {
     c.save()
     c.globalAlpha = alpha
     c.filter = filter
-    drawActor(u, x, y + 10 * scale, sizes[u.k] * scale)
+    drawActor(u, x, y + 10 * scale, stature(u) * scale)
     c.restore()
   }
   // Tiles inside the revive circle currently being aimed.
@@ -3828,8 +3881,9 @@ const View = (() => {
       active = !model.overview && model.id === u.id,
       color = u.enemy ? '#ff504e' : '#50dcff'
     const step = Math.sin(now / 480 + u.id * 2.4),
-      size = sizes[u.k] * (model.s.deploying && !u.enemy ? 0.82 : 1)
-    shadow(x + 3, y + 4, 68)
+      size = stature(u) * (model.s.deploying && !u.enemy ? 0.82 : 1)
+    // The shadow shrinks as she climbs.
+    shadow(x + 3, y + 4, anim?.id === u.id && anim.walk && Motion.winged(u) ? 68 - lift * 0.45 : 68)
     ellipse(
       x,
       y + 1,
@@ -3876,6 +3930,13 @@ const View = (() => {
     if (u.burning) ignis.blaze(x, bottom, size, false)
     drawActor(u, x, bottom, size)
     if (ember) ignis.coil(x, bottom, size, true, ember, u.id)
+    if (anim?.flame && anim.id === u.id) {
+      const at = (t) => {
+        const q = Motion.sample({ ...anim, t }, u, coord)
+        return [q.x, q.y + 10 - q.lift]
+      }
+      ignis.dash(anim.t, at, size)
+    }
     if (steel) moonsteel.aura(u, x, bottom, size, true)
     if (u.burning) ignis.blaze(x, bottom, size, true)
     else if (u.brand >= model.s.turn) ignis.brand(x, bottom, size, true)
@@ -4460,7 +4521,7 @@ const View = (() => {
     const [x, y] = coord(e.p),
       scale = (project(e.p, 1)[0] - x) / 60
     const [tx, ty, lift] = unitPoint(u),
-      heart = ty - lift - sizes[u.k] * 0.48
+      heart = ty - lift - stature(u) * 0.48
     const blue = e.resource === 'mana',
       color = blue ? '#36adff' : '#42ff91',
       core = blue ? '#d7faff' : '#fff9ba'
@@ -4927,7 +4988,7 @@ const View = (() => {
         [sx, sy] = coord(e.from)
       const jump = Motion.span(v, 0, 0.53),
         drop = Motion.span(v, 0.46, 1)
-      const size = sizes[e.unit] * (1 - drop * 0.82)
+      const size = stature(e.actor) * (1 - drop * 0.82)
       c.save()
       if (drop > 0.04 && abyss) c.clip(abyss.outline)
       c.globalAlpha = 1 - drop * drop
@@ -5009,7 +5070,7 @@ const View = (() => {
       const kick = reducedMotion.matches ? 0 : Motion.span(v,0,.72)
       c.translate(x+e.dir*kick*34,y+8-26*Math.sin(kick*pi))
       c.rotate(e.dir*kick*.82)
-      if (G.raiders[e.actor?.job]) drawRaider(e.actor,0,0,sizes[e.unit],null)
+      if (G.raiders[e.actor?.job]) drawRaider(e.actor,0,0,stature(e.actor),null)
       else poseSprite(e.actor,'idle',0,0,0,sizes[e.unit],e.actor.flip)
     } else {
       c.globalCompositeOperation = 'lighter'
@@ -5142,7 +5203,7 @@ const View = (() => {
           occupied = G.at(model.s, p)
         const behind = G.alive(model.s, false).some((u) => {
           const [a, b] = coord(u.p)
-          return b > y + 5 && Math.abs(a - x) < 48 && y + slotOffset + 10 > b - sizes[u.k]
+          return b > y + 5 && Math.abs(a - x) < 48 && y + slotOffset + 10 > b - stature(u)
         })
         objects.push([behind ? y + 20 : 1e6, () => {
           const color = occupied?.id === model.id ? '#ffdd81' : occupied ? '#cfe9f5' : '#e9cf94'
@@ -5212,12 +5273,12 @@ const View = (() => {
           c.filter = 'brightness(1.35) saturate(.7)'
           if (u.k === 0) {
             const frame = reducedMotion.matches ? 0 : IdleFrames.frame(u.k, now, u.id)
-            poseSprite(u, 'idle', frame, x, y + 10, sizes[u.k], u.flip)
-          } else sprite(art['unit' + u.k], x, y + 10, sizes[u.k], u.flip)
+            poseSprite(u, 'idle', frame, x, y + 10, stature(u), u.flip)
+          } else sprite(art['unit' + u.k], x, y + 10, stature(u), u.flip)
           c.restore()
           if (model.s.board[model.draft].ground === 'brush') {
             shrub(model.draft, x, y, true)
-            camouflage(x, y - sizes[u.k] - 20)
+            camouflage(x, y - stature(u) - 20)
           }
           label('PLAN', x, y + 32, '#adffff', 16)
         },
@@ -5266,7 +5327,7 @@ const View = (() => {
       const { unit, x, y } = heldHero
       shadow(x, y + 5, 60)
       glow(x, y - 35, 58, '#ffe199', 0.38)
-      drawActor(unit, x, y - 7, sizes[unit.k] * 1.08)
+      drawActor(unit, x, y - 7, stature(unit) * 1.08)
     }
     if (!anim)
       for (const u of G.alive(model.s, true)) {
@@ -5399,7 +5460,7 @@ const View = (() => {
       for (const [id, pincer] of named) {
         const helper = model.s.units[id]
         const [x, y] = coord(helper.p)
-        label('✦ ' + (pincer ? L('PINCER', 'หนีบ') : L('ASSIST', 'ช่วยตี')), x, y - sizes[helper.k] - 24, pincer ? '#ffe08a' : '#91ffe5', 20)
+        label('✦ ' + (pincer ? L('PINCER', 'หนีบ') : L('ASSIST', 'ช่วยตี')), x, y - stature(helper) - 24, pincer ? '#ffe08a' : '#91ffe5', 20)
       }
     }
     if (model.forecast)
@@ -5409,7 +5470,7 @@ const View = (() => {
         label(
           num > 0 ? '+' + num : '−' + Math.abs(num),
           x,
-          y - (t ? sizes[t.k] : 72) - 21,
+          y - (t ? stature(t) : 72) - 21,
           num > 0 ? '#93ffbd' : '#ffe19e',
           23,
         )
@@ -5427,7 +5488,7 @@ const View = (() => {
     const intro = anim?.ultimate ? 0.31 : 0.46
     if (anim?.special && anim.t < intro && !reducedMotion.matches)
       cutin({ p: anim.target, hero: model.s.units[anim.id].k, kind: anim.kind, a: anim.a }, anim.t / intro)
-    if (!anim) blaze.prepare(!!loaded.sun)
+    if (!anim) blaze.prepare((key) => !!loaded[key])
     if (anim?.arrived) {
       const { resolve } = anim
       anim = null
@@ -5473,7 +5534,7 @@ const View = (() => {
       for (const u of front) {
         if (!u.enemy && model.legal.includes(hit) && closest < 0.62) continue
         const [cx, cy] = coord(u.p)
-        const size = sizes[u.k]
+        const size = stature(u)
         if (Math.abs(x - cx) < size * 0.22 && y < cy - size * 0.45 && y > cy - size * 0.78) return u.p
       }
     }
@@ -5483,7 +5544,7 @@ const View = (() => {
     const sorted = s.units.filter((u) => u.hp).sort((a, b) => coord(b.p)[1] - coord(a.p)[1])
     for (const u of sorted) {
       const [a, b] = coord(u.p)
-      if (Math.abs(x - a) < 37 && y < b && y > b - sizes[u.k] - 10) return u.p
+      if (Math.abs(x - a) < 37 && y < b && y > b - stature(u) - 10) return u.p
     }
     return hit
   }
@@ -5644,7 +5705,7 @@ const View = (() => {
       if (k >= 6) list.add('attack' + k)
       if (k === 6) list.add('twin-frames')
       if (k === 7) list.add('eden')
-      if (k === 14) list.add('flame-dragon').add('phoenix')
+      if (k === 14) list.add('flame-dragon').add('phoenix-fly')
     }
     return [...list]
   }

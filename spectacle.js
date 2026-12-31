@@ -22,7 +22,7 @@ const Spectacle = (() => {
     peak: ['#ffbd4a', '#fff0b8'],
     stone: ['#3fffc0', '#dcfff0'],
   }
-  function create({ c, art, rand, coord, glow, poly, ellipse, still, top, now, fire, steel, blaze }) {
+  function create({ c, art, rand, coord, glow, poly, ellipse, still, top, now, steel, blaze }) {
     const { span, mix, clamp } = Motion
     let layer, layerKey
     function shade(color, alpha) {
@@ -790,7 +790,7 @@ const Spectacle = (() => {
       47: [genesisBack, genesisFront],
       48: [clockBack, clockFront],
       49: [beastBack, beastFront],
-      51: [(a) => fire.stormBack(a, shade), (a) => fire.stormFront(a)],
+      51: [(a) => blaze.stormBack(a, shade), (a) => blaze.stormFront(a)],
       56: [(a) => steel.moonBack(a, shade), (a) => steel.moonFront(a)],
     }
     return {

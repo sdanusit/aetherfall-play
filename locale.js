@@ -151,7 +151,7 @@ const Locale = (() => {
     37: 'Give an ally two turns of flight. Cross gaps, obstacles and enemies. Ignore climb surcharges and fall damage.',
     38: 'Deal {d}. 12 more to a foe already ablaze.',
     39: 'A dragon of fire pierces every foe on 4 tiles in a straight line for {d}. Allies are safe. 12 more to foes already ablaze.',
-    51: 'Deal {d} to foes within 2 tiles and set them ablaze at once, brand or not.',
+    51: 'Deal {d} to foes within 2 tiles and set them ablaze at once, brand or not. The ground burns for 2 rounds, except under friends.',
     52: 'Needs a branded or burning foe. Branded: {d} and sets it ablaze. Ablaze: 20 more, puts the fire out and brands again. Sparks deal {b} to adjacent foes.',
     53: 'Draw, cut for {d} and sheathe again. Spends moonlight and all Focus for more damage.',
     54: 'Coat the sheathed blade in moonlight: the next sword skill deals 100% more. Lasts until a cut lands.',

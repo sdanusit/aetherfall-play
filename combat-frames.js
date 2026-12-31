@@ -15,6 +15,7 @@ const CombatFrames = (() => {
   function frame(k, a) {
     if (k === 6) return NyxFrames.frame(a)
     if (k === 14 && !a.walk) return ignis(a)
+    if (k === 7 && a.walk) return 24 + (Math.floor(Motion.wingbeat(a) * 8) % 8)
     if (a.walk) return Math.floor(Motion.stride(a) * 4) % 8
     if (a.guard) return a.t < 0.15 || a.t > 0.85 ? 8 : 9
     if (k === 0 && a.a === 1 && a.t < a.hit) {
