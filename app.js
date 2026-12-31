@@ -134,12 +134,15 @@ function phaseText() {
   scene.querySelector('strong').textContent = m.enemy ? L('Enemy Phase', 'เทิร์นศัตรู') : L('Player Phase', 'เทิร์นของเรา')
 }
 async function phaseScene() {
+  // Let the new ground and panels reach the screen first. Everything in one frame is a stall.
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
   const scene = $('phaseScene')
   scene.classList.toggle('hostile', !!m.enemy)
   phaseText()
   scene.querySelector('.phaseCast').innerHTML = G.alive(m.s, !!m.enemy).slice(0, 3)
     .map(u => '<img alt="" src="art/unit' + u.k + '.webp">').join('')
   scene.hidden = false
+  scene.setAttribute('aria-hidden', 'false')
   A.play(m.enemy ? 'enemyPhase' : 'playerPhase')
   const ms = duration(1360)
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -156,6 +159,7 @@ async function phaseScene() {
   await scene.animate([{opacity:0},{opacity:1,offset:0.15},{opacity:1,offset:0.78},{opacity:0}],
     {duration: ms}).finished
   scene.hidden = true
+  scene.setAttribute('aria-hidden', 'true')
 }
 function tip(html, x, y, above = false) {
   const el = $('tooltip')
@@ -740,6 +744,30 @@ function deselect() {
   m.action = OVERVIEW
   refresh()
 }
+// Rebuilding a panel that looks the same still costs a repaint of the whole interface, right when
+// a blow lands or the turn changes. Keep every node that would come out equal; only its handlers move over.
+const handlers = ['onclick', 'onblur', 'oncontextmenu', 'onpointerenter', 'onpointerleave', 'onpointerdown', 'onpointerup', 'onpointercancel']
+function adopt(old, fresh) {
+  for (const k of handlers) old[k] = fresh[k]
+  fresh.live = old
+  for (let i = 0; i < old.children.length; i++) adopt(old.children[i], fresh.children[i])
+}
+const live = (el) => el.live || el
+function swap(box, nodes) {
+  nodes.forEach((fresh, i) => {
+    const old = box.children[i]
+    if (!old) box.append(fresh)
+    else if (old.isEqualNode(fresh)) adopt(old, fresh)
+    else old.replaceWith(fresh)
+  })
+  while (box.children.length > nodes.length) box.lastElementChild.remove()
+}
+const say = (id, text) => $(id).textContent !== text && ($(id).textContent = text)
+function fill(el, html) {
+  if (el.source === html) return
+  el.source = html
+  el.innerHTML = html
+}
 function refresh() {
   m.overview = m.action === OVERVIEW
   document.querySelector('footer').classList.toggle('overview', m.overview)
@@ -775,11 +803,13 @@ function refresh() {
     : L('Chapter ', 'บท ') + (Math.floor(s.level / G.CHAPTER) + 1) + L(' · Stage ', ' · ด่าน ') +
     ((s.level % G.CHAPTER) + 1) + ' / ' + G.CHAPTER +
     (s.hard ? L('  •  Eclipse', '  •  คราส') : '')
-  $('place').textContent = tr(map().name)
-  $('objective').textContent = objectiveText(s)
+  if (!training) {
+    say('place', tr(map().name))
+    say('objective', objectiveText(s))
+  }
   $('objective').classList.toggle('tight', !!s.waves?.length || !!s.spawn?.length)
-  $('goals').innerHTML = goals(s)
-  $('turn').textContent = L('Turn ', 'เทิร์น ') + s.turn
+  fill($('goals'), goals(s))
+  say('turn', L('Turn ', 'เทิร์น ') + s.turn)
   if (training) {
     $('chapter').textContent = L('Practice · ∞ MP', 'สนามทดลอง · ∞ มานา')
     $('place').textContent = tr(G.raiders[s.practice.foe]?.name || G.cast[s.practice.foe][0]) + '  × ' + s.practice.kills
@@ -787,9 +817,9 @@ function refresh() {
   }
   lessons()
   $('faces').classList.toggle('labFaces', training)
-  $('faces').innerHTML = ''
+  const faces = []
   for (const t of s.units.filter((t) => t.hp)) {
-    if (t === G.alive(s, true)[0]) $('faces').insertAdjacentHTML('beforeend', '<span class="divide">»</span>')
+    if (t === G.alive(s, true)[0]) faces.push(Object.assign(document.createElement('span'), { className: 'divide', textContent: '»' }))
     const b = document.createElement('button')
     b.className =
       'face' +
@@ -835,15 +865,19 @@ function refresh() {
       }
     }
     b.onpointerleave = clear
-    $('faces').append(b)
+    faces.push(b)
   }
+  swap($('faces'), faces)
   const hero = profileHero()
   renderProfile(hero)
   renderFoe()
-  $('bar').innerHTML = ''
   $('formation').hidden = !s.deploying
   document.querySelector('footer').classList.toggle('deploying', !!s.deploying)
-  if (s.deploying) return renderFormation()
+  if (s.deploying) {
+    $('bar').replaceChildren()
+    return renderFormation()
+  }
+  const slots = []
   $('squad').replaceChildren()
   // Four groups read left to right: move, attacks, ultimate, support. Number keys keep their order.
   const group = (k) => (!k ? 'walk' : G.skills[k].ultimate ? 'finisher' : [11, 36, 37].includes(k) ? 'support' : 'attack')
@@ -881,7 +915,7 @@ function refresh() {
     const describe = () => {
       if (!m.busy && m.pending == null)
         buttonTip(
-          wrap,
+          live(wrap),
           redo ? L('Reposition from the original tile', 'เลือกจุดเดินใหม่จากตำแหน่งเดิม') : skillInfo(k),
           true,
         )
@@ -891,14 +925,15 @@ function refresh() {
       if (!held() || e.detail === 0) choose(k)
     }
     wrap.append(b)
-    $('bar').append(wrap)
+    slots.push(wrap)
   })
-  if (G.passives[hero.k]) $('bar').append(passiveSlot(hero.k))
-  $('phase').textContent = m.enemy ? L('Enemy Phase', 'เทิร์นศัตรู') : L('Player Phase', 'เทิร์นของเรา')
+  if (G.passives[hero.k]) slots.push(passiveSlot(hero.k))
+  swap($('bar'), slots)
+  say('phase', m.enemy ? L('Enemy Phase', 'เทิร์นศัตรู') : L('Player Phase', 'เทิร์นของเรา'))
   $('phase').style.color = m.enemy ? '#ff9887' : ''
   $('waitHero').hidden = !!(training || m.overview || s.deploying || m.enemy || s.result)
   $('waitHero').disabled = m.busy || hasPlan() || !u.hp || u.enemy || (u.acted && u.moved)
-  $('waitHero').textContent = L('End unit', 'จบเทิร์นตัวนี้') + ' ↵'
+  say('waitHero', L('End unit', 'จบเทิร์นตัวนี้') + ' ↵')
   $('end').disabled = m.busy || hasPlan()
   $('undo').disabled = m.busy || (!hasPlan() && !historyStack.length)
   const hint = $('hint')
@@ -963,7 +998,7 @@ function inspectable(wrap, describe) {
     inspecting = false
     if (e.pointerType === 'mouse') return
     holdTimer = setTimeout(() => {
-      if (!wrap.isConnected) return
+      if (!live(wrap).isConnected) return
       inspecting = true
       describe()
     }, 380)
@@ -990,7 +1025,7 @@ function passiveSlot(k) {
     '<i class="icon" style="' + passiveIcon(k) + '"><span class="cost">' + L('Passive', 'พาสซีฟ') +
     '</span></i><span class="label">' + passiveText(k, 0) + '</span>'
   const describe = () => {
-    if (!m.busy && m.pending == null) buttonTip(wrap, passiveInfo(k), true)
+    if (!m.busy && m.pending == null) buttonTip(live(wrap), passiveInfo(k), true)
   }
   const held = inspectable(wrap, describe)
   b.onclick = (e) => {

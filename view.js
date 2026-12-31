@@ -26,7 +26,7 @@ const View = (() => {
   blank.width = blank.height = 1
   const art = new Proxy(loaded, {
     get(_, k) {
-      if (!loaded[k]) fetchArt(k).then(() => (cache = null), () => {})
+      if (!loaded[k]) fetchArt(k).then(() => { cache = null; surface = '' }, () => {})
       return loaded[k] || blank
     },
   })
@@ -1577,19 +1577,49 @@ const View = (() => {
     if (front && G.at(model.s, p)) label(blue ? '+' + G.manaBonus : '+18', 0, 32, light, 16)
     c.restore()
   }
+  // The painting behind the field, already at screen size. Scaling it again for every change of
+  // the ground is what made the picture stall.
+  let backdrop = null, backdropKey = ''
+  function scenery(img, W, H) {
+    const key = [model.s.level, W, H, img.width].join()
+    if (backdropKey === key) return backdrop
+    backdropKey = key
+    backdrop = document.createElement('canvas')
+    backdrop.width = W
+    backdrop.height = H
+    const g = backdrop.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(img, 0, -H * 0.055, W, H * 1.055)
+    g.fillStyle = ['#081c3133', '#07182724', '#1e0d212a', '#17355a2e', '#0610202e'][G.theme(model.s.level)]
+    g.fillRect(0, 0, W, H)
+    return backdrop
+  }
+  // Everything the painted ground depends on. Most calls for a new one change nothing you can see.
+  let surface = '', spare = null
+  const surfaceKey = () => [model.s.level, canvas.width, canvas.height, left, top, w, h, ...G.cells.map((p) => model.s.board[p].h + model.s.board[p].ground)].join()
   function ground() {
     const s = model.s,
       img = art[G.maps[s.level].art],
       W = canvas.width,
-      H = canvas.height
-    cache = document.createElement('canvas')
-    cache.width = W
-    cache.height = H
+      H = canvas.height,
+      key = surfaceKey()
+    if (painted && surface === key) {
+      cache = painted
+      return
+    }
+    // Paint into the canvas before last, unless a flood still shows it.
+    const old = painted
+    cache = spare && spare.width === W && spare.height === H && !effects.some((e) => e.before === spare) ? spare : document.createElement('canvas')
+    spare = old
+    if (cache.width !== W || cache.height !== H) {
+      cache.width = W
+      cache.height = H
+    }
+    surface = key
     c = cache.getContext('2d')
+    c.setTransform(1, 0, 0, 1, 0, 0)
     c.imageSmoothingQuality = 'high'
-    c.drawImage(img, 0, -H * 0.055, W, H * 1.055)
-    c.fillStyle = ['#081c3133', '#07182724', '#1e0d212a', '#17355a2e', '#0610202e'][G.theme(s.level)]
-    c.fillRect(0, 0, W, H)
+    c.drawImage(scenery(img, W, H), 0, 0)
     c.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr)
     // Draw the valley first, then the foothills and summits over it.
     currents.length = 0
@@ -5488,7 +5518,7 @@ const View = (() => {
     const intro = anim?.ultimate ? 0.31 : 0.46
     if (anim?.special && anim.t < intro && !reducedMotion.matches)
       cutin({ p: anim.target, hero: model.s.units[anim.id].k, kind: anim.kind, a: anim.a }, anim.t / intro)
-    if (!anim) blaze.prepare((key) => !!loaded[key])
+    if (!anim) unseen.length ? introduce() : blaze.prepare((key) => !!loaded[key])
     if (anim?.arrived) {
       const { resolve } = anim
       anim = null
@@ -5665,7 +5695,8 @@ const View = (() => {
       const image = new Image()
       image.onload = () => {
         loaded[k] = /^(unit|prop|attack)/.test(k) ? shrink(image, k) : image
-        res()
+        // Unpack it now, away from the frame that first needs it.
+        settle(k).then(res)
       }
       // Ride out a shaky connection: three more tries, each after a longer wait.
       let tries = 0
@@ -5676,6 +5707,42 @@ const View = (() => {
       }
       image.src = 'art/' + k + '.webp'
     }))
+  }
+  // A pose sheet stays packed until it is first drawn, which stalls the blow it belongs to.
+  // A bitmap is unpacked in the background and stays that way. Keep only this battle's.
+  const sheets = new Map()
+  // Sheets the graphics card has not met yet. A quiet frame shows it one, as a single faint pixel.
+  const unseen = []
+  function introduce() {
+    const k = unseen.shift()
+    if (!sheets.has(k)) return
+    c.save()
+    c.resetTransform()
+    c.globalAlpha = 0.004
+    c.drawImage(loaded[k], 0, 0, 1, 1)
+    c.restore()
+  }
+  // Seren's are repainted with her armor and blade, from the picture itself.
+  const posed = (k) => /^(frames|idle|ultimate|nyx|twin|raiders)/.test(k) && !['frames0', 'idle0', 'ultimate40'].includes(k)
+  async function settle(k) {
+    if (!posed(k) || !window.createImageBitmap || sheets.has(k)) return
+    const image = loaded[k]
+    try {
+      const bitmap = await createImageBitmap(image)
+      if (sheets.has(k)) return bitmap.close()
+      bitmap.src = image.src
+      sheets.set(k, image)
+      loaded[k] = bitmap
+      unseen.push(k)
+    } catch {}
+  }
+  function release(keep) {
+    for (const [k, image] of sheets)
+      if (!keep.has(k)) {
+        loaded[k].close?.()
+        loaded[k] = image
+        sheets.delete(k)
+      }
   }
   function shrink(img, key) {
     const small = document.createElement('canvas')
@@ -5713,13 +5780,14 @@ const View = (() => {
   const ready = (keys) => keys.every((k) => loaded[k])
   async function load(keys, progress) {
     let done = 0
-    await Promise.all(keys.map((k) => fetchArt(k).then(() => progress?.(++done / keys.length))))
+    await Promise.all(keys.map((k) => fetchArt(k).then(() => settle(k)).then(() => progress?.(++done / keys.length))))
   }
   // Finishers are large. Fetch them behind the battle, and let play() wait if one is early.
   function warm(s) {
     const keys = s.units.map((u) => ultimateKey(u.k)).filter((k) => k !== 'ultimate0')
     if (s.units.some((u) => u.k === 10)) keys.push('pillar')
     if (s.units.some((u) => u.k === 2)) keys.push('sun')
+    release(new Set([...needsOf(s), ...keys]))
     load([...new Set(keys)]).catch(() => {})
   }
   async function init(m, progress) {

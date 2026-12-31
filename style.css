@@ -2279,7 +2279,11 @@ html:lang(th) .skyTitle {
   border-radius:12px 2px;
 }
 #waitHero:disabled { opacity:.45 }
-#phaseScene:not([hidden]) {
+/* Always laid out, only see-through while hidden. Showing it from nothing made the browser
+   rebuild the layers of the whole screen, a visible stall at every change of turn. */
+#phaseScene[hidden] { opacity:0; pointer-events:none }
+#phaseScene {
+  will-change:opacity;
   position:absolute;
   inset:0;
   z-index:12;
@@ -2303,6 +2307,7 @@ html:lang(th) .skyTitle {
   background:linear-gradient(106deg,#030819f5,var(--ink) 38%,#080e21 70%,var(--ink));
 }
 .hostile .phaseBand { flex-direction:row-reverse }
+.phaseCast, .phaseWords { will-change:transform }
 .phaseCast { display:flex; margin-left:40px }
 .phaseCast img {
   width:190px;

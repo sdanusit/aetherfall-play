@@ -2,6 +2,9 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.27', '2026-12-31', [
+      ['Battles stutter less when the turn changes, when a foe acts, and when a move is first shown', 'กระตุกน้อยลงตอนเปลี่ยนเทิร์น ตอนศัตรูลงมือ และตอนท่าใหม่โผล่ครั้งแรก'],
+    ]],
     ['1.26', '2026-12-31', [
       ['Ignis’s Phoenix Storm is remade: the phoenix flies on its own wings, folds into a falling comet, strikes, and soars away', 'พายุฟีนิกซ์ของอิกนิสทำใหม่ ฟีนิกซ์กระพือปีกบินจริง หุบปีกพุ่งลงเป็นดาวหาง ตะครุบเป้า แล้วโผบินจากไป'],
       ['Phoenix Storm now leaves the ground burning for 2 rounds, except under your heroes', 'พายุฟีนิกซ์ทิ้งไฟลุกบนพื้น 2 รอบ ยกเว้นช่องที่ฮีโร่ของคุณยืน'],
