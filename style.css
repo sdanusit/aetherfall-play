@@ -1987,7 +1987,7 @@ html:lang(th) .skyTitle {
 #home .hall h1::after { transform: scaleX(-1) }
 .hall .roster {
   display: grid;
-  grid-template-columns: repeat(11, 1fr);
+  grid-template-columns: repeat(12, 1fr);
   gap: .55em;
   margin: 1.4vh auto 2vh;
 }
@@ -2151,7 +2151,7 @@ html:lang(th) .skyTitle {
   #home .hall { font-size: 16px }
 }
 @media (max-height: 520px) and (min-width: 561px) {
-  .hall .roster { grid-template-columns: repeat(11, 1fr) }
+  .hall .roster { grid-template-columns: repeat(12, 1fr) }
   .hall .roster img { height: 36px }
   .hall .roster button { font-size: .74em }
   .build { grid-template: 'art kit' auto 'art growth' auto / 1fr 1.25fr }
@@ -2765,7 +2765,7 @@ html:lang(th) .skyTitle {
   .panel > .kit, .panel > .growth { overflow:auto; padding:1.3em 1.5em 1em }
 }
 @media (min-width:561px) and (max-width:850px) and (min-height:521px) {
-  .hall .roster { grid-template-columns:repeat(11,1fr) }
+  .hall .roster { grid-template-columns:repeat(12,1fr) }
   .hall .roster img { height:6vh }
   .hall .roster button { font-size:.7em }
   .build { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) }

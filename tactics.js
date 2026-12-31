@@ -155,6 +155,8 @@ const Tactics = (() => {
         frost: L('Water → ice · bind', 'น้ำ → น้ำแข็ง · ตรึง'),
         brand: L('2 turns · next fire sets it ablaze', '2 เทิร์น · โดนไฟอีกครั้งจะไฟลุก'),
         kindle: L('10 damage × 3 turns', 'เสียเลือด 10 × 3 เทิร์น'),
+        coat: L('Next sword skill +100%', 'ท่าดาบครั้งต่อไป +100%'),
+        unsheathe: '+' + G.edge(u) * 100 + '% · ' + L('spent on this draw', 'ใช้หมดในครั้งนี้'),
       }[id]
       if (detail) html += '<div class="chainReady">' + row('✦ ' + Locale.element(id), detail) + '</div>'
     }

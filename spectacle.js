@@ -1,7 +1,7 @@
 // Large set pieces for finishers. `back` paints behind the units, `front` over them.
 // Everything is placed from the target tile, so it reads the same on every map.
 const Spectacle = (() => {
-  const ids = [42, 43, 45, 47, 48, 49, 51]
+  const ids = [42, 43, 45, 47, 48, 49, 51, 56]
   const pi = Math.PI,
     tau = pi * 2
   const has = (a) => !!a?.ultimate && ids.includes(a.a)
@@ -22,7 +22,7 @@ const Spectacle = (() => {
     peak: ['#ffbd4a', '#fff0b8'],
     stone: ['#3fffc0', '#dcfff0'],
   }
-  function create({ c, art, rand, coord, glow, poly, ellipse, still, top, now, fire }) {
+  function create({ c, art, rand, coord, glow, poly, ellipse, still, top, now, fire, steel }) {
     const { span, mix, clamp } = Motion
     let layer, layerKey
     function shade(color, alpha) {
@@ -928,6 +928,7 @@ const Spectacle = (() => {
       48: [clockBack, clockFront],
       49: [beastBack, beastFront],
       51: [(a) => fire.stormBack(a, shade), (a) => fire.stormFront(a)],
+      56: [(a) => steel.moonBack(a, shade), (a) => steel.moonFront(a)],
     }
     return {
       arrived,

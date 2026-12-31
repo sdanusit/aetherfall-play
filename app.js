@@ -56,7 +56,8 @@ const icons = (a) => 'background-image:url(art/skills.webp);background-size:400%
 const talentCell = (i) =>
   'background:url(art/talents.webp) ' + ((i % 4) * 100) / 3 + '% ' + (Math.floor(i / 4) * 100) / 3 + '%/400% 400%'
 const fireCell = (i) => 'background:url(art/ignis-icons.webp) ' + i * 25 + '% 0/500% 100%'
-const passiveIcon = (k) => (k === 14 ? fireCell(0) : talentCell(G.heroes.indexOf(k)))
+const moonCell = (i) => 'background:url(art/hayate-icons.webp) ' + i * 25 + '% 0/500% 100%'
+const passiveIcon = (k) => (k === 14 ? fireCell(0) : k === 15 ? moonCell(0) : talentCell(G.heroes.indexOf(k)))
 const passiveText = (k, i) => G.passives[k][i + Number(L('en', 'th') === 'th')]
 function passiveInfo(k) {
   return (
@@ -68,6 +69,7 @@ function passiveInfo(k) {
 function skillIcon(k) {
   const fire = [38, 39, 52, 51].indexOf(k)
   if (fire >= 0) return fireCell(fire + 1)
+  if (k >= 53) return moonCell(k - 52)
   const redrawn = [0, 14, 15, 16, 43].indexOf(k)
   if (redrawn >= 0) return talentCell(10 + redrawn)
   if (k === 18) return 'background:center/cover url(art/grace.webp)'
@@ -1366,6 +1368,10 @@ function display(p) {
     const why =
       a === 16 && d <= G.range(s, s.units[m.id], a)
         ? L('Aim beside the enemy on an empty tile', 'เลือกช่องว่างข้างศัตรู')
+        : a === 55
+        ? L('Choose an empty tile behind the enemy, in a straight line', 'เลือกช่องว่างด้านหลังศัตรู ในแนวตรง')
+        : a === 56
+        ? L('Choose a tile in a straight line from Hayate', 'เลือกช่องในแนวตรงจากฮายาเตะ')
         : a === 3
           ? L('Preview a leap on an empty adjacent tile', 'เลือกช่องว่างข้างศัตรูเพื่อดูผลกระโดด')
           : a === 11

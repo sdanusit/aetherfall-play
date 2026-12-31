@@ -81,7 +81,7 @@ const Game = (() => {
     ],
     ['Guard', 0, 0, 'Halve incoming damage until next turn and recover 15% MP. Select yourself to confirm.'],
   ].map(([name, cost, range, tip]) => ({ name, cost, range, tip }))
-  const heroes = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 14]
+  const heroes = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 14, 15]
   const mana = [
     [100, 10],
     [160, 20],
@@ -94,6 +94,7 @@ const Game = (() => {
     [160, 15],
     [180, 18],
     [150, 16],
+    [110, 12],
   ]
   cast.push(
     ['Nyx', 'Shadow Assassin', 76, 6, [14, 15, 16]],
@@ -105,9 +106,10 @@ const Game = (() => {
     ['Orion', 'Spirit Summoner', 96, 4, [32, 33, 34]],
     ['Wyrm', 'Ancient Spirit', 78, 5, [35]],
     ['Ignis', 'Flame Mage', 80, 4, [38, 39, 52]],
+    ['Hayate', 'Moonblade Ronin', 94, 4, [53, 54, 55]],
   )
   function define(id, name, cost, range, kind, tip, base = 0) {
-    skills[id] = { name, cost, range, kind, tip, base, ultimate: id >= 40 && id !== 52 }
+    skills[id] = { name, cost, range, kind, tip, base, ultimate: id >= 40 && ![52, 53, 54, 55].includes(id) }
   }
   define(14, 'Twin Fang', 0, 1, 'arc', 'ฟัน {d} · ได้โบนัสเพิ่ม 22 เมื่อตีหลัง', 34)
   define(15, 'Vanish', 20, 0, 'arc', 'หายตัวจนถึงเทิร์นหน้า ศัตรูจะไม่เล็งโจมตีโดยตรง')
@@ -176,7 +178,12 @@ const Game = (() => {
   define(39, 'Flame Dragon', 25, 4, 'fire', 'มังกรไฟพุ่งเป็นเส้นตรง 4 ช่อง ทะลุศัตรูทุกตัว {d} ไม่โดนเพื่อน · แรงขึ้น 12 เมื่อเป้าหมายไฟลุกอยู่')
   define(51, 'Phoenix Storm', 0, 5, 'fire', 'พายุฟีนิกซ์รัศมี 2 โจมตีศัตรู {d} และทำให้ไฟลุกทันทีโดยไม่ต้องมีตราก่อน')
   define(52, 'Detonate', 35, 4, 'fire', 'ใช้กับศัตรูที่มีตราเพลิงหรือไฟลุก · มีตรา {d} และไฟลุก · ไฟลุกอยู่ แรงขึ้น 20 ไฟดับแล้วติดตราใหม่ · สะเก็ดไฟ {b} โดนศัตรูที่ติดกัน')
-  heroes.forEach((k, i) => cast[k][4].push(k === 14 ? 51 : 40 + i))
+  // Hayate's blade: one light cut, one turn to prepare it, and two long-cooldown draws that spend what was prepared.
+  define(53, 'Iai Slash', 0, 1, 'moon', 'ชักดาบฟัน {d} แล้วเก็บเข้าฝัก · ใช้พลังจันทราและสมาธิทั้งหมดที่มี', 32)
+  define(54, 'Moonlit Edge', 20, 0, 'moon', 'เคลือบดาบในฝักด้วยพลังจันทรา ท่าดาบครั้งต่อไปแรงขึ้น 100% · อยู่จนกว่าจะฟันโดน')
+  define(55, 'Flash Draw', 35, 4, 'moon', 'พุ่งเป็นเส้นตรงไปช่องว่าง 2–4 ช่อง ฟันศัตรูทุกตัวที่ผ่าน {d} · ใช้พลังจันทราและสมาธิทั้งหมด')
+  define(56, 'Moonfall Severance', 0, 4, 'moon', 'ชักดาบครั้งเดียว ผ่าแนวตรงยาว 4 กว้าง 3 ช่อง {d} · ใช้พลังจันทราและสมาธิทั้งหมด')
+  heroes.forEach((k, i) => cast[k][4].push(k === 14 ? 51 : k === 15 ? 56 : 40 + i))
   ;[0, 0, 15, 35, 0, 20, 20, 0, 0, 15, 35, 0].forEach((n, i) => (skills[i].cost = n))
   // Cooldown counts full player turns skipped after casting. Absolute turns
   // survive saves, undo, previews and extra actions without double ticking.
@@ -203,6 +210,8 @@ const Game = (() => {
     37: 2,
     39: 1,
     52: 2,
+    54: 1,
+    55: 3,
   }
   skills.forEach((skill, id) => {
     if (skill) skill.cooldown = skill.ultimate ? 4 : recovery[id] || 0
@@ -220,6 +229,7 @@ const Game = (() => {
     11: ['Rewind', 'ทวนกระแสเวลา', 'Recover a quarter of the MP spent on each skill.', 'ใช้สกิลแล้วได้มานาคืนหนึ่งในสี่ของที่จ่าย'],
     12: ['Wild Kinship', 'สายใยพงไพร', 'Start a turn on or next to brush, or with a spirit alive: heal 10.', 'เริ่มเทิร์นติดพุ่มไม้ หรือมีอสูรอยู่ในสนาม ฟื้นพลังชีวิต 10'],
     14: ['Flame Brand', 'ตราเพลิง', 'Every hit by Ignis brands a foe for 2 turns. Any fire on a branded foe sets it ablaze: 10 damage a turn for 3 turns.', 'ทุกท่าของอิกนิสติดตราเพลิง 2 เทิร์น ศัตรูที่มีตราเมื่อโดนไฟอีกครั้งจากใครก็ได้ จะไฟลุก เสียเลือด 10 ต่อเทิร์น 3 เทิร์น'],
+    15: ['Still Mind', 'จิตนิ่งดั่งน้ำ', 'End a turn without drawing the blade: gain 1 Focus, up to 3. Each Focus adds 25% to the next sword skill.', 'จบเทิร์นโดยไม่ชักดาบ ได้สมาธิ 1 ขั้น สูงสุด 3 ท่าดาบครั้งต่อไปแรงขึ้นขั้นละ 25%'],
   }
   const beside = (s, p, ground) => [p, ...near(p)].some((q) => s.board[q]?.ground === ground)
   // Share of damage a hero still takes after class traits.
@@ -242,8 +252,20 @@ const Game = (() => {
       if (u.k === 7) for (const v of alive(s, false)) if (dist(u.p, v.p) <= 1) credited(u, () => heal(s, v, 8, fx))
       if (u.k === 12 && (beside(s, u.p, 'brush') || alive(s, false).some((v) => v.k === 13 && v.owner === u.id)))
         credited(u, () => heal(s, u, 10, fx))
+      if (u.k === 15) {
+        if (!u.drew && (u.focus || 0) < STILL) {
+          u.focus = (u.focus || 0) + 1
+          fx.push({ p: u.p, kind: 'moon', element: 'focus', id: u.id, name: u.name })
+        }
+        delete u.drew
+      }
     }
   }
+  // Every skill that draws the katana, and how much harder it lands for what was prepared. One draw spends it all.
+  const draws = [53, 55, 56]
+  const COAT = 1, FOCUS = 0.25, STILL = 3
+  const edge = (u) => (u.coat ? COAT : 0) + (u.focus || 0) * FOCUS
+  const honed = (u, a) => Math.round(formula(u, a).total * edge(u))
   const cooldown = (s, u, a) => Math.max(0, (u.readyOn?.[a] || 0) - s.turn)
   const feat = (s, id, n = 1) => { if (s.feats) s.feats[id] = (s.feats[id] || 0) + n }
   for (const id of [14, 15, 16, 43]) skills[id].kind = 'venom'
@@ -275,6 +297,9 @@ const Game = (() => {
     const t = at(s, p),
       o = obj(s, p)
     if (a === 37) return t && !t.enemy && t !== u
+    if (a === 54) return !u.coat
+    if (a === 55) return !!flashPath(s, u, p)
+    if (a === 56) return severed(s, u.p, p).some((q) => at(s, q)?.enemy || obj(s, q))
     if (skills[a].base) return t?.enemy || o
     if (a === 39) return dragonPath(s, u.p, p).some((q) => at(s, q)?.enemy || obj(s, q))
     if (a === 52) return t?.enemy && (s.practice || t.burning || t.brand >= s.turn)
@@ -321,6 +346,20 @@ const Game = (() => {
     const wall = path.findIndex((q) => obj(s, q)?.kind === 5)
     return wall < 0 ? path : path.slice(0, wall + 1)
   }
+  // The straight tiles from the caster to the landing, or null when something solid stands in the way.
+  function flashPath(s, u, p) {
+    const n = dist(u.p, p), dx = Math.sign(X(p) - X(u.p)), dy = Math.sign(Y(p) - Y(u.p))
+    if (n < 2 || (dx && dy) || !open(s, p) || (!u.wings && height(s, p) > height(s, u.p) + 1)) return null
+    const path = Array.from({ length: n }, (_, i) => offset(u.p, dx * (i + 1), dy * (i + 1)))
+    return path.some((q) => q == null || rock(s, q) || obj(s, q)) ? null : path
+  }
+  // Four tiles ahead and three across.
+  function severed(s, from, p) {
+    const dx = Math.sign(X(p) - X(from)), dy = Math.sign(Y(p) - Y(from))
+    if (!!dx === !!dy) return []
+    return [1, 2, 3, 4].flatMap((n) => [0, -1, 1].map((w) => offset(from, dx * n + dy * w, dy * n + dx * w)))
+      .filter((q) => q != null && floor(s, q))
+  }
   function footprint(s, a, p, turned) {
     if (a === 43)
       return [
@@ -355,6 +394,7 @@ const Game = (() => {
     }
     if (skills[a].base) {
       let n = forBlow(u, a, skills[a].base)
+      if (a === 53) n += honed(u, a)
       if (a === 20) n += Math.floor((u.max - u.hp) / 4)
       if (a === 14 && t && strike(s, u, t, n).side === 'rear') n += 22
       if (a === 35) n = u.damage
@@ -387,6 +427,25 @@ const Game = (() => {
       return
     }
     switch (a) {
+      case 54:
+        u.coat = true
+        fx.push({ p, kind, element: 'coat', id: u.id })
+        break
+      case 55: {
+        const extra = honed(u, a), path = flashPath(s, u, p)
+        u.p = p
+        for (const q of path) if (at(s, q)?.enemy) damage(q, 46 + extra)
+        break
+      }
+      case 56: {
+        const extra = honed(u, a)
+        for (const q of severed(s, u.p, p)) {
+          const v = at(s, q)
+          fx.push({ p: q, kind })
+          if (!v || v.enemy) damage(q, 78 + extra)
+        }
+        break
+      }
       case 15:
         u.hidden = true
         break
@@ -1538,6 +1597,8 @@ const Game = (() => {
   }
   function struck(s, a, p, from, turned) {
     if (a === 39) return dragonPath(s, from, p)
+    if (a === 55) return flashPath(s, { p: from, wings: 1 }, p) || [p]
+    if (a === 56) return severed(s, from, p)
     if (obj(s, p)?.kind === 6 && !at(s, p)) return [p, ...slidePath(s, p)]
     if (a >= 14) return footprint(s, a, p, turned)
     if (a === 4 && s.board[p].ground === 'water') return flood(s, p, 'water')
@@ -1627,6 +1688,7 @@ const Game = (() => {
     [19,32,3,5,1,103,8,18,150],
     [34,49,4,4,1,105,4,20,150],
     [16,36,2,5,0,105,7,20,160], // Ignis
+    [34,14,3,4,0,107,12,26,185], // Hayate
   ]
   function profile(u) {
     if (raiders[u.job]) return raiders[u.job].stats
@@ -1668,6 +1730,7 @@ const Game = (() => {
     40: { d: [90, 1.5] }, 41: { d: [75, 1.5], h: [45, 1] }, 42: { d: [65, 1.2] }, 43: { d: [68, 1.2] },
     44: { h: [80, 1.5] }, 45: { d: [80, 1.5] }, 46: { d: [65, 1.5] }, 47: { d: [60, 1.2] },
     49: { d: [45, 1] }, 51: { d: [80, 1.5] },
+    53: { d: [32, 1] }, 55: { d: [46, 1] }, 56: { d: [78, 1.5] },
   }
   // These are magic even in the hands of a fighter.
   const arcane = [9, 24, 25, 28, 33, 39, 40, 41, 46, 51, 52]
@@ -1771,6 +1834,7 @@ const Game = (() => {
       7: fx.some(e => e.kind === 'heal' && e.id != null && s.units[e.id].hp - Number(e.num) <= s.units[e.id].max * 0.4),
       9: hits.some(e => s.units[e.id].frost),
       14: fx.some(e => e.element === 'kindle'),
+      15: fx.some(e => e.element === 'unsheathe'),
       10: a === 27 || a === 28,
       11: a === 30 || a === 31,
     }[u.k]
@@ -2307,7 +2371,7 @@ const Game = (() => {
       if (!v || v === u) continue
       if (v.enemy !== u.enemy) break
       const action = v.enemy ? (v.k === 4 ? 12 : 13) : v.actions[0]
-      const range = v.enemy ? (v.k === 4 ? 3 : 1) : [1, 14, 20, 26].includes(action) ? 1 : 3
+      const range = v.enemy ? (v.k === 4 ? 3 : 1) : [1, 14, 20, 26, 53].includes(action) ? 1 : 3
       if (d > range) return { reason: 'range', helper: v.id }
       if (v.stopped || v.bound) return { reason: 'bound', helper: v.id }
       if (v.chainTurn === s.turn) return { reason: 'spent', helper: v.id }
@@ -2461,7 +2525,7 @@ const Game = (() => {
       if (u.k === 11) gain(u, Math.floor(skills[a].cost / 4))
     }
     note(s, u.name + ' used ' + skills[a].name + '.')
-    if ([1, 4, 8, 14, 17, 20, 23, 26, 32, 38].includes(a)) gain(u, 10)
+    if ([1, 4, 8, 14, 17, 20, 23, 26, 32, 38, 53].includes(a)) gain(u, 10)
     const t = at(s, p)
     const base = strength(a)
     let info = t?.enemy && base ? strike(s, u, t, base) : null
@@ -2540,6 +2604,12 @@ const Game = (() => {
         break
     }
     if (a >= 14) special(s, u, a, p, first, fx)
+    if (draws.includes(a)) {
+      if (edge(u)) fx.push({ p: u.p, kind: 'moon', element: 'unsheathe', id: u.id })
+      delete u.coat
+      delete u.focus
+      u.drew = true
+    }
     if (u.k === 0 && [1, 2, 3, 40].includes(a)) swordEffect(s, u, fx)
     if ([14, 16, 43].includes(a)) {
       for (const e of fx) {
@@ -3141,6 +3211,9 @@ const Game = (() => {
     fogged,
     FOG,
     aims,
+    draws,
+    edge,
+    flashPath,
     formula,
     formulas,
     flammable,

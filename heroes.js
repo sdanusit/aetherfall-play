@@ -13,6 +13,7 @@ const Heroes = (() => {
     ['Hourglass', 'นาฬิกาทราย'],
     ['Spirit orb', 'ลูกแก้ววิญญาณ'],
     ['Gauntlets', 'ปลอกแขน'],
+    ['Katana', 'ดาบคาตานะ'],
   ]
   const stats = [
     ['max', 'HP', 'พลังชีวิต'],
@@ -342,13 +343,13 @@ const Heroes = (() => {
     const list = gives.atk && gives.atk === gives.matk ? { 'atk+matk': gives.atk } : gives
     return Object.entries(list).map(([id, n]) => (id === 'atk+matk' ? L('Both attacks', 'โจมตีทั้งสองแบบ') : statName(id)) + (n > 0 ? ' +' : ' −') + Math.abs(n) + percent(id)).join(' · ') || L('Standard', 'พื้นฐาน')
   }
-  // Cells of art/gear-arms.webp: ten heroes across, four versions down, then Seren's swords on the last row.
+  // Cells of art/gear-arms.webp: ten heroes across, four versions down, then Seren's swords and Hayate's on the last row.
   // Cells of art/gear-wear.webp: shirt, trousers, gloves, shoes, necklace, ring across, and the sets down.
   const itemArt = (k, slot, i) => {
     if (slot === 'outfit') slot = 'body'
     const arms = slot === 'weapon'
-    const x = arms ? (k === 0 ? i : G.heroes.indexOf(k) - 1) : slots.indexOf(slot) - 1
-    const y = arms && k === 0 ? 4 : i
+    const x = arms ? (k === 0 ? i : k === 15 ? 6 + i : G.heroes.indexOf(k) - 1) : slots.indexOf(slot) - 1
+    const y = arms && (k === 0 || k === 15) ? 4 : i
     return `<i class="item ${arms ? 'arms' : 'wear'}" style="--x:${(x * 100) / (arms ? 9 : 5)}%;--y:${(y * 100) / (arms ? 4 : 3)}%"></i>`
   }
   // What a stage can drop, for its page on the map. Only the kinds of piece are told; what is still
@@ -371,7 +372,7 @@ const Heroes = (() => {
   // A kind of piece without telling which: the starting clothes, or the dark outline of a jewel.
   const outline = (id) => (id === 'weapon' ? icon(13) : Loot.jewels.includes(id) ? '<span class="ghost">' + itemArt(0, id, 1) + '</span>' : itemArt(0, id, 0))
   let slot = 'weapon'
-  const auras = { 0: '#ffd36b', 1: '#a98bff', 2: '#ff7a62', 6: '#c07bff', 7: '#ffe39a', 8: '#ff6450', 9: '#7fd8ff', 10: '#ffab5c', 11: '#8ea8ff', 12: '#7fe08c', 14: '#ff8a3a' }
+  const auras = { 0: '#ffd36b', 1: '#a98bff', 2: '#ff7a62', 6: '#c07bff', 7: '#ffe39a', 8: '#ff6450', 9: '#7fd8ff', 10: '#ffab5c', 11: '#8ea8ff', 12: '#7fe08c', 14: '#ff8a3a', 15: '#a9c8ff' }
   function statGrid(u,s) {
     const a = G.attributes(u,s)
     return '<div class="combatStats">' + [5,6,7,8,3,9,10,11,12].map(i => {

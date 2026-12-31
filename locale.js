@@ -49,11 +49,11 @@ const Locale = (() => {
   }
   group(
     Game.cast.map((v) => v[0]),
-    'เซเรน|ไลรา|เคล|ฮอลโลว์|เวสเปอร์|อาซาร์|นิกซ์|ออเรเลีย|แร็กนาร์|เอโลเวน|แมกนัส|เซลีน|โอไรออน|ไวร์ม|อิกนิส',
+    'เซเรน|ไลรา|เคล|ฮอลโลว์|เวสเปอร์|อาซาร์|นิกซ์|ออเรเลีย|แร็กนาร์|เอโลเวน|แมกนัส|เซลีน|โอไรออน|ไวร์ม|อิกนิส|ฮายาเตะ',
   )
   group(
     Game.cast.map((v) => v[1]),
-    'อัศวินรุ่งอรุณ|จอมเวทวารี|พลธนูเพลิง|องครักษ์เถ้าถ่าน|แม่มดรอยแยก|ราชาไร้มงกุฎ|นักฆ่าเงา|นักบวชแห่งฟ้า|นักรบคลั่งโลหิต|แม่มดเหมันต์|สถาปนิกปฐพี|จอมเวทกาลเวลา|ผู้อัญเชิญวิญญาณ|วิญญาณโบราณ|จอมเวทเปลวเพลิง',
+    'อัศวินรุ่งอรุณ|จอมเวทวารี|พลธนูเพลิง|องครักษ์เถ้าถ่าน|แม่มดรอยแยก|ราชาไร้มงกุฎ|นักฆ่าเงา|นักบวชแห่งฟ้า|นักรบคลั่งโลหิต|แม่มดเหมันต์|สถาปนิกปฐพี|จอมเวทกาลเวลา|ผู้อัญเชิญวิญญาณ|วิญญาณโบราณ|จอมเวทเปลวเพลิง|โรนินดาบจันทร์',
   )
   group(['Phoenix', 'Leviathan', 'Fenrir', 'Titan', 'Sylvan'], 'ฟีนิกซ์|เลวีอาธาน|เฟนริร์|ไททัน|ซิลแวน')
   group(
@@ -62,7 +62,7 @@ const Locale = (() => {
   )
   group(
     Game.skills.filter(Boolean).map((v) => v.name),
-    'เดิน|ฟันดาบ|ผลัก|ดาบอรุณ|สายฟ้า|น้ำขึ้น|พับมิติ|ฟื้นฟู|ธนูไฟ|หนามพันธนาการ|ดาวตก|ตั้งรับ|เขี้ยวคู่|หายตัว|ก้าวเงา|แสงสุริยัน|พรเยียวยา|มอบมานา|ผ่าศึก|สัญญาเลือด|พายุหมุน|หอกน้ำแข็ง|ตรึงเหมันต์|กำแพงน้ำแข็ง|ทุบ|ยกพื้น|ธรณีพลิก|ศรกาลเวลา|หยุดเวลา|เล่นซ้ำ|แสงภูต|รากพันธนาการ|บ่อวิญญาณ|ลมหายใจ|ยามานา|ปีกสวรรค์|ลูกไฟ|มังกรเพลิง|พิพากษาสวรรค์|พิโรธสมุทร|พันตะวัน|ระบำคราส|ปาฏิหาริย์เอเดน|แร็กนาร็อก|เหมันต์นิรันดร์|ปฐมกาล|วินาทีที่สาบสูญ|ปลุกอสูรโบราณ|พายุฟีนิกซ์|จุดระเบิด',
+    'เดิน|ฟันดาบ|ผลัก|ดาบอรุณ|สายฟ้า|น้ำขึ้น|พับมิติ|ฟื้นฟู|ธนูไฟ|หนามพันธนาการ|ดาวตก|ตั้งรับ|เขี้ยวคู่|หายตัว|ก้าวเงา|แสงสุริยัน|พรเยียวยา|มอบมานา|ผ่าศึก|สัญญาเลือด|พายุหมุน|หอกน้ำแข็ง|ตรึงเหมันต์|กำแพงน้ำแข็ง|ทุบ|ยกพื้น|ธรณีพลิก|ศรกาลเวลา|หยุดเวลา|เล่นซ้ำ|แสงภูต|รากพันธนาการ|บ่อวิญญาณ|ลมหายใจ|ยามานา|ปีกสวรรค์|ลูกไฟ|มังกรเพลิง|พิพากษาสวรรค์|พิโรธสมุทร|พันตะวัน|ระบำคราส|ปาฏิหาริย์เอเดน|แร็กนาร็อก|เหมันต์นิรันดร์|ปฐมกาล|วินาทีที่สาบสูญ|ปลุกอสูรโบราณ|พายุฟีนิกซ์|จุดระเบิด|อิไอฟันฉับ|เคลือบจันทรา|ชักดาบวาบเดียว|จันทร์ร่วงผ่าฟ้า',
   )
   group(
     Game.props.filter(Boolean).map((v) => v[0]),
@@ -153,6 +153,10 @@ const Locale = (() => {
     39: 'A dragon of fire pierces every foe on 4 tiles in a straight line for {d}. Allies are safe. 12 more to foes already ablaze.',
     51: 'Deal {d} to foes within 2 tiles and set them ablaze at once, brand or not.',
     52: 'Needs a branded or burning foe. Branded: {d} and sets it ablaze. Ablaze: 20 more, puts the fire out and brands again. Sparks deal {b} to adjacent foes.',
+    53: 'Draw, cut for {d} and sheathe again. Spends moonlight and all Focus for more damage.',
+    54: 'Coat the sheathed blade in moonlight: the next sword skill deals 100% more. Lasts until a cut lands.',
+    55: 'Dash 2–4 tiles in a straight line to an empty tile and cut every foe on the way for {d}. Spends moonlight and all Focus.',
+    56: 'One draw splits a strip 4 tiles long and 3 wide for {d}. Spends moonlight and all Focus.',
     40: 'Strike a cross for {d}. Push foes out and raise the center.',
     41: 'Push foes within 2 tiles one step away from Lyra. Shock connected water for {d} and heal allies for {h}.',
     42: 'Choose 3 tiles. Deal {d} each, +10 per height level. Burn the ground for 2 rounds.',
@@ -179,6 +183,9 @@ const Locale = (() => {
       frost: choose('Flash frost', 'เยือกแข็ง'),
       brand: choose('Flame brand', 'ตราเพลิง'),
       kindle: choose('Ablaze', 'ไฟลุก'),
+      coat: choose('Moonlit blade', 'ดาบเคลือบจันทรา'),
+      focus: choose('Focus', 'สมาธิ'),
+      unsheathe: choose('Prepared draw', 'ชักดาบเต็มพลัง'),
       blast: choose('Detonate', 'จุดระเบิด'),
       shock: choose('Conduction', 'นำไฟฟ้า'),
       wildfire: choose('Wildfire', 'ไฟลาม'),
@@ -204,7 +211,10 @@ const Locale = (() => {
       const f = Game.formula(u, i, part)
       const name = { d: choose('Damage', 'ดาเมจ'), b: choose('Sparks', 'สะเก็ดไฟ'), h: choose('Healing', 'ฟื้นเลือด') }[part]
       const stat = f.stat === 'matk' ? choose('Magic attack', 'โจมตีเวท') : choose('Attack', 'โจมตีกายภาพ')
-      return { name, part, total: f.total, text: (f.fixed ? f.fixed + ' + ' : '') + stat + ' ' + f.value + ' × ' + f.times }
+      // What the ronin has prepared multiplies the whole of his next draw.
+      const more = Game.draws.includes(+i) ? Game.edge(u) : 0
+      const sum = (f.fixed ? f.fixed + ' + ' : '') + stat + ' ' + f.value + ' × ' + f.times
+      return { name, part, total: f.total + Math.round(f.total * more), text: more ? '(' + sum + ') × ' + (1 + more) : sum }
     })
   }
   const recipeHtml = (i, u) => recipe(i, u).map((r) =>

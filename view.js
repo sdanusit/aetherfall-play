@@ -1712,6 +1712,7 @@ const View = (() => {
   }
   const palette = {
     gold: '#ffcb54',
+    moon: '#a9c8ff',
     arc: '#b890ff',
     venom: '#8aff76',
     time: '#94bfff',
@@ -2320,7 +2321,7 @@ const View = (() => {
               a.a,
               false,
             )
-          if (!a.dash && ![14, 17, 18, 44, 52].includes(a.a) && !Spectacle.has(a))
+          if (!a.dash && ![14, 17, 18, 44, 52, 53, 54].includes(a.a) && !Spectacle.has(a))
             effects.push({
               burst: true,
               p: a.target,
@@ -2391,7 +2392,7 @@ const View = (() => {
   function rest(u, x, bottom, size) {
     const k = u.k,
       phase =
-        now * 0.001 * [2.55, 2.05, 2.85, 1.85, 2.1, 1.62, 2.48, 1.94, 2.68, 2.2, 1.8, 2.16, 2.32, 3.1, 2.4][k] +
+        now * 0.001 * [2.55, 2.05, 2.85, 1.85, 2.1, 1.62, 2.48, 1.94, 2.68, 2.2, 1.8, 2.16, 2.32, 3.1, 2.4, 1.75][k] +
         u.id * 2.31
     const breath = Math.sin(phase - 0.26 * Math.cos(phase))
     const sign = u.flip ? -1 : 1
@@ -2411,6 +2412,7 @@ const View = (() => {
       '#52fbdb',
       '#a1ffff',
       '#ff8a3a',
+      '#a9c8ff',
     ][k]
     c.save()
     c.translate(x, bottom)
@@ -2657,6 +2659,11 @@ const View = (() => {
         if (t <= anim.hit * 0.43 || t >= anim.hit * 0.96) continue
         const ghost = Motion.sample({ ...anim, t }, u, coord)
         c.globalAlpha *= (5 - i) * 0.105 * (1 - Motion.span(r, 1, 1.32))
+        if (u.k !== 6) {
+          poseSprite(u, 'fight', CombatFrames.frame(u.k, { ...anim, t }), ghost.x, ghost.y + 10 - ghost.lift, size, ghost.flip, {})
+          c.globalAlpha = 1
+          continue
+        }
         NyxFrames.draw(
           c,
           art['nyx-frames'],
@@ -3125,8 +3132,12 @@ const View = (() => {
   const lance = LightBeam.create({
     c, rand, coord, glow, poly, ellipse, still: () => reducedMotion.matches, now: () => now,
   })
+  const moonsteel = MoonSteel.create({
+    c, rand, coord, glow, poly, ellipse, still: () => reducedMotion.matches, now: () => now,
+  })
   const setPiece = Spectacle.create({
     fire: ignis,
+    steel: moonsteel,
     c: ctx,
     art,
     rand,
@@ -3624,6 +3635,7 @@ const View = (() => {
     const [sx, sy] = coord(a.from),
       [tx, ty] = coord(a.target)
     if (ignis.owns(a.a)) return ignis.cast(a)
+    if (moonsteel.owns(a.a)) return moonsteel.cast(a, model.s.units[a.id])
     if (lance.owns(a)) {
       lance.charge(a)
       return lance.flight(a)
@@ -3833,7 +3845,7 @@ const View = (() => {
     }
   }
   const reactions = new Map()
-  const sizes = [115, 110, 111, 106, 118, 139, 113, 126, 132, 120, 116, 121, 124, 108, 115].map((n) =>
+  const sizes = [115, 110, 111, 106, 118, 139, 113, 126, 132, 120, 116, 121, 124, 108, 115, 118].map((n) =>
     Math.round(n * 0.84),
   )
   function camouflage(x, y, compact = false) {
@@ -3946,9 +3958,12 @@ const View = (() => {
     // His fire circles him while he stands, thins out while he casts and trails off when he runs.
     const ember = u.k !== 14 || held(u) ? 0 : anim?.id !== u.id ? 1 : anim.walk ? 0 : 0.55
     if (ember) ignis.coil(x, bottom, size, false, ember, u.id)
+    const steel = u.k === 15 && anim?.id !== u.id
+    if (steel) moonsteel.aura(u, x, bottom, size, false)
     if (u.burning) ignis.blaze(x, bottom, size, false)
     drawActor(u, x, bottom, size)
     if (ember) ignis.coil(x, bottom, size, true, ember, u.id)
+    if (steel) moonsteel.aura(u, x, bottom, size, true)
     if (u.burning) ignis.blaze(x, bottom, size, true)
     else if (u.brand >= model.s.turn) ignis.brand(x, bottom, size, true)
     c.restore()
@@ -4326,7 +4341,8 @@ const View = (() => {
     c.restore()
     if (!e.secondary && !e.twin) {
       if (e.melee || e.actor === 6) {
-        for (let j = 0; j < (e.actor === 6 || e.big ? 2 : 1); j++) {
+        // Hayate cuts once: a second, crossing stroke would read as Nyx's mark.
+        for (let j = 0; j < (e.actor === 6 || (e.big && e.actor !== 15) ? 2 : 1); j++) {
           const t = (v - (j * 85) / e.ms) * 2.3
           if (t < 0 || t >= 1) continue
           c.save()
@@ -5689,7 +5705,7 @@ const View = (() => {
     g.drawImage(img, 0, 0, small.width, small.height)
     return small
   }
-  const ultimateKey = (k) => 'ultimate' + (k === 5 ? 50 : k === 14 ? 51 : G.heroes.includes(k) ? 40 + G.heroes.indexOf(k) : 0)
+  const ultimateKey = (k) => 'ultimate' + (k === 5 ? 50 : k === 14 ? 51 : k === 15 ? 56 : G.heroes.includes(k) ? 40 + G.heroes.indexOf(k) : 0)
   const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
     const list = new Set([G.maps[level].art, 'prop1', 'prop4'])

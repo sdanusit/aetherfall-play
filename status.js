@@ -23,6 +23,8 @@ const Status = (() => {
     add(u.wings, 'wings', true, u.wings)
     add(u.enemy && !u.broken && u.steady >= s.turn, 'steady', true)
     add(covered, 'cover', true)
+    add(u.coat, 'coat', true)
+    add(u.focus, 'focus', true, u.focus)
     add(u.life, 'life', true, u.life)
     return out
   }
@@ -48,6 +50,8 @@ const Status = (() => {
       wings: () => [L('Wings', 'ติดปีก'), L('Flies · ' + e.n + ' turns left', 'บินได้ · เหลือ ' + e.n + ' เทิร์น')],
       steady: () => [L('Steady', 'ตั้งหลักได้แล้ว'), L('Break bar holds this turn', 'เทิร์นนี้เกจเสียหลักไม่เพิ่ม')],
       cover: () => [L('Cover', 'พรางตัว'), L('Ranged damage −50%', 'ดาเมจระยะไกล −50%')],
+      coat: () => [L('Moonlit blade', 'ดาบเคลือบจันทรา'), L('Next sword skill +100%', 'ท่าดาบครั้งต่อไปแรงขึ้น 100%')],
+      focus: () => [L('Focus ', 'สมาธิ ') + e.n + '/3', L('Next sword skill +' + e.n * 25 + '%', 'ท่าดาบครั้งต่อไปแรงขึ้น ' + e.n * 25 + '%')],
       life: () => [L('Spirit', 'อสูรรับใช้'), L('Stays ' + e.n + ' more turns', 'อยู่ต่ออีก ' + e.n + ' เทิร์น')],
     })[e.id]()
 
@@ -116,6 +120,14 @@ const Status = (() => {
     burning(g) {
       fill(g, 'M1-9C4-4.6 7.6-2 7 3A7 7 0 0 1-7 3C-7-.6-4.4-1.6-3.6-5C-2-3.6-1.4-2.6-1-1.4C.8-3.2 1.4-6 1-9Z', '#ff6a1e')
       fill(g, 'M.4-1.6C2-.2 3.4 1.4 3.2 4A3.2 3.2 0 0 1-3.2 4C-3.2 1.8-.2 1.2 .4-1.6Z', '#ffe58a')
+    },
+    coat(g) {
+      fill(g, 'M3-8.4A8.6 8.6 0 1 0 8.4 3.6A7 7 0 0 1 3-8.4Z', '#bcd6ff')
+      line(g, 'M-2.5 5.5L7.5-6.5', '#ffffff', 1.8)
+    },
+    focus(g) {
+      line(g, 'M0-7.6A7.6 7.6 0 1 1-.01-7.6', '#a9c4ff', 1.8)
+      fill(g, 'M0-4.2L1.5-1.5L4.2 0L1.5 1.5L0 4.2L-1.5 1.5L-4.2 0L-1.5-1.5Z', '#ffffff')
     },
     hidden(g) {
       line(g, 'M-7.5 0C-4-5.2 4-5.2 7.5 0C4 5.2-4 5.2-7.5 0Z', '#d3c4ff', 1.9)

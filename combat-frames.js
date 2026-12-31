@@ -1,12 +1,13 @@
 // The two action strips are chosen by class rather than by spell color.
 const CombatFrames = (() => {
-  const primary = [1, 4, 8, 13, 12, 13, 14, 17, 20, 23, 26, 29, 32, 35, 38]
+  const primary = [1, 4, 8, 13, 12, 13, 14, 17, 20, 23, 26, 29, 32, 35, 38, 53]
   const key = (k) => (k === 6 ? 'nyx-frames' : 'frames' + k)
   function strip(k, a) {
     if (a.walk) return 0
     if (a.guard) return 1
     if (k >= 3 && k <= 5) return a.heavyPose ? 2 : 1
     if (k === 13) return a.melee ? 1 : 2
+    if (k === 15) return a.a === 54 ? 2 : 1
     if (k === 6) return a.melee ? 1 : 2
     if (a.a === primary[k] || [2, 9, 21].includes(a.a)) return 1
     return 2

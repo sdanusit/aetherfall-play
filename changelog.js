@@ -2,6 +2,12 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.22', '2026-12-31', [
+      ['New hero: Hayate, the Moonblade Ronin. His katana rests in its scabbard and is drawn only to cut', 'ฮีโร่ใหม่ ฮายาเตะ โรนินดาบจันทร์ ดาบอยู่ในฝักแนบตัว ชักออกมาเฉพาะตอนฟัน'],
+      ['Prepare first, then strike: Moonlit Edge coats the blade so his next sword skill deals double, and each step of focus adds 25%, up to three', 'เตรียมก่อนแล้วค่อยฟัน เคลือบจันทราทำให้ท่าดาบครั้งต่อไปแรงขึ้นเท่าตัว และสมาธิเพิ่มให้อีกขั้นละ 25% สะสมได้ 3 ขั้น'],
+      ['Flash Draw dashes through a line of foes, and his ultimate, Moonfall Severance, cuts the moon in two', 'ชักดาบวาบเดียวพุ่งฟันทุกตัวที่ขวางทาง ส่วนไม้ตายจันทร์ร่วงผ่าฟ้าฟันดวงจันทร์ขาดเป็นสองซีก'],
+      ['Ignis has a new look: wild crimson hair, a long red scarf and twin furnace gauntlets', 'อิกนิสโฉมใหม่ ผมแดงเพลิง ผ้าพันคอแดงยาว และปลอกแขนเตาหลอมทั้งสองข้าง'],
+    ]],
     ['1.21', '2026-12-30', [
       ['The victory screen has a new look: one framed plate per hero with even columns, the three stars under the title, and rewards in matching tiles', 'หน้าสรุปตอนชนะจัดใหม่ทั้งหน้า ฮีโร่แต่ละคนอยู่ในแผ่นกรอบทอง ช่องกว้างเท่ากัน ดาว 3 ดวงอยู่ใต้ชื่อ และรางวัลเรียงเป็นแผ่นเหมือนกัน'],
       ['Elowen’s Ice Wall now stops every projectile, from either side: arrows, bolts, beams and fireballs. Foes that shoot must walk round it or break it', 'กำแพงน้ำแข็งของเอโลเว่นบังกระสุนได้จริงแล้ว ทั้งธนู สายฟ้า ลำแสง และลูกไฟ ของทั้งสองฝ่าย ศัตรูที่ยิงไกลต้องเดินอ้อมหรือทำลายกำแพงก่อน'],

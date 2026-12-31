@@ -48,7 +48,7 @@ const Loot = (() => {
     { weapon: 2, armor: 2, jewel: 2, swords: { 5: 3 } },
     { weapon: 3, armor: 1, jewel: 3, swords: { 2: 4, 5: 5 } },
   ]
-  const arms = [[1, 2], [6, 7], [14, 9], [8, 10], [11, 12], []]
+  const arms = [[1, 2], [6, 7], [14, 9], [8, 10], [11, 12], [15]]
   const wear = [['body', 'feet'], ['hands', 'neck'], ['legs', 'ring'], ['hands', 'feet'], ['legs', 'neck'], ['body', 'ring']]
   function items(level) {
     const line = lines[chapter(level)], stage = level % G.CHAPTER

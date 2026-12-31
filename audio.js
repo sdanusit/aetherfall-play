@@ -135,7 +135,13 @@ const AudioScene = (() => {
       }
       return
     }
-    if ([23, 24, 25].includes(id)) {
+    if (id === 54) {
+      for (const [i, n] of [69, 76, 81, 88].entries()) tone(hz(n), 1.1, 0.06, 'sine', i * 0.12, hz(n), 0.01)
+      sweep(1800, 8200, 0.6, 0.2, 0.2, 0.1, 0.4, 4)
+    } else if (id === 53 || id === 55) {
+      sample('clash2', 0.26, 1.75, -0.1)
+      sweep(2400, 6800, 0.24, 0.14, -0.1, 0.06, 0.15, 4)
+    } else if ([23, 24, 25].includes(id)) {
       sweep(800, 7200, 0.55, 0.24, 0.26, 0, 0.35, 3)
       for (const [i, f] of [1050, 1581, 2100].entries())
         tone(f, 0.35, 0.05, 'sine', 0.09 * i, f * 1.021, 0.055)
@@ -174,7 +180,7 @@ const AudioScene = (() => {
     if (big) sweep(1200, 65, 0.66, 0.48, pan, 0.114, 0.025)
   }
   // What each fighter hits with. Every weapon has its own bite, its own ring and its own weight.
-  const arms = { 0: 'sword', 2: 'arrow', 3: 'cleaver', 5: 'greatsword', 6: 'daggers', 8: 'axe', 10: 'hammer', 13: 'claws' }
+  const arms = { 0: 'sword', 2: 'arrow', 3: 'cleaver', 5: 'greatsword', 6: 'daggers', 8: 'axe', 10: 'hammer', 13: 'claws', 15: 'katana' }
   // The shared body of a blow: a fast drop you feel, then a dull slap that small speakers can still carry.
   function thud(weight, pan, at = 0) {
     tone(150 - 34 * weight, 0.2 + 0.24 * weight, 0.24 + 0.22 * weight, 'sine', at, 38, 0.002)
@@ -190,6 +196,14 @@ const AudioScene = (() => {
       sample(slice % 2 ? 'clash1' : 'clash2', 0.66 * more, 1.08 * vary, pan)
       sweep(9000, 1900, 0.2, 0.34, pan, 0, 0.002, 2.4)
       for (const [i, f] of [2350, 3560].entries()) tone(f * vary, 0.5, 0.032 / (i + 1), 'sine', 0.01, f * 0.99, 0.002)
+    } else if (arm === 'katana') {
+      // Almost no weight: a thin hiss, one clean ring, and the cut a breath behind it.
+      sweep(11000, 2600, 0.13, 0.5, pan, 0, 0.001, 3.2)
+      sample('eclipseCut', 0.62 * more, 1.32 * vary, pan, 0.012)
+      thud(0.28, pan, 0.03)
+      for (const [i, f] of [3150, 4720, 6290].entries()) tone(f * vary, 0.8, 0.034 / (i + 1), 'sine', 0.016, f * 0.995, 0.001)
+      // Then the guard clicks home.
+      sample('clash2', 0.2, 2.1, -pan * 0.5, 0.3)
     } else if (arm === 'greatsword' || arm === 'cleaver') {
       const huge = arm === 'greatsword'
       thud(huge ? 1 : 0.6, pan)
@@ -250,9 +264,9 @@ const AudioScene = (() => {
       return
     }
     if (id === 40) return // The ultimate owns its contact mix.
-    const arm = bow ? 'arrow' : (id < 40 || id === 52) && !collapse ? arms[actor] : null
+    const arm = bow ? 'arrow' : (id < 40 || (id > 51 && id < 56)) && !collapse ? arms[actor] : null
     if (arm) strike(arm, pan, big)
-    const steel = [1, 2, 3, 13, 14, 16, 20, 21, 22, 45, 50].includes(id)
+    const steel = [1, 2, 3, 13, 14, 16, 20, 21, 22, 45, 50, 53, 55].includes(id)
     if (steel) {
       const heavy = [5, 8].includes(actor) || big
       if (!arm) sample(slice % 2 ? 'clash1' : 'clash2', 0.84, heavy ? 0.68 : 1.02, pan)
@@ -653,6 +667,25 @@ const AudioScene = (() => {
         for (let j = 0; j < 9; j++)
           sweep(4900 - j * 420, 92, 0.51 * speed, 0.46, Math.cos(j * 3) * 0.87, j * 0.081 * speed)
         for (const n of [38, 45, 50, 53]) tone(hz(n), 1.6 * speed, 0.09, 'triangle', 0.22 * speed)
+      }
+      return
+    }
+    if (id === 56) {
+      const s = fast ? 0.55 : 1, { wind, flight } = Ultimate.profile(id)
+      if (phase === 'charge') {
+        // A bell over still water, then the blade leaving its scabbard a finger at a time.
+        for (const [i, n] of [45, 52, 57, 64].entries()) tone(hz(n), 1.5 * s, 0.09, 'sine', i * 0.24 * s, hz(n), 0.02)
+        for (const [i, r] of [1, 2.76, 5.4].entries()) tone(440 * r, 1.4 * s, 0.05 / (i + 1), 'sine', 0.05, 440 * r, 0.003)
+        sweep(2600, 7400, 0.8 * s, 0.16, -0.2, (wind / 1000 - 0.85) * s, 0.5 * s, 4)
+      } else if (phase === 'launch') {
+        sample('eclipseAir', 0.95, 1.1, -0.3)
+        sweep(12000, 1600, (flight / 1000) * 1.3 * s, 0.6, 0.3, 0, 0.004, 2.6)
+      } else {
+        sample('eclipseCut', 1.05, 0.72, pan * 0.4)
+        sample('boom', 0.95, 0.56, 0, 0.05)
+        for (let i = 0; i < 3; i++) sample('eclipseCut', 0.5, 1.2 + i * 0.16, i % 2 ? 0.5 : -0.5, (0.11 + i * 0.15) * s)
+        for (const [i, r] of [1, 1.5, 2.25, 3.37].entries()) tone(523 * r, 1.9 * s, 0.06 / (i + 1), 'sine', 0.06, 521 * r, 0.003)
+        sample('clash2', 0.36, 1.9, 0, 0.95 * s)
       }
       return
     }

@@ -20,14 +20,14 @@ const Motion = (() => {
     }
   }
   function attack(u, a, target, kind, fast, first) {
-    const dash = a === 16 || a === 43,
+    const dash = a === 16 || a === 43 || a === 55,
       leap = a === 3,
       guard = a === 11,
-      melee = dash || (a === 35 && Game.dist(u.p, target) === 1) || [1, 2, 13, 14, 20, 21, 26].includes(a),
+      melee = dash || (a === 35 && Game.dist(u.p, target) === 1) || [1, 2, 13, 14, 20, 21, 26, 53].includes(a),
       bow = u.k === 2 && !guard && a !== 36
-    const special = !fast && ((a >= 40 && a !== 52) || [3, 5, 6, 10].includes(a))
+    const special = !fast && ((a >= 40 && ![52, 53, 54, 55].includes(a)) || [3, 5, 6, 10].includes(a))
     const flight = Game.dist(u.p, target)
-    const ultimate = a >= 40 ? Ultimate.profile(a) : null
+    const ultimate = a === 50 || Game.skills[a]?.ultimate ? Ultimate.profile(a) : null
     const windup =
       a === 22
         ? 650

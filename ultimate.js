@@ -15,6 +15,7 @@ const Ultimate = (() => {
     [1250, 980, 1450, 10, 18, -0.027, '#51ffbf'],
     [1940, 485, 1390, 11, 112, -0.092, '#ff5426'],
     [1500, 900, 1500, 10, 58, -0.03, '#ff7a22'],
+    [1700, 220, 1500, 9, 0, -0.04, '#a9c8ff'],
   ].map(([wind, flight, recovery, contact, lift, tilt, color]) => ({
     wind,
     flight,
@@ -35,7 +36,7 @@ const Ultimate = (() => {
     const start = cuts[next - 1] || 0
     return { next, phase: Motion.clamp((t - start) / ((cuts[next] ?? 1) - start)) }
   }
-  const profile = (id) => profiles[id - 40]
+  const profile = (id) => profiles[id === 56 ? 12 : id < 52 ? id - 40 : -1]
   function frame(a) {
     const contact = profile(a.a).contact
     if (a.t < a.release) return Math.floor((8 * a.t) / a.release)
