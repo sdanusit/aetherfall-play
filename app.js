@@ -2594,14 +2594,78 @@ async function finish(silent = false) {
 function audioButton(redraw = false) {
   Soundtrack.labels()
   if (!redraw) A.toggle(!muted)
-  $('sound').dataset.tip = muted ? L('Enable sound', 'เปิดเสียง') : L('Mute sound', 'ปิดเสียง')
+  $('sound').dataset.tip = L('Sound levels', 'ปรับระดับเสียง') + (muted ? L(' · Muted', ' · ปิดเสียงอยู่') : '')
   $('sound').setAttribute('aria-label', $('sound').dataset.tip)
   $('sound').innerHTML =
     '<svg viewBox="0 0 24 24"><path d="M2 9H6L12 4V20L6 15H2Z"/><path d="' +
     (muted ? 'M16 9L22 15M22 9L16 15' : 'M16 8Q20 12 16 16M19 5Q25 12 19 19') +
     '"/></svg>'
 }
+// Effects and music, side by side. It is not a dialog, so it also opens during the foes' turn.
+function soundPanel(open = !$('mixer')) {
+  $('mixer')?.remove()
+  $('sound').setAttribute('aria-expanded', open)
+  if (!open) return
+  const panel = document.createElement('div')
+  panel.id = 'mixer'
+  panel.setAttribute('role', 'group')
+  panel.setAttribute('aria-label', L('Sound levels', 'ปรับระดับเสียง'))
+  const mute = document.createElement('button')
+  const paint = () => {
+    panel.classList.toggle('off', muted)
+    mute.textContent = muted ? L('Enable sound', 'เปิดเสียง') : L('Mute all', 'ปิดเสียงทั้งหมด')
+  }
+  const silence = (v) => {
+    muted = v
+    store('skyMute', muted)
+    audioButton()
+    if (!muted) A.unlock()
+    paint()
+  }
+  for (const [id, name, source, set] of [
+    ['mixEffects', L('Effects', 'เสียงเอฟเฟกต์'), A, (v) => (A.volume(v), store('skyEffects', v))],
+    ['mixMusic', L('Music', 'เสียงเพลง'), Soundtrack, (v) => Soundtrack.volume(v)],
+  ]) {
+    const row = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('output')
+    row.textContent = name
+    slider.id = id
+    slider.type = 'range'
+    slider.min = 0
+    slider.max = 100
+    slider.value = Math.round(source.volume() * 100)
+    const show = () => {
+      value.textContent = slider.value + '%'
+      slider.style.setProperty('--at', slider.value + '%')
+    }
+    slider.oninput = () => {
+      if (muted) silence(false)
+      set(Number(slider.value) / 100)
+      show()
+    }
+    // Let go to hear how loud the effects now are.
+    if (source === A) slider.onchange = () => A.play('confirm')
+    show()
+    row.append(value, slider)
+    panel.append(row)
+  }
+  mute.onclick = () => silence(!muted)
+  panel.append(mute)
+  // The arrow keys belong to the sliders here, not to the field.
+  panel.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      soundPanel(false)
+      $('sound').focus()
+    }
+    e.stopPropagation()
+  }
+  paint()
+  document.body.append(panel)
+  const at = $('sound').getBoundingClientRect()
+  panel.style.top = at.bottom + 10 + 'px'
+  panel.style.left = Math.max(8, Math.min(innerWidth - panel.offsetWidth - 8, at.left + at.width / 2 - panel.offsetWidth / 2)) + 'px'
+}
 function cancel() {
+  if ($('mixer')) return soundPanel(false)
   if (modal) return closeDialog()
   if (!free()) return
   hideFoe()
@@ -2797,6 +2861,7 @@ function changeLanguage() {
 async function init() {
   chromeText()
   document.querySelector('#loading div').textContent = tr('Aetherfall')
+  A.volume(read('skyEffects') ?? 0.5)
   if (muted) A.toggle(false)
   m.canPlace = free
   m.dropHero = (id, p) => {
@@ -2888,12 +2953,13 @@ async function init() {
     A.play('tap')
   }
   $('sound').onclick = () => {
-    muted = !muted
-    store('skyMute', muted)
-    audioButton()
-    if (!muted) A.unlock()
+    soundPanel()
     clear()
   }
+  window.addEventListener('pointerdown', (e) => {
+    if ($('mixer') && !e.target.closest?.('#mixer,#sound')) soundPanel(false)
+  }, { capture: true })
+  window.addEventListener('resize', () => soundPanel(false))
   for (const b of document.querySelectorAll('[data-tip]')) {
     b.onpointerenter = () => buttonTip(b, b.dataset.tip, b.id === 'undo')
     b.onpointerleave = clear

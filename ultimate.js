@@ -5,7 +5,7 @@ const Ultimate = (() => {
     // release ms, flight ms, recovery ms, contact pose, lift, tilt, color
     [1220, 285, 830, 10, 91, -0.05, '#ffca59'],
     [1280, 690, 840, 11, 52, 0.048, '#48ddff'],
-    [1350, 1120, 1150, 12, 43, -0.065, '#ff8e3c'],
+    [1350, 1950, 1450, 12, 43, -0.065, '#ff8e3c'],
     [980, 1160, 1050, 10, 65, 0.075, '#91ff4b'],
     [1300, 350, 980, 10, 64, 0, '#fff19c'],
     [1250, 520, 1350, 10, 78, -0.06, '#ff5027'],
@@ -26,7 +26,9 @@ const Ultimate = (() => {
     color,
   }))
   // Fractions of the flight window shared by the audio clock and projectiles.
-  const volley = [0, 0.079, 0.158, 0.233, 0.305, 0.374, 0.441]
+  const volley = [0, 0.045, 0.088, 0.128, 0.165, 0.198, 0.23]
+  // Kael's sun: how long an arrow climbs, when the sun caves in, and when it bursts.
+  const suns = { travel: 0.2, collapse: 0.45, burst: 0.57 }
   // Seven accelerating passes, then a brief suspension before the final cross.
   const cuts = [0.105, 0.255, 0.392, 0.516, 0.628, 0.73, 0.822]
   function dance(a) {
@@ -70,6 +72,7 @@ const Ultimate = (() => {
     cuts,
     dance,
     volley,
+    suns,
     profile,
     frame,
     draw,

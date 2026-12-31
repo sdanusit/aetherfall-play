@@ -22,7 +22,7 @@ const Spectacle = (() => {
     peak: ['#ffbd4a', '#fff0b8'],
     stone: ['#3fffc0', '#dcfff0'],
   }
-  function create({ c, art, rand, coord, glow, poly, ellipse, still, top, now, fire, steel }) {
+  function create({ c, art, rand, coord, glow, poly, ellipse, still, top, now, fire, steel, blaze }) {
     const { span, mix, clamp } = Motion
     let layer, layerKey
     function shade(color, alpha) {
@@ -496,143 +496,6 @@ const Spectacle = (() => {
       const all = aims(a)
       return [0, 1].map((i) => all.reduce((n, p) => n + p[i], 0) / all.length)
     }
-    // ── Kael ── a second sun climbs behind the field, then falls on it as arrows.
-    function flames(radius, count, reach, color, spin) {
-      const points = []
-      for (let i = 0; i < count * 2; i++) {
-        const q = (i / (count * 2)) * tau + spin,
-          d = i % 2 ? radius : radius + reach * (0.55 + 0.45 * Math.sin(i * 2.3 + spin * 9))
-        points.push([Math.cos(q) * d, Math.sin(q) * d])
-      }
-      poly(points, color)
-    }
-    function sunBack(a) {
-      const { wind, fly, after } = phases(a),
-        alpha = span(wind, 0.2, 0.8) * (1 - span(after, 0.6, 1))
-      if (!alpha) return
-      const [x, y] = middle(a),
-        spin = still() ? 0 : now() / 5200
-      c.save()
-      c.globalAlpha = alpha
-      shade('#2a0b02', 0.6)
-      c.translate(x, y)
-      const f = fit(610),
-        r = 176 * span(wind, 0.2, 1) * (1 + 0.1 * fly)
-      c.translate(0, mix(-250, -400, span(wind, 0.2, 1)) * f)
-      c.scale(f, f)
-      c.globalCompositeOperation = 'lighter'
-      glow(0, 0, 620, '#ff6a12', 0.7)
-      const ray = c.createLinearGradient(r * 0.8, 0, r + 390, 0)
-      ray.addColorStop(0, '#ffb04c')
-      ray.addColorStop(1, '#ff6a1200')
-      for (let i = 0; i < 16; i++) {
-        c.save()
-        c.rotate((i / 16) * tau - spin * 0.6)
-        c.globalAlpha = alpha * (i % 2 ? 0.3 : 0.55)
-        poly([[r * 0.8, -11], [r + 390, -52], [r + 390, 52], [r * 0.8, 11]], ray)
-        c.restore()
-      }
-      c.globalAlpha = alpha * 0.85
-      for (const [n, reach, color, turn] of [[34, 78, '#c92a04', 1], [27, 56, '#ff5a10', -1.4], [41, 34, '#ffa53a', 2]])
-        flames(r * 0.97, n, reach, color, spin * turn + n)
-      c.globalCompositeOperation = 'source-over'
-      c.globalAlpha = alpha
-      const disc = c.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, Math.max(1, r))
-      disc.addColorStop(0, '#fffdf0')
-      disc.addColorStop(0.45, '#ffe58a')
-      disc.addColorStop(0.8, '#ffa632')
-      disc.addColorStop(1, '#f4570e')
-      ellipse(0, 0, r, r, disc)
-      c.globalCompositeOperation = 'lighter'
-      glow(0, 0, r * 1.45, '#ffc04a', 0.55)
-      c.globalCompositeOperation = 'source-over'
-      // The bow seal turns in front of the disc.
-      for (const [d, w] of [[0.8, 2.5], [0.62, 1.5]]) ring(r * d, '#c2480e66', w)
-      c.rotate(spin * 2)
-      for (let i = 0; i < 8; i++) {
-        c.rotate(tau / 8)
-        poly([[r * 0.62, 0], [r * 0.71, -8], [r * 0.8, 0], [r * 0.71, 8]], '#c2480e77')
-      }
-      c.restore()
-    }
-    function sunFront(a) {
-      const { wind, fly, after } = phases(a),
-        points = aims(a),
-        [mx] = middle(a)
-      c.save()
-      c.globalCompositeOperation = 'lighter'
-      // The rain. Each arrow has its own start and always lands on one of the three marks.
-      const count = still() ? 18 : 78
-      for (let i = 0; i < count && fly > 0.3; i++) {
-        const [x, y] = points[i % points.length],
-          q = rand(i + 17) * tau,
-          d = 74 * Math.sqrt(rand(i + 51)),
-          tx = x + Math.cos(q) * d,
-          ty = y + Math.sin(q) * d * 0.5,
-          at = 0.32 + 0.6 * rand(i + 33),
-          v = clamp((fly + after * 0.5 - at) / 0.17)
-        if (!v) continue
-        if (v < 1) {
-          const sx = mix(tx, mx, 0.3) + (rand(i + 4) - 0.5) * 170,
-            sy = ty - 560,
-            px = mix(sx, tx, v),
-            py = mix(sy, ty, v),
-            l = Math.hypot(tx - sx, ty - sy),
-            ux = (tx - sx) / l,
-            uy = (ty - sy) / l
-          c.globalAlpha = 0.95
-          poly([[px, py], [px - ux * 130 - uy * 5, py - uy * 130 + ux * 5], [px - ux * 130 + uy * 5, py - uy * 130 - ux * 5]], '#ff7a1c')
-          poly([[px, py], [px - ux * 62 - uy * 2.4, py - uy * 62 + ux * 2.4], [px - ux * 62 + uy * 2.4, py - uy * 62 - ux * 2.4]], '#fff4c0')
-          glow(px, py, 26, '#ffb13d', 0.8)
-        } else {
-          const s = clamp((fly + after * 0.5 - at - 0.17) / 0.2)
-          c.globalAlpha = 1 - s
-          ellipse(tx, ty, 8 + s * 34, 4 + s * 16, null, '#ffc65a', 3)
-          glow(tx, ty - 8, 34, '#ff8a2a', 0.7 * (1 - s))
-        }
-      }
-      for (const [i, [x, y]] of points.entries()) {
-        const t = clamp((after - i * 0.05) / 0.62)
-        c.save()
-        c.translate(x, y)
-        const mark = span(wind, 0.35 + i * 0.13, 0.62 + i * 0.13) * (1 - span(after, 0, 0.2))
-        if (mark) {
-          c.save()
-          c.globalAlpha = mark
-          c.scale(1, 0.5)
-          c.rotate(a.t * 5)
-          ring(70 + 26 * (1 - mark), '#ffb13d', 4)
-          for (let j = 0; j < 4; j++) {
-            c.rotate(tau / 4)
-            poly([[88, 0], [58, -11], [58, 11]], '#ffe39a')
-          }
-          c.restore()
-        }
-        if (t && t < 1) {
-          // Columns of fire, widest on the first beat.
-          const h = 520 * span(t, 0, 0.16),
-            w = 74 * (1 - span(t, 0.2, 1))
-          c.globalAlpha = 1 - span(t, 0.45, 1)
-          for (const [k, color] of [[1, '#ff4a0c'], [0.62, '#ff9b28'], [0.28, '#fff5c8']]) {
-            const side = (s) => Array.from({ length: 9 }, (_, j) => [s * w * k * (1 - j / 11) * (1 + 0.24 * Math.sin(j * 1.7 + t * 24 + s)), -h * (j / 8)])
-            poly([...side(-1), ...side(1).reverse()], color)
-          }
-          glow(0, -30, 220, '#ff8a2a', 0.8 * (1 - t))
-          for (let j = 0; j < 2; j++) {
-            const r = (90 + j * 80) * span(t, 0, 0.6)
-            ellipse(0, 0, r, r * 0.5, null, j ? '#ff6a1c' : '#fff0b5', 7 * (1 - t) + 1)
-          }
-          for (let j = 0; j < (still() ? 8 : 26); j++) {
-            const q = j * 2.4 + i,
-              d = (30 + rand(j + i * 7) * 170) * t,
-              up = (130 + rand(j + 70) * 260) * t * (1 - t) * 2
-            ellipse(Math.cos(q) * d, Math.sin(q) * d * 0.5 - up, 2 + rand(j) * 3, 3 + rand(j + 1) * 5, j % 3 ? '#ff7a2c' : '#ffe08c')
-          }
-        }
-        c.restore()
-      }
-      c.restore()
-    }
     // ── Nyx ── the moon slides over the sun while she cuts, and the last stroke splits the dark.
     function eclipseBack(a) {
       const { wind, fly, after } = phases(a),
@@ -921,7 +784,7 @@ const Spectacle = (() => {
       c.restore()
     }
     const pieces = {
-      42: [sunBack, sunFront],
+      42: [(a) => blaze.back(a, shade), (a) => blaze.front(a)],
       43: [eclipseBack, eclipseFront],
       45: [axeBack, axeFront],
       47: [genesisBack, genesisFront],

@@ -130,3 +130,65 @@
     gap: 5px;
   }
 }
+
+/* The battle's own sound panel, under the speaker button. */
+#mixer {
+  position: fixed;
+  z-index: 60;
+  width: 270px;
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  color: #ffe9bd;
+  background: radial-gradient(ellipse at top, #25436af7, #0a1227f7 78%);
+  border: 1px solid #d2b379;
+  border-radius: 6px;
+  box-shadow:
+    0 14px 50px #020410cc,
+    inset 0 0 0 4px #0c1525,
+    inset 0 0 0 5px #ac92577a;
+  font:
+    16px Lato,
+    Thonburi,
+    sans-serif;
+  touch-action: none;
+}
+#mixer label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+#mixer output {
+  color: #8fe9ff;
+  font-variant-numeric: tabular-nums;
+}
+#mixer input {
+  grid-column: 1 / -1;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  cursor: pointer;
+  background: linear-gradient(90deg, #ffd68a var(--at), #41536f var(--at)) center / 100% 5px no-repeat;
+}
+#mixer input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8dc, #e0aa4c 70%);
+  border: 1px solid #6d4a16;
+  box-shadow: 0 2px 6px #000a;
+}
+#mixer.off label {
+  opacity: 0.45;
+}
+#mixer button {
+  height: 40px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: linear-gradient(#233960, #071224);
+  border: 1px solid #ddbc80;
+  border-radius: 20px;
+}

@@ -5,7 +5,8 @@ const AudioScene = (() => {
     texture,
     hall,
     delay,
-    enabled = true
+    enabled = true,
+    level = 0.5
   const hz = (n) => 440 * Math.pow(2, (n - 69) / 12)
   function tone(f, duration, vol, type = 'sine', when = 0, end = f, attack = 0.016) {
     if (!ctx || !enabled) return
@@ -326,7 +327,7 @@ const AudioScene = (() => {
     if (!ctx) {
       ctx = new AudioContext()
       master = ctx.createGain()
-      master.gain.value = 0.5
+      master.gain.value = level
       const limiter = ctx.createDynamicsCompressor()
       limiter.threshold.value = -13
       limiter.ratio.value = 5
@@ -526,7 +527,11 @@ const AudioScene = (() => {
       else if (phase === 'launch') {
         // The rain starts as single whistles and ends as one long hiss.
         for (let i = 0; i < 16; i++)
-          sweep(6200 - i * 130, 900, 0.16 * s, 0.17 + i * 0.008, Math.sin(i * 2.1) * 0.7, flight * (0.34 + 0.6 * (i / 16) ** 0.75), 0.01, 2.4)
+          sweep(6200 - i * 130, 900, 0.16 * s, 0.17 + i * 0.008, Math.sin(i * 2.1) * 0.7, flight * (Ultimate.suns.burst + 0.04 + 0.34 * (i / 16) ** 0.75), 0.01, 2.4)
+        // It draws a breath, then bursts.
+        sweep(180, 2400, 0.12 * flight, 0.4, 0, flight * Ultimate.suns.collapse, 0.1 * flight, 1.2)
+        sample('boom', 0.85, 0.62, 0, flight * Ultimate.suns.burst)
+        sample('blast', 0.6, 0.7, 0, flight * Ultimate.suns.burst + 0.03)
       } else {
         for (let i = 0; i < 3; i++) sample('blast', 0.72 - i * 0.07, 0.62, (i - 1) * 0.55, i * 0.075 * s)
         sample('boom', 0.95, 0.5, 0, 0.03)
@@ -625,7 +630,7 @@ const AudioScene = (() => {
           ),
         )
         for (let j = 0; j < 6; j++)
-          sample('pass', 0.34, 1 + j * 0.068, Math.sin(j * 4) * 0.8, (0.55 + j * 0.064) * duration)
+          sample('pass', 0.34, 1 + j * 0.068, Math.sin(j * 4) * 0.8, (0.64 + j * 0.055) * duration)
         return
       }
       if (phase === 'charge') sample('draw', 0.72, 0.72)
@@ -750,7 +755,13 @@ const AudioScene = (() => {
       enabled = v
       if (typeof Soundtrack !== 'undefined') Soundtrack.mute(!v)
       if (v && ctx) unlock()
-      if (ctx) master.gain.value = v ? 0.5 : 0
+      if (ctx) master.gain.value = v ? level : 0
+    },
+    // How loud the effects are, 0 to 1. The limiter after it keeps the top of the range from clipping.
+    volume(v) {
+      if (v == null) return level
+      level = Math.max(0, Math.min(1, v))
+      if (ctx && enabled) master.gain.value = level
     },
   }
 })()

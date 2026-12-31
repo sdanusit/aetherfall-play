@@ -1792,7 +1792,8 @@ const View = (() => {
       topClip(p, x, y)
       if (t.flame || t.eden || (Array.isArray(first) && first.includes(p))) {
         const tint = t.flame ? '#ff6027' : t.eden ? '#52ed88' : '#ffd087'
-        poly(diamond(p, 0.96), tint + '66', tint, 3)
+        // The fire speaks for itself, so its tile only needs a hint of the marker.
+        poly(diamond(p, 0.96), tint + (t.flame ? '24' : '66'), tint + (t.flame ? '99' : ''), t.flame ? 1.6 : 3)
         glow(x, y, 43, tint, 0.4 + 0.24 * Math.sin(now / 270))
       }
       if (threat?.includes(p)) poly(diamond(p, 0.96), '#e224334a', '#ff947d', 1.5)
@@ -2167,6 +2168,7 @@ const View = (() => {
   async function play(clip, resolveHit) {
     if ((clip.ultimate || clip.a === 50) && !loaded['ultimate' + clip.a]) await fetchArt('ultimate' + clip.a)
     if (clip.a === 47 && !loaded.pillar) await fetchArt('pillar')
+    if (clip.a === 42 && !(loaded.sun && loaded.blast)) await Promise.all(['sun', 'blast'].map(fetchArt))
     if (anim) throw new Error('Overlapping unit turns')
     return new Promise((resolve, reject) => {
       anim = { ...clip, t: 0, elapsed: 0, resolve, resolveHit, reject }
@@ -2686,10 +2688,10 @@ const View = (() => {
         a.passes ? span(t,a.release*.68,a.release+.04) :
         a.a === 44
           ? span(t, a.release * 0.57, a.hit)
+          : a.a === 42
+            ? span(t, a.release * 0.98, a.release + (a.hit - a.release) * 0.24)
           : big
             ? span(t, a.release * 0.5, a.release + (a.hit - a.release) * 0.3)
-          : a.a === 42
-            ? span(t, a.release + 0.045, a.hit - 0.055)
             : span(t, a.release * 0.82, a.hit + 0.025)
     const exit = span(t, big ? a.hit + (1 - a.hit) * 0.5 : a.hit + 0.075, 1),
       weight = enter * (1 - exit)
@@ -2849,35 +2851,6 @@ const View = (() => {
     }
     c.restore()
   }
-  function burningTile(p, x, y) {
-    const time = reducedMotion.matches ? 0 : now * 0.004
-    c.save()
-    c.translate(x, y)
-    ellipse(0, 0, 48, 18, '#6c180584')
-    glow(0, -9, 75, '#ff440a', 0.65)
-    for (let j = 0; j < 17; j++) {
-      const a = j * 2.4,
-        r = 14 + rand(j + p) * 32
-      const xx = Math.cos(a) * r,
-        yy = Math.sin(a) * r * 0.43
-      const f = (time * 0.33 + rand(j + 32 * p)) % 1
-      const h = (17 + rand(j + 7) * 28) * (1 + 0.34 * Math.sin(time * 2 + j))
-      const bend = 8 * Math.sin(j + time * 1.8)
-      const fire = c.createLinearGradient(xx, yy, xx, yy - h)
-      fire.addColorStop(0, '#fffa99')
-      fire.addColorStop(0.34, '#ff9c13ed')
-      fire.addColorStop(0.74, '#ff3b00b8')
-      fire.addColorStop(1, '#ff420012')
-      c.fillStyle = fire
-      c.beginPath()
-      c.moveTo(xx - 7, yy)
-      c.bezierCurveTo(xx - 13, yy - h * 0.38, xx + 5 + bend, yy - h * 0.56, xx - bend, yy - h)
-      c.bezierCurveTo(xx + 6 + bend, yy - h * 0.56, xx + 13, yy - h * 0.12, xx + 5, yy)
-      c.fill()
-      ellipse(xx + bend * f, yy - 70 * f, 1.5 * (1 - f), 3 * (1 - f), '#ffde59')
-    }
-    c.restore()
-  }
   // Local +Y is the tail of the shaft. Keep the arrowhead at the trajectory point.
   function fireArrow(x, y, angle, scale, seed) {
     c.save()
@@ -2952,52 +2925,6 @@ const View = (() => {
       ],
       '#bb3b10',
     )
-    c.restore()
-  }
-  function solarVolley(a) {
-    const [sx, sy] = coord(a.from)
-    const dir = coord(a.target)[0] < sx ? -1 : 1
-    const f = (a.t - a.release) / (a.hit - a.release)
-    c.save()
-    if (reducedMotion.matches) c.globalAlpha = 0.55
-    const x = sx + dir * 51,
-      y = sy - 91 - Ultimate.lift(a)
-    if (f < 0) glow(x, y, 57, '#ff9526', Motion.span(a.t, a.release * 0.63, a.release))
-    for (const [i, start] of Ultimate.volley.entries()) {
-      const v = (f - start) / 0.34
-      if (v < 0 || v > 1) continue
-      const angle = 159 + (i - 3) * 23
-      const dx = dir * (angle * v + 64 * v * (1 - v)),
-        dy = 568 * v * v + 201 * v
-      glow(x, y, 44, '#ffad33', Math.max(0, 1 - v * 4))
-      fireArrow(
-        x + dx,
-        y - dy,
-        Math.atan2(dir * (angle + 64 - 128 * v), 1136 * v + 201),
-        i === 6 ? 1.04 : 0.78,
-        71 + i,
-      )
-    }
-    if (f > 0.31) {
-      const targets = [...(a.first || []), a.target]
-      targets.forEach((p, i) => {
-        const [tx, ty] = coord(p)
-        for (let j = 0; j < 12; j++) {
-          const seed = i * 31 + j + 1
-          const delay = j === 0 ? 0 : rand(seed) * 0.42
-          const v = (f - 0.48 - delay) / 0.52
-          if (v < 0 || v > 1.16) continue
-          const dx = j ? (rand(seed + 23) - 0.5) * 109 : 0
-          const dy = j ? (rand(seed + 208) - 0.5) * 33 : -24
-          const altitude = 620 * (1 - Math.min(v, 1) ** 1.8)
-          const slope = 0.21 + (rand(seed + 99) - 0.5) * 0.19
-          const xx = tx + dx + altitude * slope,
-            yy = ty + dy - altitude
-          if (v <= 1) fireArrow(xx, yy, pi + Math.atan(slope), j ? 0.57 + 0.36 * rand(seed + 5) : 1.11, seed)
-          else glow(xx, yy, 42, '#ff7407', 1 - (v - 1) / 0.16)
-        }
-      })
-    }
     c.restore()
   }
   // A soft reveal travels from the roots to the canopy. Keep the characters
@@ -3116,7 +3043,16 @@ const View = (() => {
   const moonsteel = MoonSteel.create({
     c, rand, coord, glow, poly, ellipse, still: () => reducedMotion.matches, now: () => now,
   })
+  // Room above the current origin, in board units, below the screen's top edge.
+  const headroom = () => {
+    const m = ctx.getTransform()
+    return (m.f / dpr - 14 * scale) / (m.d / dpr)
+  }
+  const blaze = Blaze.create({
+    c, art, rand, coord, glow, poly, ellipse, arrow: fireArrow, still: () => reducedMotion.matches, now: () => now, top: headroom,
+  })
   const setPiece = Spectacle.create({
+    blaze,
     fire: ignis,
     steel: moonsteel,
     c: ctx,
@@ -3128,11 +3064,7 @@ const View = (() => {
     ellipse,
     still: () => reducedMotion.matches,
     now: () => now,
-    // Room above the current origin, in board units, below the screen's top edge.
-    top: () => {
-      const m = ctx.getTransform()
-      return (m.f / dpr - 14 * scale) / (m.d / dpr)
-    },
+    top: headroom,
   })
   // Job colors add to a filter already in place, such as the stopped-time gray.
   const tint = (value) => (c.filter = c.filter === 'none' ? value : value + ' ' + c.filter)
@@ -5195,7 +5127,8 @@ const View = (() => {
       }
       if (model.s.board[p].flame) {
         const [x, y] = coord(p)
-        objects.push([y - 1, () => burningTile(p, x, y)])
+        objects.push([y - 1, () => blaze.ground(p, x, y, model.s.board[p].flame, false)])
+        objects.push([y + 1, () => blaze.ground(p, x, y, model.s.board[p].flame, true)])
       }
       if (model.s.board[p].rune && (!outlining || G.at(model.s, p)))
         objects.push([coord(p)[1] + 18, () => floorRune(p, true)])
@@ -5485,7 +5418,6 @@ const View = (() => {
     if (anim?.a === 41 && anim.t >= anim.release) tidalWave(anim)
     choreography(anim)
     if (anim?.a === 44) edenBlessing(anim)
-    if (anim?.a === 42) solarVolley(anim)
     effects = effects.filter((e) => now - e.start < e.ms)
     // Text always draws above flashes, including multi-hit fire and chain effects.
     for (const layer of [0,1,2])
@@ -5495,6 +5427,7 @@ const View = (() => {
     const intro = anim?.ultimate ? 0.31 : 0.46
     if (anim?.special && anim.t < intro && !reducedMotion.matches)
       cutin({ p: anim.target, hero: model.s.units[anim.id].k, kind: anim.kind, a: anim.a }, anim.t / intro)
+    if (!anim) blaze.prepare(!!loaded.sun)
     if (anim?.arrived) {
       const { resolve } = anim
       anim = null
@@ -5695,7 +5628,7 @@ const View = (() => {
   const ultimateKey = (k) => 'ultimate' + (k === 5 ? 50 : k === 14 ? 51 : k === 15 ? 56 : G.heroes.includes(k) ? 40 + G.heroes.indexOf(k) : 0)
   const foesOf = (list = []) => list.map(([k, , job]) => ({ k, job }))
   function needs(level, party, foes = foesOf([...G.maps[level].foes, ...G.maps[level].extra.slice(0, Math.max(0, party.length - 3)), ...G.maps[level].waves.flatMap((w) => w.foes)])) {
-    const list = new Set([G.maps[level].art, 'prop1', 'prop4'])
+    const list = new Set([G.maps[level].art, 'prop1', 'prop4', 'flame', 'blast'])
     if (G.maps[level].tiles.some(([, t]) => t.obj?.kind === 6)) list.add('prop6')
     if (G.maps[level].dam) list.add('prop7')
     for (const [kind, ground, key] of [[8, 0, 'prop8'], [9, 0, 'prop9'], [0, 'rock', 'mountains']])
@@ -5725,6 +5658,7 @@ const View = (() => {
   function warm(s) {
     const keys = s.units.map((u) => ultimateKey(u.k)).filter((k) => k !== 'ultimate0')
     if (s.units.some((u) => u.k === 10)) keys.push('pillar')
+    if (s.units.some((u) => u.k === 2)) keys.push('sun')
     load([...new Set(keys)]).catch(() => {})
   }
   async function init(m, progress) {

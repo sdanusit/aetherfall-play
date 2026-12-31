@@ -1,4 +1,5 @@
 // One streaming element for local files and HTTP. Never route file:// audio through a CORS-restricted media node.
+// iPhone and iPad ignore an element's volume, so there alone the song passes through a gain node.
 const Soundtrack = (() => {
   // Every place in the game has its own song. The player can still pin one song for everywhere.
   const cues = {
@@ -34,7 +35,38 @@ const Soundtrack = (() => {
     failed = false
   const player = new Audio()
   player.preload = 'none'
-  player.volume = Number.isFinite(prefs.volume) ? Math.max(0, Math.min(1, prefs.volume)) : 0.26
+  let level = Number.isFinite(prefs.volume) ? Math.max(0, Math.min(1, prefs.volume)) : 0.26
+  const deaf =
+    location.protocol.startsWith('http') &&
+    !!window.AudioContext &&
+    (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  let ctx = null,
+    gain = null
+  function loud(v) {
+    if (gain) gain.gain.value = v
+    else player.volume = v
+  }
+  // Only after a touch, and only once the context really runs: a routed song is silent until then.
+  function route() {
+    if (!deaf) return
+    if (!ctx) {
+      try {
+        // Keep the song audible with the ring switch off, as a plain element is.
+        if (navigator.audioSession) navigator.audioSession.type = 'playback'
+      } catch {}
+      ctx = new AudioContext()
+    }
+    const attach = () => {
+      if (gain || ctx.state !== 'running') return
+      gain = ctx.createGain()
+      ctx.createMediaElementSource(player).connect(gain).connect(ctx.destination)
+      player.volume = 1
+      loud(level)
+    }
+    if (ctx.state === 'running') attach()
+    else ctx.resume().then(attach, () => {})
+  }
+  loud(level)
   const title = (name) =>
     name
       .replace('.mp3', '')
@@ -42,7 +74,7 @@ const Soundtrack = (() => {
       .replace(/^Boss /, 'Boss · ')
   const save = () => {
     try {
-      localStorage.setItem(key, JSON.stringify({ pick: tracks[selected] ?? null, paused, volume: Number(slider.value) / 100 }))
+      localStorage.setItem(key, JSON.stringify({ pick: tracks[selected] ?? null, paused, volume: level }))
     } catch {}
   }
   const wanted = () => (ending ? cues[ending] : tracks[selected] || cues[cue] || cues.home)
@@ -62,18 +94,17 @@ const Soundtrack = (() => {
   let fading = 0
   function change() {
     clearInterval(fading)
-    player.volume = Number(slider.value) / 100
+    loud(level)
     if (wanted() === file) return
     if (!started || player.paused) return load(), sync()
-    // A short fade between songs. iPad ignores volume changes and simply switches.
-    const full = player.volume
+    // A short fade between songs.
     let step = 6
     fading = setInterval(() => {
-      player.volume = (full * --step) / 6
+      loud((level * --step) / 6)
       if (step) return
       clearInterval(fading)
       load()
-      player.volume = Number(slider.value) / 100
+      loud(level)
       sync()
       labels()
     }, 70)
@@ -100,6 +131,8 @@ const Soundtrack = (() => {
       player.pause()
       return
     }
+    // iOS stops the context when the game goes to the background.
+    if (ctx && ctx.state !== 'running') route()
     if (player.paused && !failed)
       player.play().catch((e) => {
         if (e.name !== 'AbortError') {
@@ -110,6 +143,7 @@ const Soundtrack = (() => {
   }
   function unlock() {
     started = true
+    route()
     if (!player.error) failed = false
     sync()
   }
@@ -141,9 +175,14 @@ const Soundtrack = (() => {
     get('tracks').append(b)
   })
   const slider = get('musicVolume')
-  slider.value = Math.round(player.volume * 100)
-  slider.oninput = () => {
-    player.volume = Number(slider.value) / 100
+  slider.value = Math.round(level * 100)
+  slider.oninput = () => volume(Number(slider.value) / 100)
+  // Read or set how loud the songs are, 0 to 1. The jukebox and the battle's sound panel share it.
+  function volume(v) {
+    if (v == null) return level
+    level = Math.max(0, Math.min(1, v))
+    slider.value = Math.round(level * 100)
+    loud(level)
     save()
   }
   get('musicPause').onclick = () => {
@@ -192,7 +231,7 @@ const Soundtrack = (() => {
   window.addEventListener(
     'click',
     () => {
-      if (!started || (player.paused && !paused && !muted)) unlock()
+      if (!started || (player.paused && !paused && !muted) || (ctx && ctx.state !== 'running')) unlock()
     },
     true,
   )
@@ -220,5 +259,5 @@ const Soundtrack = (() => {
   })
   window.addEventListener('pageshow', sync)
   labels()
-  return { unlock, mute, labels, scene }
+  return { unlock, mute, labels, scene, volume }
 })()

@@ -2,6 +2,12 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.25', '2026-12-31', [
+      ['Set the loudness of effects and music apart during a battle: tap the speaker button, even on the foes’ turn', 'ปรับเสียงเอฟเฟกต์กับเสียงเพลงแยกกันได้ตอนเล่นในด่าน แตะปุ่มลำโพง ปรับได้แม้ในเทิร์นศัตรู'],
+      ['Kael’s Thousand Suns is remade: seven arrows light a boiling sun, it caves in, bursts, and falls on the marked foes as burning rain', 'ท่าไม้ตายพันตะวันของเคลทำใหม่ ธนูเจ็ดดอกจุดดวงตะวันที่ผิวเดือดพล่าน ก่อนยุบตัว ระเบิด แล้วตกลงมาเป็นฝนไฟใส่ศัตรูที่เล็งไว้'],
+      ['Burning ground now looks like real fire, with embers, smoke and scorched earth', 'ไฟไหม้พื้นดูเป็นไฟจริง มีประกายไฟ ควัน และพื้นไหม้เกรียม'],
+      ['The music volume now works on iPad and iPhone', 'แถบปรับเสียงเพลงใช้ได้บน iPad และ iPhone แล้ว'],
+    ]],
     ['1.24', '2026-12-31', [
       ['Battles run much more smoothly on iPad, above all on stages with a lot of water', 'เล่นในด่านลื่นขึ้นมากบน iPad โดยเฉพาะด่านที่มีน้ำเยอะ'],
       ['Foes no longer flash back to where they started when they finish walking', 'แก้ศัตรูวาปกลับไปจุดเริ่มต้นแวบหนึ่งตอนเดินถึงที่หมาย'],
