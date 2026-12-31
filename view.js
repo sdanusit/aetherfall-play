@@ -579,78 +579,54 @@ const View = (() => {
       if (r() < 0.51) ellipse(x - nx * 3, y - ny * 3, r() * 3 + 0.6, r() + 0.3, '#e5ffffbe')
     }
     c.restore()
-    // Orient every connection downstream by distance from an upstream end.
-    const unseen = new Set(cells),
-      bends = []
-    const neighbors = (p) => G.near(p).filter((q) => cells.has(q))
-    const pair = (a, b) => a.map((v, i) => (v + b[i]) / 2)
-    while (unseen.size) {
-      const root = [...unseen].find((p) => neighbors(p).length === 1) ?? unseen.values().next().value
-      const queue = [root],
-        distances = new Map([[root, 0]])
-      unseen.delete(root)
-      for (const p of queue) {
-        const here = coord(p),
-          adjacent = neighbors(p)
-        const incoming = [],
-          outgoing = []
-        for (const q of adjacent) {
-          if (unseen.delete(q)) {
-            queue.push(q)
-            distances.set(q, distances.get(p) + 1)
-          }
-          ;(queue.indexOf(q) < queue.indexOf(p) ? incoming : outgoing).push(pair(here, coord(q)))
+    currents.push({ outline, cells })
+  }
+  // Which stage pixels are water. Look the glints up here: clipping to the banks makes Safari
+  // work through the whole shoreline again for each thing drawn.
+  let waterMask = null
+  function waterSurface() {
+    const xs = [], ys = []
+    for (const { cells } of currents)
+      for (const p of cells)
+        for (const [x, y] of diamond(p)) {
+          xs.push(x)
+          ys.push(y)
         }
-        if (!incoming.length) incoming.push(here)
-        if (!outgoing.length) outgoing.push(here)
-        for (const a of incoming)
-          for (const b of outgoing) {
-            if (a === b) continue
-            bends.push({ a, b, here, step: distances.get(p) })
-          }
-      }
+    // The banks wander a few pixels past the tiles.
+    const x = Math.floor(Math.min(...xs)) - 12, y = Math.floor(Math.min(...ys)) - 12
+    const mask = document.createElement('canvas')
+    const width = (mask.width = Math.ceil(Math.max(...xs)) + 12 - x), height = (mask.height = Math.ceil(Math.max(...ys)) + 12 - y)
+    const g = mask.getContext('2d', { willReadFrequently: true })
+    g.translate(-x, -y)
+    for (const { outline } of currents) g.fill(outline)
+    // Files opened from disk are fine here: only paths were drawn, never a picture.
+    const { data } = g.getImageData(0, 0, width, height)
+    return (px, py) => {
+      const i = Math.round(px - x), j = Math.round(py - y)
+      return i >= 0 && j >= 0 && i < width && j < height && data[(j * width + i) * 4 + 3] > 127
     }
-    currents.push({ outline, bends, cells })
   }
   function flowingWater() {
+    if (!currents.length) return
+    const wet = (waterMask ||= waterSurface())
     const t = reducedMotion.matches ? 0 : now * 0.001
-    for (const { outline, bends, cells } of currents) {
-      c.save()
-      c.clip(outline)
-      // A shared clock carries each fleck across the midpoint between cells.
-      // Branches share phase, but the fragments drift at different speeds.
-      for (const { a, b, here, step } of bends) {
-        for (let j = 0; j < 7; j++) {
-          const phase = t * (0.32 + 0.22 * rand(j + 28)) + rand(j + 119) * 4 - step
-          const f = phase - Math.floor(phase)
-          const id = Math.floor(phase) + j * 101
-          const offset = (rand(id + 615) - 0.5) * 32
-          const x =
-            (1 - f) ** 2 * a[0] + 2 * f * (1 - f) * here[0] + f * f * b[0] + offset + 3 * Math.sin(t + j)
-          const y =
-            (1 - f) ** 2 * a[1] + 2 * f * (1 - f) * here[1] + f * f * b[1] + (rand(id + 47) - 0.5) * 19
-          const dx = (1 - f) * (here[0] - a[0]) + f * (b[0] - here[0])
-          const dy = (1 - f) * (here[1] - a[1]) + f * (b[1] - here[1])
-          const l = Math.hypot(dx, dy) || 1
-          c.globalAlpha = 0.18 + 0.45 * Math.sin(f * pi)
-          for (let k = 0; k < 4; k++) {
-            const trail = k * (1.2 + rand(id) * 2)
-            ellipse(x - (dx / l) * trail, y - (dy / l) * trail, 2.4 - 0.45 * k, 0.9 - 0.14 * k, '#d7ffff')
-          }
-        }
-      }
-      c.globalAlpha = 1
+    // One path for every glint, so the whole surface is a single fill.
+    const glints = new Path2D()
+    for (const { cells } of currents)
       for (const p of cells) {
         const [x, y] = coord(p)
         for (let i = 0; i < 6; i++) {
           const v = (t * 0.47 + rand(p * 9 + i)) % 1
           const a = x + (rand(i + 42 * p) - 0.5) * w * 1.5 + v * 9,
-            b = y + (rand(13 * i + p) - 0.5) * h * 1.4
-          ellipse(a, b, Math.sin(v * pi) * 5, 0.7, '#eaffffb8')
+            b = y + (rand(13 * i + p) - 0.5) * h * 1.4,
+            rx = Math.sin(v * pi) * 5
+          if (!wet(a - rx, b) || !wet(a + rx, b)) continue
+          glints.moveTo(a + rx, b)
+          glints.ellipse(a, b, rx, 0.7, 0, 0, tau)
         }
       }
-      c.restore()
-    }
+    c.fillStyle = '#eaffffb8'
+    c.fill(glints)
   }
   let abyss
   function chasm(cells) {
@@ -1617,6 +1593,7 @@ const View = (() => {
     c.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr)
     // Draw the valley first, then the foothills and summits over it.
     currents.length = 0
+    waterMask = null
     for (const height of [0, 1, 2]) {
       const water = new Set()
       for (const p of G.cells) {
@@ -2347,6 +2324,10 @@ const View = (() => {
       if (a.walk) {
         u.flip = Motion.sample(a, u, coord).flip
         if (u.k === 0) lastStride.set(u, time)
+        // A foe's own position changes only once this resolves, so keep it on its last tile until
+        // the frame is drawn. Without this it flashes back to where it set off.
+        a.arrived = true
+        return
       }
       anim = null
       document.body.classList.remove('spectacle')
@@ -5514,6 +5495,12 @@ const View = (() => {
     const intro = anim?.ultimate ? 0.31 : 0.46
     if (anim?.special && anim.t < intro && !reducedMotion.matches)
       cutin({ p: anim.target, hero: model.s.units[anim.id].k, kind: anim.kind, a: anim.a }, anim.t / intro)
+    if (anim?.arrived) {
+      const { resolve } = anim
+      anim = null
+      document.body.classList.remove('spectacle')
+      resolve()
+    }
     requestAnimationFrame(frame)
   }
   function point(e) {

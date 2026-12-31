@@ -2,6 +2,10 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.24', '2026-12-31', [
+      ['Battles run much more smoothly on iPad, above all on stages with a lot of water', 'เล่นในด่านลื่นขึ้นมากบน iPad โดยเฉพาะด่านที่มีน้ำเยอะ'],
+      ['Foes no longer flash back to where they started when they finish walking', 'แก้ศัตรูวาปกลับไปจุดเริ่มต้นแวบหนึ่งตอนเดินถึงที่หมาย'],
+    ]],
     ['1.23', '2026-12-31', [
       ['Every win now pays coins, on every stage and tower floor. First wins, bosses, Eclipse and new stars pay more', 'ชนะทุกครั้งได้เหรียญแล้ว ทั้งด่านเนื้อเรื่องและหอคอย ผ่านครั้งแรก ด่านบอส โหมดคราส และดาวใหม่จะได้มากขึ้น'],
       ['A new Shop on the home page sells enhancement stones. Better grades go on sale as you reach their chapter', 'มีร้านค้าที่หน้าแรก ซื้อหินตีบวกได้ หินเกรดสูงจะเริ่มขายเมื่อเล่นถึงบทนั้น'],
