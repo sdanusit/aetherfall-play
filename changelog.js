@@ -2,6 +2,10 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.28', '2027-01-01', [
+      ['Open Heroes → Mastery to explore three paths for each of 12 heroes. Plan at level 10 or reset points for free.', 'เปิด ฮีโร่ → ฝึกฝน เลือกได้ 3 สายเฉพาะตัวฮีโร่ทั้ง 12 คน ลองจัดที่เลเวล 10 หรือคืนแต้มฟรี'],
+      ['Earn hero XP from victories, with daily and weekly bonuses. Swipe through the hero roster on mobile.', 'เก็บ XP จากชัยชนะ พร้อมโบนัสรายวันและรายสัปดาห์ บนมือถือเลื่อนแถบฮีโร่เพื่อเลือกตัวได้'],
+    ]],
     ['1.27', '2026-12-31', [
       ['Battles stutter less when the turn changes, when a foe acts, and when a move is first shown', 'กระตุกน้อยลงตอนเปลี่ยนเทิร์น ตอนศัตรูลงมือ และตอนท่าใหม่โผล่ครั้งแรก'],
     ]],

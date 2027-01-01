@@ -612,9 +612,12 @@ function lessons() {
     ['fall', L('Shove a foe into a chasm', 'ผลักศัตรูตกเหว'), L('Seren → Repulse. Stand opposite the chasm and look for the red FALL warning.', 'เซเรน → ผลัก ยืนให้ศัตรูอยู่ระหว่างเรากับเหว แล้วดูคำเตือน “ตกเหว” ก่อนยืนยัน')],
     ['assist', L('Fight together', 'ช่วยกันตี'), L('Use a first skill on a foe that an ally can also reach. The green line shows who helps.', 'ใช้สกิลแรกตีศัตรูที่เพื่อนก็ตีถึง เส้นสีเขียวบอกว่าใครจะช่วยตี')],
   ]
+  if(s.turn===1 && !s.feats.shock) steps.unshift(['walk',L('Move toward the river','เดินเข้าหาแม่น้ำ'),L('Select a hero, then a blue tile. Confirm the move or aim a skill from the preview.','เลือกฮีโร่แล้วแตะช่องฟ้า ลองเล็งสกิลจากร่างเงา หรือยืนยันเพื่อเดิน')])
+  if (!s.party.includes(0)) steps.splice(steps.findIndex(([id])=>id==='fall'),1)
+  if (!s.party.includes(1)) steps.find(([id])=>id==='shock')[2]=L('Break the gold crystal when enemies share the water.','ทุบผลึกสีทองริมฝั่งเมื่อมีศัตรูอยู่ในน้ำ')
   const now = steps.find(([id]) => !s.feats[id])
   // Only the move being learned is spelled out, so the panel stays clear of the party’s starting corner.
-  box.innerHTML = '<div><strong>' + (now ? L('Learn by fighting', 'ฝึกระหว่างสู้') : L('All three learned!', 'ครบทั้งสามท่าแล้ว!')) + '</strong>' +
+  box.innerHTML = '<div><strong>' + (now ? L('Learn by fighting', 'ฝึกระหว่างสู้') : L('Lessons complete!', 'ฝึกครบแล้ว!')) + '</strong>' +
     '<span>' + steps.map((v) => (s.feats[v[0]] ? '✓' : v === now ? '●' : '○')).join(' ') + '</span>' +
     '<button>' + L('Hide', 'ซ่อน') + '</button></div>' +
     (now ? '<p>' + now[1] + '<br><small>' + now[2] + '</small></p>' : '')
@@ -2432,6 +2435,13 @@ function rewardBox(reward) {
     line.push('<span class="prize"><span class="pic"><img src="art/point.webp" alt=""></span><span><b>+' + team + L(' points', ' แต้ม') + '</b><small>' + (bench
       ? L('for heroes who fought · +' + bench + ' for the rest', 'ให้ตัวที่ลงสนาม · ตัวอื่น +' + bench)
       : L('for ', 'ให้ ') + who.map((k) => tr(G.cast[k][0])).join(', ')) + '</small></span></span>')
+  if (reward.mastery) {
+    const {amount,up,daily,weekly}=reward.mastery
+    const maxed=reward.mastery.maxed
+    const names=up.filter(k=>G.heroes.includes(k)).map(k=>tr(G.cast[k][0])).join(', ')
+    line.push('<span class="prize"><span><b>✦ ' + L('Mastery ','ฝึกฝน ') + (maxed ? L('MAX','เต็มแล้ว') : '+' + Number(amount) + ' XP') + '</b><small>' +
+      [daily && L('Daily bonus','โบนัสวันนี้'),weekly && L('Weekly bonus','โบนัสสัปดาห์นี้'),names && 'Lv. ↑ '+names].filter(Boolean).join(' · ') + '</small></span></span>')
+  }
   if (coins) line.push('<span class="prize"><span class="pic">' + Heroes.coin() + '</span><span><b>+' + coins + '</b><small>' + L('Coins', 'เหรียญ') + '</small></span></span>')
   // The same stone is shown once, with how many fell.
   const pile = new Map()
@@ -2493,6 +2503,8 @@ function towerResult(silent) {
       })
     : [[L('Climb again', 'ปีนใหม่'), restartClimb, 'primary']]
   if (won && !choices.length) choices.push([L('Next floor', 'ขึ้นชั้นถัดไป'), () => up([...s.perks]), 'primary'])
+  const ready=s.reward?.mastery?.ready?.find(k=>Mastery.state(Heroes.bag(),k).free)
+  if(won && ready!=null) choices.push([L('Choose a talent','เลือกสกิลฝึกฝน'),()=>location.href='index.html?from=tower&tab=mastery#hero-'+ready])
   choices.push([L('Home', 'หน้าหลัก'), goHome])
   dialog(
     'result',
@@ -2505,7 +2517,7 @@ function towerResult(silent) {
       (won
         ? L('Everyone recovers a third of their health before the next floor, and fallen heroes return with a third.', 'ก่อนขึ้นชั้นถัดไป ทุกคนฟื้นชีวิตหนึ่งในสาม คนที่ล้มจะกลับมาด้วยชีวิตหนึ่งในสาม') +
           (next ? L('<br><b>A boss is waiting on the next floor.</b>', '<br><b>ชั้นถัดไปมีบอสรออยู่</b>') : '') +
-          (choices.length > 2 ? L('<br><br><b>Choose a blessing for the rest of the climb.</b>', '<br><br><b>เลือกพรหนึ่งอย่างไว้ใช้ตลอดการปีน</b>') : '')
+          (won && G.offers(s).length ? L('<br><br><b>Choose a blessing for the rest of the climb.</b>', '<br><br><b>เลือกพรหนึ่งอย่างไว้ใช้ตลอดการปีน</b>') : '')
         : L('Every climb is different. Blessings that push foes or strengthen assists scale best.', 'แต่ละรอบไม่เหมือนกัน ลองเลือกพรที่ช่วยผลักหรือเพิ่มแรงช่วยตี จะยิ่งคุ้มในชั้นสูง')),
     choices,
     false,
@@ -2575,12 +2587,13 @@ async function finish(silent = false) {
         ]
       : [[L('Next stage', 'ไปด่านถัดไป'), () => newBattle(s.level + 1, [], s.hard), 'primary']]
   if (reward && (reward.team || reward.stones?.length)) {
-    const unspent = Heroes.spare(s.party)
+    const ready=reward.mastery?.ready?.find(k=>Mastery.state(Heroes.bag(),k).free)
+    const unspent = ready!=null || Heroes.spare(s.party)
     // One gold button at a time: with points left to spend, the next stage waits its turn.
     if (unspent) choices[0].length = 2
     choices.unshift([
-      L('Upgrade heroes', 'อัปสเตตัสฮีโร่') + '<span>' + L('Come back here to continue', 'เสร็จแล้วกลับมาเล่นต่อที่หน้านี้ได้') + '</span>',
-      () => (location.href = 'index.html?from=' + slot + (newGear(reward) ? '#hero-' + newGear(reward).k : '&tab=growth#hero-' + s.party[0])),
+      (ready!=null ? L('Choose a talent','เลือกสกิลฝึกฝน') : L('Upgrade heroes', 'อัปสเตตัสฮีโร่')) + '<span>' + L('Come back here to continue', 'เสร็จแล้วกลับมาเล่นต่อที่หน้านี้ได้') + '</span>',
+      () => (location.href = 'index.html?from=' + slot + (ready!=null ? '&tab=mastery#hero-'+ready : newGear(reward) ? '#hero-' + newGear(reward).k : '&tab=growth#hero-' + s.party[0])),
       // Skipping upgrades is what makes the first boss a wall, so the button stands out until they are spent.
       ...(unspent ? ['primary'] : []),
     ])

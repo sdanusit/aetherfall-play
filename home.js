@@ -37,6 +37,9 @@ function homeScreen() {
     const install = location.hash === '#install'
     const updates = location.hash === '#updates'
     const shop = location.hash === '#shop'
+    const stock=Heroes.bag()
+    const pending=Game.heroes.filter(k=>Mastery.state(stock,k).free>0)
+    const calendar=Mastery.calendar(stock)
     const hall = hero && Game.heroes.includes(Number(hero[1]))
     root.innerHTML =
       '<div class="homeSky"></div><div class="homeTools">' + Offline.chip() + Offline.fullButton() + '<button id="homeMusic">' +
@@ -60,11 +63,11 @@ function homeScreen() {
               ? homeButton('resumeGame', L('Continue', 'เล่นต่อ'), status(slots[latest - 1]))
               : homeButton('startGame', L('Play', 'เริ่มเล่น'), L('Chapter ', 'บท ') + (Math.floor(frontier() / Game.CHAPTER) + 1) +
                   L(' · Stage ', ' · ด่าน ') + ((frontier() % Game.CHAPTER) + 1) + ' · ' + tr(Game.maps[frontier()].name))) +
-            homeButton('campaignGame', L('Campaign', 'แคมเปญ'), L('Choose a chapter', 'เลือกด่านที่ต้องการเล่น')) +
+            homeButton('campaignGame', L('Campaign', 'แคมเปญ'), calendar.done ? L('✓ Weekly wins ','✓ ชนะสัปดาห์นี้ ')+Math.min(calendar.days.length,3)+'/3'+L(' days',' วัน') : L('First win today +20 XP','ชนะครั้งแรกวันนี้ +20 XP')) +
             homeButton('towerGame', L('Endless Tower', 'หอคอยไร้ยอด'), climb && climb.result !== 'lost'
               ? L('Continue · Floor ', 'ปีนต่อ · ชั้น ') + climb.tower.floor
               : Heroes.towerBest() ? L('Best · Floor ', 'สถิติ · ชั้น ') + Heroes.towerBest() : L('Random floors · One life', 'สุ่มด่าน · พลาดแล้วเริ่มใหม่')) +
-            homeButton('heroGame', L('Heroes', 'ฮีโร่'), Heroes.spare(slots[latest - 1]?.party || [0, 1, 2]) ? '<img src="art/point.webp" alt="">' + Heroes.gem('weapon', 0) + ' ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
+            homeButton('heroGame', L('Heroes', 'ฮีโร่'), pending.length ? '✦ '+L('Mastery ready · ','มีแต้มฝึกฝน · ')+pending.length+L(' heroes',' คน') : Heroes.spare(slots[latest - 1]?.party || [0, 1, 2]) ? '<img src="art/point.webp" alt="">' + Heroes.gem('weapon', 0) + ' ' + L('Rewards ready to spend', 'มีรางวัลรออัปสเตตัส') : L('Equipment & attributes', 'อุปกรณ์และค่าสถานะ')) +
             homeButton('shopGame', L('Shop', 'ร้านค้า'), Heroes.coin() + Heroes.bag().coins.toLocaleString() + L(' coins', ' เหรียญ')) +
             homeButton(
               'practiceGame',
@@ -93,6 +96,7 @@ function homeScreen() {
       location.href = 'index.html?play=' + n
     }
     if (hall) return Heroes.render(root, Number(hero[1]), render)
+    Heroes.clearTrial()
     if (players) return Profiles.render(root, render)
     if (install) return Offline.render(root)
     if (shop) return Shop.render(root, render)
@@ -100,7 +104,7 @@ function homeScreen() {
     if (!campaign) {
       $('homeVersion').onclick = () => (location.hash = 'updates')
       $('player').onclick = () => (location.hash = 'players')
-      $('heroGame').onclick = () => (location.hash = 'hero-0')
+      $('heroGame').onclick = () => pending.length ? Heroes.train(pending[0]) : (location.hash = 'hero-0')
       $('shopGame').onclick = () => Shop.open()
       $('campaignGame').onclick = () => {
         selected = frontier()

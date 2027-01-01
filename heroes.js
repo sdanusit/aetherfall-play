@@ -211,6 +211,7 @@ const Heroes = (() => {
       level, hard: !!hard, first, party, stars,
       owned: ([k, slot, i]) => owns(k, slot, i, b),
     })
+    const mastery = Mastery.award(b, party, first)
     carry(b, loot.stones)
     b.coins += coins
     for (const v of loot.gear) if (!v.repeat) keep(b, v.k, v.slot, v.i)
@@ -218,7 +219,7 @@ const Heroes = (() => {
     store(bagKey, b)
     store(wonKey(level), [...new Set([...veterans, ...party])])
     if (first) store(key + '.clear.' + level, true)
-    return { team: first ? 2 : 1, who: first ? null : fresh, bench: first ? 1 : 0, stones: loot.stones, gear: loot.gear, coins }
+    return { mastery, team: first ? 2 : 1, who: first ? null : fresh, bench: first ? 1 : 0, stones: loot.stones, gear: loot.gear, coins }
   }
   function towerReward(s) {
     const { floor } = s.tower, b = bag()
@@ -226,11 +227,12 @@ const Heroes = (() => {
     const record = floor > towerBest()
     const stones = Loot.tower(floor, record), coins = Loot.towerCoins(floor, record)
     if (record) store(towerKey, floor)
+    const mastery = Mastery.award(b, s.party, record)
     carry(b, stones)
     b.coins += coins
     if (s.run) b.runs = [...b.runs, s.run].slice(-40)
     store(bagKey, b)
-    return { stones, coins }
+    return { mastery, stones, coins }
   }
   // The shop. Every purchase reads the bag afresh, so a second tap or another tab cannot spend the same coins.
   const cleared = () => G.maps.map((_, i) => i).filter((i) => read(key + '.clear.' + i) === true)
@@ -316,6 +318,7 @@ const Heroes = (() => {
     attrs.forEach(([, , , gives], i) => {
       for (const [id, n] of Object.entries(gives)) if (b.ranks[i]) v[id] = (v[id] || 0) + n * b.ranks[i]
     })
+    for (const [id,n] of Object.entries(Mastery.bonuses(bag(),k))) v[id]=(v[id]||0)+n
     v.enhance = b.forge[b.weapon]
     v.power += v.enhance
     // Each level of a piece adds health, and every fifth one armor.
@@ -332,6 +335,8 @@ const Heroes = (() => {
       const b = get(u.k),
         v = values(u.k, b)
       const injured = u.hp < u.max
+      u.hasCapstone = Mastery.state(bag(),u.k).ranks.includes(3)
+      for (const id of [...Mastery.keys,'signatureRefund']) delete u[id]
       delete u.blade
       Object.assign(u, v, {
         hp: injured ? Math.ceil(v.max / 2) : v.max,
@@ -389,7 +394,9 @@ const Heroes = (() => {
       ${found.length ? `<div class="dropFound">${found.map(([k, slot, i]) => `<span title="${tr(G.cast[k][0])} · ${itemName(k, slot, i)}">${itemArt(k, slot, i)}<img src="art/unit${k}.webp" alt="${tr(G.cast[k][0])}"></span>`).join('')}</div>` : ''}
       <div class="dropStones">${mix.map((n, grade) => n ? `<span>${gem(Loot.lean(level) < 0.5 ? 'outfit' : 'weapon', grade)}${L(...Loot.grades[grade])} <b>${pct(n)}</b></span>` : '').join('')}<small>${L('for weapons ', 'หินอาวุธ ') + pct(Loot.lean(level)) + L(' · for armor ', ' · หินเกราะ ') + pct(1 - Loot.lean(level))}${Loot.isBoss(level) ? L(' · Eclipse mode: 1 Eclipse crystal for certain', ' · โหมดคราส: ได้ผลึกคราสแน่นอน 1 ก้อน') : ''}</small></div></section>`
   }
-  let frame, tab = new URLSearchParams(location.search).get('tab') === 'growth' ? 'growth' : 'kit'
+  const initialTab = new URLSearchParams(location.search).get('tab')
+  let planner=null
+  let frame, tab = ['growth','mastery'].includes(initialTab) ? initialTab : 'kit'
   // Cells of art/stat-icons.webp: the 13 stats in order, then sword, coat and laurel.
   const cell = (i) => `--x:${((i % 4) * 100) / 3}%;--y:${(Math.floor(i / 4) * 100) / 3}%`
   const icon = (i) => `<i class="ico" style="${cell(i)}"></i>`
@@ -412,6 +419,7 @@ const Heroes = (() => {
       const a = G.skills[id]
       return card(skillIcon(id), tr(a.name), [
         a.ultimate ? '✦ ' + L('Ultimate · needs a full gauge', 'ท่าไม้ตาย · ใช้เมื่อเกจเต็ม') : a.cost ? a.cost + L(' MP', ' มานา') : L('Free', 'ไม่เสียมานา'),
+        u.signatureRefund && id===G.cast[k][4][1] ? L('Refund 5 MP','คืน 5 มานา') : '',
         a.range ? L('Range ', 'ระยะ ') + a.range : '',
         a.cooldown && !a.ultimate ? L('Cooldown ', 'คูลดาวน์ ') + a.cooldown + L(a.cooldown === 1 ? ' turn' : ' turns', ' เทิร์น') : '',
       ], Locale.skillTip(id, u) + '</p>' + Locale.recipeHtml(id, u) + '<p>', a.ultimate ? 'tome ult' : 'tome')
@@ -422,6 +430,8 @@ const Heroes = (() => {
   function render(root, k, refresh) {
     const from = query.get('from') === 'tower' || G.maps[Number(query.get('from')) - 1] ? query.get('from') : ''
     cancelAnimationFrame(frame)
+    if (tab!=='mastery') planner=null
+    if (planner && !planner.bag.mastery[k]) Object.assign(planner.bag.mastery,Mastery.trial(bag(),k).mastery)
     const b = get(k),
       v = values(k, b),
       stock = bag(),
@@ -471,10 +481,11 @@ const Heroes = (() => {
       `<section class="hall" style="--hero:${auras[k]};--soft:${auras[k]}55">
  <button id="homeBack">‹ ${from ? L('Back to battle', 'กลับไปด่าน') : L('Home', 'หน้าหลัก')}</button>
  <h1>${L('Heroes', 'ฮีโร่')}</h1>
- <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" style="--hero:${auras[id]};--soft:${auras[id]}66" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span></button>`).join('')}</div>
+ <div class="roster">${G.heroes.map((id) => `<button data-hero="${id}" style="--hero:${auras[id]};--soft:${auras[id]}66" aria-pressed="${k === id}"><img src="art/unit${id}.webp" alt=""><span>${tr(G.cast[id][0])}</span>${Mastery.state(stock,id).free ? '<i class="msDot" aria-label="' + L('Mastery available', 'มีแต้มฝึกฝน') + '">✦</i>' : ''}</button>`).join('')}</div>
  <div class="build">
  <div class="heroArt"><div class="plate"><h2>${tr(G.cast[k][0])}</h2><span>${tr(G.cast[k][1])}</span></div><div class="dais"><canvas width="540" height="480"></canvas></div>${statGrid({k,...v})}</div>
- <div class="panel"><div class="hallTabs">${[['kit', L('Equipment', 'อุปกรณ์')], ['growth', L('Attributes', 'ค่าสถานะ')], ['skills', L('Skills', 'สกิล')]].map(([id, label]) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}<button data-try>${L('Try this hero', 'ทดลองฮีโร่ตัวนี้')} ›</button></div>
+ <div class="panel"><div class="hallTabs">${[['kit', L('Equipment', 'อุปกรณ์')], ['growth', L('Attributes', 'ค่าสถานะ')], ['skills', L('Skills', 'สกิล')], ['mastery', L('Mastery', 'ฝึกฝน') + (Mastery.state(stock,k).free ? ' ✦' : '')]].map(([id, label]) => `<button data-tab="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}<button data-try>${L('Practice', 'ทดลอง')} ›</button></div>
+ ${masteryPanel(planner?.bag || stock,k,tab==='mastery',!!planner)}
  <div class="kit" ${tab === 'kit' ? '' : 'hidden'}>
  <div class="places">${slots.map(place).join('')}</div>
  <div class="bench">${satchelOf}${forgeBox(slot)}</div>
@@ -496,8 +507,30 @@ const Heroes = (() => {
         tab = el.dataset.tab
         refresh()
       }
+    $('msPlan').onclick=()=>{
+      planner=planner ? null : {bag:Mastery.trial(bag(),k)}
+      const page=root.scrollTop
+      refresh()
+      root.scrollTop=page
+      $('msPlan').focus({preventScroll:true})
+    }
+    for (const el of root.querySelectorAll('[data-node],#msReset')) el.onclick = () => {
+      const fresh=planner?.bag || bag(), [i,n]=(el.dataset.node || '').split('-').map(Number)
+      if(!Mastery.assign(fresh,k,el.id==='msReset' ? -1 : i,n)) return
+      if(!planner && !store(bagKey,fresh)) return alert(L('Could not save changes','บันทึกการเปลี่ยนแปลงไม่ได้'))
+      const scroll=root.querySelector('.master').scrollTop, page=root.scrollTop
+      refresh()
+      if(el.dataset.node) root.querySelector('[data-node="'+el.dataset.node+'"]').classList.add('msNew')
+      root.querySelector('.master').scrollTop=scroll
+      root.scrollTop=page
+      const target=root.querySelector('.master .available') || root.querySelector('[data-tab="mastery"]')
+      target.focus({preventScroll:true})
+    }
+    const strip=root.querySelector('.roster')
+    const chosen=strip.querySelector('[aria-pressed="true"]')
+    if(strip.scrollWidth>strip.clientWidth) strip.scrollLeft=chosen.getBoundingClientRect().left-strip.getBoundingClientRect().left-(strip.clientWidth-chosen.offsetWidth)/2
     $('toShop').onclick = () => Shop.open(k)
-    $('homeBack').onclick = () => (from ? (location.href = 'index.html?play=' + from) : (location.hash = 'home'))
+    $('homeBack').onclick = () => (planner=null, from ? (location.href = 'index.html?play=' + from) : (location.hash = 'home'))
     for (const el of root.querySelectorAll('[data-hero]'))
       el.onclick = () => (location.hash = 'hero-' + el.dataset.hero)
     function commit() {
@@ -605,6 +638,11 @@ const Heroes = (() => {
       tab = 'kit'
       slot = id
       location.hash = 'hero-' + k
+    },
+    clearTrial: () => { planner=null },
+    train: (k) => {
+      tab='mastery'
+      location.hash='hero-'+k
     },
     towerBest, bag, cleared, boxed, buyStone, buyBox,
     coin: () => '<i class="coin" role="img" aria-label="' + L('Coins', 'เหรียญ') + '"></i>',

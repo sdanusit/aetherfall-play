@@ -1,3 +1,136 @@
+// Profile-local progression. Rewards share the bag write and run guard with loot.
+const Mastery = (() => {
+  const levels = [0,40,100,180,280,400,550,730,940,1200]
+  const points = [2,3,5,7,10]
+  const stats={
+    atk:['Attack','โจมตีกายภาพ'],matk:['Magic','โจมตีเวท'],def:['Defense','กันกายภาพ'],mdef:['Magic def.','กันเวท'],
+    max:['HP','ชีวิต'],maxMp:['MP','มานา'],regen:['MP per turn','มานาต่อเทิร์น'],crit:['Crit','โอกาสคริ'],
+    aim:['Accuracy','แม่นยำ'],evade:['Evasion','หลบหลีก'],mult:['Crit damage','แรงคริ'],armor:['Armor','เกราะ']
+  }
+  function stat(en,th,icon,key,n) {
+    const amount=' +'+n+(['crit','aim','evade','mult'].includes(key)?'%':'')
+    return [en,th,stats[key][0]+amount,stats[key][1]+amount,{[key]:n},icon]
+  }
+  const talent=(en,th,icon,desc,detail,key,n)=>[en,th,desc,detail,{[key]:n},icon]
+  const path=(en,th,color,...nodes)=>[en,th,null,color,nodes]
+  // Keys are permanent cast IDs, not roster positions. Each path is ordered from root to capstone.
+  const trees={
+    0:[
+      path('Dawn','ดาบอรุณ','#ffb36a',stat('Sunsteel','คมสุริยัน','s1','atk',3),stat('First light','แสงแรก','t2','crit',4),talent('Sunrise','รุ่งอรุณ','s3','Gauge +4 per turn','เกจ +4 ทุกเทิร์น','fervor',4)),
+      path('Vanguard','แนวหน้า','#8adfff',stat('Endure','ยืนหยัด','s11','max',12),stat('Bulwark','ปราการ','s2','def',2),talent('Second wind','ใจนักรบ','a4','Heal 5 each turn below half HP','ชีวิตต่ำกว่าครึ่ง ฟื้น 5 ทุกเทิร์น','renew',5)),
+      path('Oath','คำสัตย์','#f7d783',stat('Vow','ปฏิญาณ','t0','maxMp',12),stat('Devotion','ศรัทธา','t4','regen',3),talent('Hold fast','ตั้งมั่น','a23','Stand still for +8 MP next turn','ไม่เดิน เทิร์นหน้ามานา +8','stillMana',8))],
+    1:[
+      path('Storm','อัสนี','#dab0ff',stat('Static','ประจุไฟ','s4','matk',3),stat('Conduct','นำสายฟ้า','t1','crit',4),talent('Chain surge','พายุสายฟ้า','a24','Shock 2+ foes for +9 gauge','ช็อต 2 ตัวขึ้นไป เกจ +9','shockGauge',9)),
+      path('Tides','สายน้ำ','#72e6ff',stat('Sea foam','ฟองคลื่น','s5','max',10),stat('Mist veil','ม่านหมอก','a5','evade',4),talent('Undertow','คลื่นหวน','s7','High Tide restores 8 MP','น้ำขึ้น คืนมานา 8','tideMana',8)),
+      path('Rift','พับมิติ','#ffda8b',stat('Hourglass','ทรายกาล','s6','maxMp',14),stat('Ebb','น้ำลด','a15','regen',3),talent('Slipstream','ย้อนกระแส','a31','Time Fold grants 12 gauge','พับมิติ เกจ +12','foldGauge',12))],
+    2:[
+      path('Marksman','ตาเหยี่ยว','#ffca76',stat('Draw','โก่งศร','s8','atk',3),stat('True aim','ตาเหยี่ยว','t2','aim',7),talent('High ground','ยอดผา','a17','High ground hit +8 gauge','ยิงโดนจากที่สูง เกจ +8','hillGauge',8)),
+      path('Briar','หนามป่า','#a8f293',stat('Bark','เปลือกไม้','a19','max',12),stat('Snare','บ่วงหนาม','s9','matk',4),talent('Sap','ยางไม้','t9','Briar hit heals 9 HP','หนามโดนศัตรู ฟื้น 9','briarHeal',9)),
+      path('Meteor','ดาวตก','#ff927a',stat('Kindling','เชื้อไฟ','s10','maxMp',15),stat('Blaze','เพลิงลาม','a25','mult',12),talent('Star trail','หางดาว','a3','Starfall restores 10 MP','ดาวตก คืนมานา 10','starMana',10))],
+    6:[
+      path('Fangs','เขี้ยวพิษ','#dc9aff',stat('Twin blades','มีดแฝด','a0','atk',3),stat('Vital point','จุดตาย','t3','crit',5),talent('Execution','ปลิดชีพ','t11','Kill a foe for +12 gauge','สังหารศัตรู เกจ +12','killGauge',12)),
+      path('Veil','พรางกาย','#96d8ff',stat('Footwork','ย่องเบา','t10','evade',4),stat('Shroud','คลุมเงา','a1','mdef',2),talent('Hideaway','หลบพัก','t12','Vanish heals 12 HP','หายตัว ฟื้นชีวิต 12','vanishHeal',12)),
+      path('Eclipse','คราส','#ff96be',stat('Dusk','พลบค่ำ','t14','maxMp',12),stat('Nightfall','ราตรี','a26','regen',3),talent('Afterimage','เงาซ้อน','t13','Shadowstep hit +10 MP','ก้าวเงาโจมตีโดน มานา +10','shadowMana',10))],
+    7:[
+      path('Sun','แสงอาทิตย์','#ffdc83',stat('Radiance','รัศมี','a3','matk',3),stat('Halo','วงแสง','t15','aim',6),talent('Solar pulse','แสงสะท้อน','s3','Sun Ray hit +6 gauge','แสงสุริยันโดน เกจ +6','rayGauge',6)),
+      path('Grace','เยียวยา','#a1efbd',stat('Mercy','เมตตา','s7','max',10),stat('Blessing','คำอวยพร','a4','mdef',2),talent('Shared grace','พรคู่','t4','Grace also heals caster 9','พรเยียวยา ฟื้นตนอีก 9','graceHeal',9)),
+      path('Wings','ปีกสวรรค์','#96deff',stat('Chalice','จอกทิพย์','a5','maxMp',14),stat('Prayer','ภาวนา','t1','regen',3),talent('Flight','โบยบิน','s0','Sky Wings lasts +1 turn','ปีกสวรรค์นานขึ้น 1 เทิร์น','longWings',1))],
+    8:[
+      path('Fury','โทสะ','#ff987c',stat('Heavy axe','ขวานหนัก','a6','atk',4),stat('Rampage','บ้าคลั่ง','t5','mult',12),talent('Blood rage','เดือดดาล','a28','Below half HP +8 gauge per turn','ชีวิตต่ำกว่าครึ่ง เกจ +8 ทุกเทิร์น','rageGauge',8)),
+      path('Pact','โลหิต','#ff91ad',stat('Pulse','ชีพจร','a7','max',16),stat('Iron hide','หนังเหล็ก','s11','def',2),talent('Blood price','ทวงเลือด','s7','Blood Pact hit heals 10','สัญญาเลือดโดน ฟื้น 10','pactHeal',10)),
+      path('Cyclone','พายุขวาน','#ffd682',stat('Stamina','กำลังวังชา','t7','maxMp',12),stat('Wild swing','เหวี่ยงขวาน','s1','crit',4),talent('Tempest','พายุคลั่ง','a8','Whirlwind hits 2+ foes +14 MP','พายุโดน 2 ตัวขึ้นไป มานา +14','spinMana',14))],
+    9:[
+      path('Rime','เกล็ดน้ำแข็ง','#92eaff',stat('Icicle','คมเหมันต์','a9','matk',3),stat('Shard','เศษน้ำแข็ง','t6','crit',4),talent('Frostbite','กัดกร่อน','a29','Hit a frosted foe +7 gauge','ตีเป้าติดน้ำแข็ง เกจ +7','iceGauge',7)),
+      path('Glacier','ธารน้ำแข็ง','#98bcff',stat('Ice coat','เกราะเย็น','s11','def',2),stat('Frozen core','แกนน้ำแข็ง','a10','max',12),talent('Permafrost','กำแพงนิรันดร์','a11','Ice Wall restores 12 MP','กำแพงน้ำแข็ง คืนมานา 12','wallMana',12)),
+      path('Winter','ฤดูหนาว','#d7b7ff',stat('Snowfall','หิมะโปรย','t1','maxMp',12),stat('Cold front','ลมหนาว','s5','regen',3),talent('Hibernate','จำศีล','a30','Frost Lock hit heals 8','ตรึงเหมันต์โดน ฟื้น 8','frostHeal',8))],
+    10:[
+      path('Hammer','ค้อนศึก','#ffbb76',stat('Forge','ตีเหล็ก','a12','atk',3),stat('Impact','แรงกระแทก','t7','mult',12),talent('Fracture','บดขยี้','a14','Break a foe +12 gauge','ทำให้เสียหลัก เกจ +12','breakGauge',12)),
+      path('Citadel','ป้อมปราการ','#a9d9ff',stat('Granite','หินแกรนิต','a13','max',15),stat('Bedrock','ชั้นหิน','t0','armor',1),talent('Foundation','ฐานมั่น','s11','Stand still to heal 6 next turn','ไม่เดิน เทิร์นหน้าฟื้น 6','stillHeal',6)),
+      path('Earth','ธรณี','#bce391',stat('Ore','สายแร่','a20','maxMp',14),stat('Tremor','แรงสั่น','s10','matk',4),talent('Landform','ปั้นผา','a30','Rampart grants 10 MP','ยกพื้น คืนมานา 10','earthMana',10))],
+    11:[
+      path('Clock','เข็มเวลา','#d1abff',stat('Tick','เสียงนาฬิกา','a15','matk',3),stat('Pendulum','ลูกตุ้ม','t8','aim',6),talent('Time theft','ขโมยเวลา','a31','Clockbolt hit +7 gauge','ศรกาลเวลาโดน เกจ +7','clockGauge',7)),
+      path('Stasis','หยุดนิ่ง','#90caff',stat('Still air','ลมหยุด','a10','mdef',2),stat('Pause','ห้วงหยุด','s6','max',10),talent('Respite','พักกาล','t4','Stasis heals 11 HP','หยุดเวลา ฟื้นชีวิต 11','stasisHeal',11)),
+      path('Encore','วนซ้ำ','#ffc78a',stat('Echo','เสียงสะท้อน','a16','maxMp',16),stat('Loop','วงเวลา','t15','regen',3),talent('Reprise','บรรเลงซ้ำ','a2','Encore also gives ally 10 MP','เล่นซ้ำ มอบมานาเพื่อน 10','encoreMana',10))],
+    12:[
+      path('Spirits','ภูตป่า','#abeb96',stat('Wisp','หิ่งห้อย','a18','matk',3),stat('Heartwood','แก่นไม้','a20','crit',4),talent('Kinship','สายใยอสูร','t9','Own beast alive +7 gauge per turn','มีอสูรตน เกจ +7 ทุกเทิร์น','beastGauge',7)),
+      path('Grove','พงไพร','#ffdc8b',stat('Oak','ต้นโอ๊ก','a19','max',14),stat('Barkskin','เกราะไม้','s9','def',2),talent('Shelter','ร่มเงา','a27','Near brush +8 MP per turn','ใกล้พุ่มไม้ มานา +8 ทุกเทิร์น','brushMana',8)),
+      path('Spring','บ่อทิพย์','#82e5ed',stat('Pool','แอ่งน้ำ','t1','maxMp',14),stat('Current','ธารไหล','s5','regen',3),talent('Life well','น้ำอมฤต','a5','Spirit Well heals caster 12','บ่อวิญญาณ ฟื้นตน 12','wellHeal',12))],
+    14:[
+      path('Inferno','เพลิงนรก','#ff9768',stat('Ember','สะเก็ดไฟ','f1','matk',4),stat('Fire fang','เขี้ยวมังกร','f2','crit',4),talent('Flashpoint','ลุกโชน','f3','Ignite a foe +10 gauge','จุดไฟติดศัตรู เกจ +10','igniteGauge',10)),
+      path('Phoenix','ฟีนิกซ์','#ffdc87',stat('Ash','เถ้าถ่าน','f0','max',12),stat('Fireproof','ทนเพลิง','s2','mdef',2),talent('Rebirth','เกิดใหม่','f4','Phoenix Storm heals caster 25','พายุฟีนิกซ์ ฟื้นตน 25','phoenixHeal',25)),
+      path('Wildfire','ไฟลาม','#ff99ac',stat('Fuel','เชื้อเพลิง','s8','maxMp',14),stat('Lava','ลาวา','s10','regen',3),talent('Cascade','เพลิงต่อเนื่อง','a25','Detonate hit +10 MP','จุดระเบิดโดน มานา +10','blastMana',10))],
+    15:[
+      path('Draw','อิไอ','#fff0a8',stat('Hone','ลับคม','h1','atk',3),stat('Precision','ตัดจุดตาย','t2','mult',12),talent('Swift draw','ชักไร้เงา','h3','Flash Draw hit +10 gauge','ชักดาบโดน เกจ +10','drawGauge',10)),
+      path('Moon','จันทรา','#a5d8ff',stat('Pale light','แสงจันทร์','h0','maxMp',12),stat('Crescent','จันทร์เสี้ยว','h2','crit',4),talent('Moonwash','อาบแสง','h4','Moonlit Edge heals 9','เคลือบจันทรา ฟื้น 9','moonHeal',9)),
+      path('Stillness','จิตนิ่ง','#dbb7ff',stat('Breath','ลมหายใจ','s0','evade',4),stat('Silence','สงัด','t8','regen',3),talent('Zen','ว่างเปล่า','t14','No sword draw +8 MP next turn','ไม่ชักดาบ เทิร์นหน้ามานา +8','zenMana',8))]
+  }
+  const paths=k=>trees[k]
+  const keys=[...new Set(Object.values(trees).flatMap(list=>list.flatMap(p=>p[4].flatMap(n=>Object.keys(n[4])))))]
+  function state(b,k) {
+    const raw = b.mastery?.[k]
+    const xp = Number.isSafeInteger(raw?.xp) ? Math.max(0,Math.min(1200,raw.xp)) : 0
+    const level = levels.filter(n=>xp>=n).length
+    const ranks = [0,0,0], total = points.filter(n=>level>=n).length
+    let free = total
+    ranks.forEach((_,i)=>{
+      const n=raw?.ranks?.[i]
+      if (Number.isInteger(n) && n>0 && n<=3 && n<=free) {ranks[i]=n; free-=n}
+    })
+    return {xp,level,ranks,free,total,start:levels[level-1],next:levels[level],milestone:points[total]}
+  }
+  function save(b,k,xp,ranks) {
+    b.mastery={...b.mastery,[k]:{xp,ranks}}
+  }
+  function assign(b,k,i,rank) {
+    const {xp,ranks,free}=state(b,k)
+    if(i===-1) ranks.fill(0)
+    else if(!free || !Number.isInteger(i) || !paths(k)?.[i] || ranks[i]+1!==rank || rank>3) return false
+    else ranks[i]=rank
+    save(b,k,xp,ranks)
+    return true
+  }
+  function bonuses(b,k) {
+    const v={}
+    if (state(b,k).level >= 4) v.signatureRefund=5
+    state(b,k).ranks.forEach((n,i)=>paths(k)?.[i][4].slice(0,n).forEach(node=>{
+      for(const [key,value] of Object.entries(node[4])) v[key]=(v[key]||0)+value
+    }))
+    return v
+  }
+  // Local calendar days, Monday to Sunday, no consecutive login requirement.
+  function calendar(b,date=new Date()) {
+    const day=Math.floor(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000)
+    const monday=day-(day+3)%7
+    const days=[...new Set(Array.isArray(b.victoryDays)?b.victoryDays:[])].filter(n=>Number.isInteger(n)&&n>=monday&&n<monday+7)
+    return {day,days,done:days.includes(day)}
+  }
+  function award(b,party,first,date) {
+    const {day,days,done}=calendar(b,date)
+    if(!done) days.push(day)
+    b.victoryDays=days
+    const weekly=!done && days.length===3
+    const bonus=(done?0:20)+(weekly?60:0)
+    const amount=(first?40:20)+bonus
+    const up=[],ready=[]
+    const maxed=party.every(k=>state(b,k).level===10)
+    for(const k of new Set(party)){
+      const before=state(b,k)
+      save(b,k,Math.min(1200,before.xp+amount),before.ranks)
+      const after=state(b,k)
+      if(after.level>before.level) up.push(k)
+      if(after.total>before.total) ready.push(k)
+    }
+    return {amount,up,ready,daily:!done,weekly,maxed}
+  }
+  // A separate bag for planning. Never put the trial into the active profile.
+  function trial(b,k) {
+    const sample={victoryDays:[...(b.victoryDays||[])]}
+    save(sample,k,1200,state(b,k).ranks)
+    return sample
+  }
+  return {paths,keys,state,assign,bonuses,calendar,award,trial}
+})()
+
 // Tile IDs grew outward with the field: decimal for the first 10 by 10, then one range for each wider ring.
 const Game = (() => {
   const within = (v, a, b) => v >= a && v <= b
@@ -520,7 +653,7 @@ const Game = (() => {
         fx.push({ p, kind: 'heal', num: '✦' })
         break
       case 37:
-        t.wings = 2
+        t.wings = 2 + (u.longWings || 0)
         t.wingDelay = t.moved
         fx.push({ p, kind: 'heal', num: 'Wings' })
         break
@@ -1823,6 +1956,65 @@ const Game = (() => {
     const amount = 5 + Math.ceil(50 * loss / u.max) + (u.k === 8 ? 5 : 0)
     return Math.min(amount, 30 - (u.hurtCharge || 0), 100 - u.gauge)
   }
+  // Apply once per action, before assists and counters. Forecast and live combat share this code.
+  function masteryAfterAction(s,u,a,target,fx) {
+    const hits=fx.filter(e=>e.num?.startsWith('−') && s.units[e.id]?.enemy)
+    const struck=hits.length>0
+    const gauge=n=>{if(n && !s.practice) charge(u,n)}
+    const restore=n=>{if(n) heal(s,u,n,fx)}
+    const mana=n=>{if(n) gain(u,n)}
+    switch(u.k) {
+      case 1:
+        if(a===4 && new Set(hits.map(e=>e.id)).size>=2 && fx.some(e=>e.element==='shock')) gauge(u.shockGauge)
+        if(a===5) mana(u.tideMana)
+        if(a===6) gauge(u.foldGauge)
+        break
+      case 2:
+        if(struck && height(s,u.p)>0) gauge(u.hillGauge)
+        if(a===9 && struck) restore(u.briarHeal)
+        if(a===10) mana(u.starMana)
+        break
+      case 6:
+        if(hits.some(e=>e.dead)) gauge(u.killGauge)
+        if(a===15) restore(u.vanishHeal)
+        if(a===16 && struck) mana(u.shadowMana)
+        break
+      case 7:
+        if(a===17 && struck) gauge(u.rayGauge)
+        if(a===18) restore(u.graceHeal)
+        break
+      case 8:
+        if(a===21 && struck) restore(u.pactHeal)
+        if(a===22 && new Set(hits.map(e=>e.id)).size>=2) mana(u.spinMana)
+        break
+      case 9:
+        if(hits.some(e=>s.units[e.id]?.frost)) gauge(u.iceGauge)
+        if(a===25) mana(u.wallMana)
+        if(a===24 && struck) restore(u.frostHeal)
+        break
+      case 10:
+        if(fx.some(e=>e.num==='BREAK')) gauge(u.breakGauge)
+        if(a===27) mana(u.earthMana)
+        break
+      case 11:
+        if(a===29 && struck) gauge(u.clockGauge)
+        if(a===30) restore(u.stasisHeal)
+        if(a===31 && target && u.encoreMana) gain(target,u.encoreMana)
+        break
+      case 12:
+        if(a===34) restore(u.wellHeal)
+        break
+      case 14:
+        if(fx.some(e=>e.element==='kindle')) gauge(u.igniteGauge)
+        if(a===51) restore(u.phoenixHeal)
+        if(a===52 && struck) mana(u.blastMana)
+        break
+      case 15:
+        if(a===55 && struck) gauge(u.drawGauge)
+        if(a===54) restore(u.moonHeal)
+        break
+    }
+  }
   function actionCharge(s, u, a, fx, info) {
     const hits = fx.filter(e => e.num?.startsWith('−') && s.units[e.id]?.enemy)
     if (u.k === 13) {
@@ -2323,6 +2515,10 @@ const Game = (() => {
     if (!u.hp || s.result) return false
     const path = paths(s, u)[p]
     if (!path || u.moved) return false
+    if (p !== u.p) {
+      if (!u.enemy && s.turn === 1) feat(s, 'walk')
+      if (u.stillMana || u.stillHeal) u.walked = true
+    }
     u.p = p
     u.moved = !s.practice
     return path.path
@@ -2525,6 +2721,7 @@ const Game = (() => {
     }
     if (!s.practice) {
       u.mp -= skills[a].cost
+      if (u.signatureRefund && a === u.actions[1]) gain(u, u.signatureRefund)
       if (skills[a].ultimate) u.gauge = 0
       if (u.k === 11) gain(u, Math.floor(skills[a].cost / 4))
     }
@@ -2626,6 +2823,7 @@ const Game = (() => {
     }
     if (info) info = fx.find(e => e.id === t.id && e.detail)?.detail || info
     if (!s.practice && !skills[a].ultimate) actionCharge(s, u, a, fx, info)
+    if (u.hasCapstone) masteryAfterAction(s,u,a,t,fx)
     check(s)
     const chain = t?.enemy && info && a === u.actions[0] ? chainPlan(s, u, t) : null
     if (options.report) options.report.chain = chain
@@ -3151,7 +3349,12 @@ const Game = (() => {
       }
       u.hidden = u.exposed = false
       u.hurtCharge = 0
-      if (!s.practice) charge(u, 5)
+      if (!s.practice) charge(u, 5 + (u.fervor || 0))
+      if (u.rageGauge && u.hp*2<u.max && !s.practice) charge(u,u.rageGauge)
+      if (u.beastGauge && !s.practice && alive(s,false).some(v=>v.k===13 && v.owner===u.id && v.life>1)) charge(u,u.beastGauge)
+      if (u.brushMana && beside(s,u.p,'brush')) gain(u,u.brushMana)
+      if (u.zenMana && !u.drew) gain(u,u.zenMana)
+      if (u.stillMana && !u.walked) gain(u, u.stillMana)
       gain(u, u.regen)
       if (s.hard) s.marks.push({ p: u.p, n: 30 })
       u.acted = u.moved = u.guard = false
@@ -3170,6 +3373,11 @@ const Game = (() => {
       } else if (rune) heal(s, u, 18, fx)
     }
     for (const e of fx) e.resource = e.mana ? 'mana' : 'life'
+    for (const u of alive(s,false)) {
+      if (u.renew && u.hp*2<u.max) heal(s,u,u.renew,fx)
+      if (u.stillHeal && !u.walked) heal(s,u,u.stillHeal,fx)
+      delete u.walked
+    }
     dawnTraits(s, fx)
     if (!s.practice) {
       fx.push(...arrive(s))
@@ -3280,6 +3488,7 @@ const Game = (() => {
     makeUnit,
     migrateTerrain,
     rememberTurn,
+    Mastery,
   }
 })()
 if (typeof module !== 'undefined') module.exports = Game
