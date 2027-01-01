@@ -244,6 +244,13 @@ const Heroes = (() => {
     b[kind][grade]++
     return store(bagKey, b)
   }
+  // A pretend purchase: the pack's coins go straight into the bag.
+  function topUp(n) {
+    const pack = Loot.packs[n], b = bag()
+    if (!pack) return false
+    b.coins += pack.coins
+    return store(bagKey, b)
+  }
   // Returns the piece that was inside.
   function buyBox(ch, k) {
     const b = bag(), list = boxed(ch, k, b)
@@ -644,7 +651,7 @@ const Heroes = (() => {
       tab='mastery'
       location.hash='hero-'+k
     },
-    towerBest, bag, cleared, boxed, buyStone, buyBox,
+    towerBest, bag, cleared, boxed, buyStone, topUp, buyBox,
     coin: () => '<i class="coin" role="img" aria-label="' + L('Coins', 'เหรียญ') + '"></i>',
     caster: (k) => ({ k, ...values(k, get(k)) }),
     towerReward, starMask, starTotal, render, apply, reward, spare, drops, gem, gemName, itemName, itemText, itemArt, slotName, equipment, labSword, statGrid, statName, statIcon: (id) => icon(stats.findIndex((x) => x[0] === id)) }

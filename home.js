@@ -159,7 +159,7 @@ function homeScreen() {
   window.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return
     if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) $('homeLang').click()
-    if (e.key === 'Escape' && location.hash === '#shop') Shop.leave()
+    if (e.key === 'Escape' && location.hash === '#shop') { if (!document.querySelector('.till')) Shop.leave() }
     else if (e.key === 'Escape' && (campaign || ['#players', '#install', '#updates'].includes(location.hash) || location.hash.startsWith('#hero-'))) location.hash = 'home'
   })
   // With several players, ask who is here once per visit.

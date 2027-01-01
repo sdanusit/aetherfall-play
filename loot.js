@@ -122,6 +122,9 @@ const Loot = (() => {
     return [...seen.values()]
   }
   const openBox = (list, random = Math.random) => list[pick(list.map((v) => (v[1] === 'weapon' ? 2 : 1)), random)]
-  return { coins, towerCoins, stonePrice, boxPrice, onSale, boxItems, openBox, MAX, FUSE, EXTRA, grades, tops, gradeOf, cost, paid, refund, rankCost, rankTotal, mix, lean, pieces, jewels, slots, stoneOf, items, gearCount, count, isBoss, roll, tower }
+  // Coin packs for the pretend top-up. The price in baht is only shown: nothing is ever charged.
+  const packs = [{ coins: 300, baht: 35 }, { coins: 800, baht: 79 }, { coins: 1800, baht: 159 }, { coins: 4000, baht: 319 }]
+
+  return { coins, towerCoins, packs, stonePrice, boxPrice, onSale, boxItems, openBox, MAX, FUSE, EXTRA, grades, tops, gradeOf, cost, paid, refund, rankCost, rankTotal, mix, lean, pieces, jewels, slots, stoneOf, items, gearCount, count, isBoss, roll, tower }
 })()
 if (typeof module !== 'undefined') module.exports = Loot

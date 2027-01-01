@@ -2,6 +2,9 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.29', '2027-01-01', [
+      ['The shop can top up coins. This is a pretend purchase: no real money is charged and no details are asked for', 'ร้านค้าเติมเหรียญได้แล้ว เป็นการจำลองเท่านั้น ไม่มีการตัดเงินจริง และไม่ต้องกรอกข้อมูลใด ๆ'],
+    ]],
     ['1.28', '2027-01-01', [
       ['Open Heroes → Mastery to explore three paths for each of 12 heroes. Plan at level 10 or reset points for free.', 'เปิด ฮีโร่ → ฝึกฝน เลือกได้ 3 สายเฉพาะตัวฮีโร่ทั้ง 12 คน ลองจัดที่เลเวล 10 หรือคืนแต้มฟรี'],
       ['Earn hero XP from victories, with daily and weekly bonuses. Swipe through the hero roster on mobile.', 'เก็บ XP จากชัยชนะ พร้อมโบนัสรายวันและรายสัปดาห์ บนมือถือเลื่อนแถบฮีโร่เพื่อเลือกตัวได้'],
