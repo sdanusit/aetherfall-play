@@ -3906,6 +3906,151 @@ const View = (() => {
     const p = model.pending ?? hover
     return model.action === 44 && p != null && model.legal.includes(p) ? G.affected(model.s, 44, p) : []
   }
+  // Light effects: the guard dome, the charged aura, light pillars and spell rays.
+  // All additive strokes and gradients (no canvas blur, which stutters on iPad).
+  const raised = new Map()
+  const fxTime = () => (reducedMotion.matches ? 0 : now / 1000)
+  function arcStroke(x, y, rx, ry, from, to, color, width) {
+    c.beginPath()
+    c.ellipse(x, y, rx, ry, 0, from, to)
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+  function bubble(u, x, y, size, front) {
+    if (!raised.has(u.id)) raised.set(u.id, now)
+    const age = reducedMotion.matches ? 1 : Math.min(1, (now - raised.get(u.id)) / 380)
+    const pop = 1 + 0.22 * Math.sin(age * pi) * (1 - age) - 0.35 * (1 - age) ** 2
+    const t = fxTime() + u.id
+    const rx = size * 0.5 * pop, ry = size * 0.6 * pop, cy = y - size * 0.46
+    c.save()
+    c.globalAlpha *= age
+    c.globalCompositeOperation = 'lighter'
+    if (!front) {
+      // The middle stays clear so the hero reads; only the shell near the rim is lit.
+      c.save()
+      c.translate(x, cy)
+      c.scale(rx, ry)
+      const shell = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+      shell.addColorStop(0, '#2a9dff00')
+      shell.addColorStop(0.62, '#2a9dff12')
+      shell.addColorStop(0.92, '#55d6ff66')
+      shell.addColorStop(1, '#c8f7ff08')
+      ellipse(0, 0, 1, 1, shell)
+      c.restore()
+      ellipse(x, y, rx * 1.02, rx * 0.4, '#3fc8ff22', '#7fe6ffaa', 2)
+      arcStroke(x, cy, rx * 0.93, ry * 0.93, pi * 1.08, pi * 1.92, '#7fdcff40', 2)
+    } else {
+      arcStroke(x, cy, rx, ry, 0, tau, '#3fc8ff48', 7)
+      arcStroke(x, cy, rx, ry, 0, tau, '#d9fbffcc', 1.6)
+      // Two bright arcs travel around the rim.
+      for (const [offset, speed, length] of [[0, 1.5, 0.9], [pi, -1.1, 0.5]]) {
+        const a = offset + t * speed
+        arcStroke(x, cy, rx, ry, a, a + length, '#5fdcff70', 9)
+        arcStroke(x, cy, rx, ry, a, a + length, '#ffffffee', 2.6)
+      }
+      // A few hexagonal plates flicker along the lower sides.
+      for (let i = 0; i < 7; i++) {
+        const a = [0.15, 0.5, 0.88, 2.25, 2.65, 3.0, 3.38][i]
+        const px = x + Math.cos(a) * rx * 0.76, py = cy + Math.sin(a) * ry * 0.76
+        const lit = 0.25 + 0.75 * Math.max(0, Math.sin(t * 2.2 - i * 0.9))
+        const plate = Array.from({ length: 6 }, (_, j) => {
+          const q = (j * pi) / 3
+          return [px + Math.cos(q) * 8 * (1 - 0.28 * Math.abs(Math.cos(a))), py + Math.sin(q) * 8]
+        })
+        c.save()
+        c.globalAlpha *= lit * 0.6
+        poly(plate, '#6fdcff30', '#bff3ff', 1.2)
+        c.restore()
+      }
+      c.save()
+      c.translate(x - rx * 0.42, cy - ry * 0.55)
+      c.rotate(-0.65)
+      ellipse(0, 0, rx * 0.22, ry * 0.07, '#ffffff66')
+      c.restore()
+    }
+    c.restore()
+  }
+  function chargedAura(u, x, y, size, front) {
+    const t = fxTime() + u.id * 0.7
+    const beat = 0.5 + 0.5 * Math.sin(t * 4)
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    if (!front) {
+      glow(x, y - 16, 60, '#ffbb35', 0.24 + 0.1 * beat)
+      ellipse(x, y, 55, 22, null, '#ffb52e55', 7)
+      ellipse(x, y, 55, 22, null, '#ffe9a6dd', 1.8)
+      ellipse(x, y, 40, 16, null, '#ffd45f88', 1.2)
+      // Rune ticks turn around the ring.
+      for (let i = 0; i < 10; i++) {
+        const a = t * 0.8 + (i * tau) / 10
+        poly([[x + Math.cos(a) * 42, y + Math.sin(a) * 17], [x + Math.cos(a + 0.12) * 53, y + Math.sin(a + 0.12) * 21]], null, '#fff1b8cc', 2.4, false)
+      }
+    }
+    // Streaks of light rise from the ring: tall ones behind, short ones in front.
+    for (let i = front ? 1 : 0; i < 12; i += 2) {
+      const f = (t * (0.55 + (i % 3) * 0.12) + i / 12) % 1
+      const a = (i * tau) / 12 + 0.4
+      const px = x + Math.cos(a) * 45, base = y + Math.sin(a) * 18
+      const length = (front ? 20 : 46) * (1 - f * 0.4)
+      const top = base - f * size * 0.75 - length
+      c.globalAlpha = Math.sin(pi * f) * 0.85
+      poly([[px - 2.6, top + length], [px, top], [px + 2.6, top + length]], '#ffd45f')
+      ellipse(px, top + length * 0.7, 1.4, 3, '#fffbe2')
+    }
+    c.restore()
+  }
+  // A column of light that snaps open on the target and thins away.
+  function pillar(x, y, color, v) {
+    const open = Math.min(1, v / 0.16), fade = (1 - v) ** 1.5, height = 250
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    for (const [half, tint, strength] of [[30, color, 0.34], [13, color, 0.62], [4, '#ffffff', 0.85]]) {
+      const w = half * open * (1 - 0.6 * v)
+      const light = c.createLinearGradient(x, y - height, x, y)
+      light.addColorStop(0, 'transparent')
+      light.addColorStop(0.55, tint)
+      light.addColorStop(1, tint)
+      c.globalAlpha = fade * strength
+      poly([[x - w * 1.25, y - height], [x + w * 1.25, y - height], [x + w, y], [x - w, y]], light)
+      ellipse(x, y, w, w * 0.4, tint)
+    }
+    c.globalAlpha = fade
+    ellipse(x, y, 30 + v * 48, 12 + v * 19, null, '#ffffff', 2.4 * (1 - v))
+    c.restore()
+  }
+  // A ray from the caster's hands to the target.
+  function spellRay(e, v) {
+    const [sx, sy] = coord(e.from), [tx, ty] = coord(e.p)
+    const color = palette[e.kind] || palette.arc
+    const dir = tx < sx ? -1 : 1
+    const x0 = sx + dir * 34, y0 = sy - 68, x1 = tx, y1 = ty - 44
+    const reach = Math.min(1, v / 0.2), fade = 1 - Motion.span(v, 0.35, 1)
+    const hx = x0 + (x1 - x0) * reach, hy = y0 + (y1 - y0) * reach
+    const length = Math.hypot(hx - x0, hy - y0)
+    if (!length || !fade) return
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    c.lineCap = 'round'
+    c.globalAlpha = fade
+    for (const [width, tint] of [[26, color + '30'], [13, color + '78'], [6, color], [1.8, '#ffffffdd']])
+      poly([[x0, y0], [hx, hy]], null, tint, width * (0.35 + 0.65 * fade), false)
+    // Two thin strands twist around the core.
+    const nx = -(hy - y0) / length, ny = (hx - x0) / length
+    for (const side of [1, -1]) {
+      const strand = Array.from({ length: 25 }, (_, i) => {
+        const f = i / 24
+        const sway = side * Math.sin(f * length * 0.05 - fxTime() * 22) * 12 * Math.sin(f * pi)
+        return [x0 + (hx - x0) * f + nx * sway, y0 + (hy - y0) * f + ny * sway]
+      })
+      poly(strand, null, color, 1.6, false)
+    }
+    glow(x0, y0, 30, color, fade)
+    glow(x0, y0, 11, '#ffffff', fade)
+    glow(hx, hy, 40, color, fade)
+    glow(hx, hy, 15, '#ffffff', fade)
+    c.restore()
+  }
   function drawUnit(u) {
     const [x, y, lift] = unitPoint(u),
       active = !model.overview && model.id === u.id,
@@ -3944,6 +4089,10 @@ const View = (() => {
     if (u.briar) briar(u.p, x, bottom - 7, true)
     if (u.wings) wings(x, bottom - size * 0.53, u)
     if (u.frost) frostShell(u, x, bottom, size, true)
+    const charged = u.gauge === 100 && !model.s.deploying && !G.cooldown(model.s, u, u.actions[3])
+    if (charged) chargedAura(u, x, bottom, size, false)
+    if (u.guard) bubble(u, x, bottom, size, false)
+    else raised.delete(u.id)
     c.save()
     if (u.job === 'sentinel') tint('hue-rotate(195deg) saturate(.6) brightness(1.45)')
     if (u.job === 'siphon') tint('hue-rotate(-105deg) brightness(1.3)')
@@ -3972,13 +4121,8 @@ const View = (() => {
     else if (u.brand >= model.s.turn) ignis.brand(x, bottom, size, true)
     c.restore()
     if (Motion.condition(u)==='stun') dazed(u,x,bottom,size)
-    if (u.gauge === 100 && !model.s.deploying && !G.cooldown(model.s, u, u.actions[3])) {
-      glow(x, bottom - 16, 58, '#ffbb35', 0.26 + 0.07 * Math.sin(now / 250))
-      for (let i = 0; i < 9; i++) {
-        const f = (now / 1250 + i / 9) % 1
-        glow(x + 32 * Math.sin(i * 17 + f), bottom - f * 88, 6, '#fff4a5', Math.sin(pi * f))
-      }
-    }
+    if (charged) chargedAura(u, x, bottom, size, true)
+    if (u.guard) bubble(u, x, bottom, size, true)
     if (u.frost) frostShell(u, x, bottom, size, false)
     if (u.briar) briar(u.p, x, bottom - 7, true, true)
     c.restore()
@@ -3988,9 +4132,6 @@ const View = (() => {
       Math.hypot(x - coord(u.p)[0], y - coord(u.p)[1]) < 6 &&
       lift < 10
     if (covered) shrub(u.p, x, y, true)
-    if (u.guard) {
-      ellipse(x, y - 40, 51, 61, '#a3ebff22', '#acffffba', 2)
-    }
     if (u.poison) {
       for (let j = 0; j < 5; j++) {
         const t = (now / 960 + j / 5) % 1
@@ -5032,6 +5173,7 @@ const View = (() => {
     if (e.contact) return contact(e, v)
     if (e.burst) return burst(e, v)
     if (e.lance) return lance.impact(e, v)
+    if (e.ray) return spellRay(e, v)
     if (e.chain != null) {
       const [x, y] = coord(e.p),
         [xx, yy] = coord(e.chain)
@@ -5105,21 +5247,7 @@ const View = (() => {
     } else {
       c.globalCompositeOperation = 'lighter'
       {
-        if (e.kind === 'arc' || e.kind === 'gold' || e.kind === 'fire') {
-          const r = (1 - v) * 22
-          const beam = c.createLinearGradient(x, y - 270, x, y)
-          beam.addColorStop(0, 'transparent')
-          beam.addColorStop(1, color)
-          poly(
-            [
-              [x - r, y - 270],
-              [x + r, y - 270],
-              [x + r * 0.4, y],
-              [x - r * 0.4, y],
-            ],
-            beam,
-          )
-        }
+        if (['arc', 'gold', 'fire', 'heal'].includes(e.kind)) pillar(x, y, color, v)
         glow(x, y - 34, 86, color, (1 - v) * 0.67)
         ellipse(x, y, 22 + v * 56, 10 + v * 29, null, color, 4 * (1 - v))
         for (let j = 0; j < 22; j++) {
@@ -5578,6 +5706,8 @@ const View = (() => {
     }
     return hit
   }
+  // Plain spells leave a ray. Blades, bows, ultimates and skills with their own light do not.
+  const beamed = (a, p) => !!a && !a.melee && !a.bow && !a.leap && !a.dash && !a.guard && !a.special && !a.ultimate && !Spectacle.has(a) && ![17, 18, 27, 28, 33, 35, 38, 39, 52].includes(a.a) && a.from !== p
   function fx(list, previous) {
     registerImpacts(list,previous)
     // One accent per impact, even when an area attack crits on several units.
@@ -5685,7 +5815,10 @@ const View = (() => {
         if (anim && lance.owns(anim)) {
           effects.push({ p: e.p, from: anim.from, kind: anim.kind, lance: true, ms: anim.fast ? 620 : 900, start })
           if (e.num && !anim.fast) hitStop(45)
-        } else effects.push({ p: e.p, kind: e.kind, slash: !!anim?.melee, ms: anim?.melee ? 380 : 560, start })
+        } else {
+          effects.push({ p: e.p, kind: e.kind, slash: !!anim?.melee, ms: anim?.melee ? 380 : 560, start })
+          if (e.num?.startsWith('−') && beamed(anim, e.p)) effects.push({ p: e.p, from: anim.from, kind: anim.kind, ray: true, ms: 430, start })
+        }
     }
   }
   // Load only what the current battle draws. Anything else waits until it is needed.

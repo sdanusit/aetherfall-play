@@ -2,6 +2,11 @@
 const Changelog = (() => {
   // [version, day, [[English, Thai], ...]]
   const releases = [
+    ['1.30', '2027-01-02', [
+      ['A guarding hero now stands inside a shining dome of light', 'ฮีโร่ที่ตั้งรับมีโดมแสงครอบตัว'],
+      ['A turning golden ring shows when an ultimate is ready', 'มีวงแหวนทองหมุนรอบเท้าเมื่อท่าไม้ตายพร้อมใช้'],
+      ['Spells fire a ray of light, and magic hits and healing call down a pillar of light', 'ร่ายเวทมีลำแสงพุ่งไปหาเป้า โดนเวทหรือฟื้นพลังมีเสาแสงส่องลงมา'],
+    ]],
     ['1.29', '2027-01-01', [
       ['The shop can top up coins. This is a pretend purchase: no real money is charged and no details are asked for', 'ร้านค้าเติมเหรียญได้แล้ว เป็นการจำลองเท่านั้น ไม่มีการตัดเงินจริง และไม่ต้องกรอกข้อมูลใด ๆ'],
     ]],
